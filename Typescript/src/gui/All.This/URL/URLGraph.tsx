@@ -1,0 +1,160 @@
+// URLGraph.tsx -- this.url's own view of a page and its links (not the .me state graph: LLMS stays as it is).
+//
+//   trail (pages walked)  ->  current page  ->  its links (one arrow each, same host first)
+//
+// Every arrow means one thing: "this page links to that one". Nothing else is drawn. The data is this.url's crawl()
+// output (PageNode / LinkEdge), typed here structurally so .GUI does not depend on this.url to render it.
+import * as React from 'react';
+import { useTheme, alpha } from '@mui/material/styles';
+import { Box, Typography } from '@/gui/Atoms';
+
+export type URLGraphNode = {
+  key: string;
+  place: { href: string; host: string };
+  status: 'ok' | 'pending' | 'skipped' | 'error';
+  title?: string | null;
+  error?: string;
+};
+export type URLGraphEdge = { from: string; to: string; href?: string; text?: string };
+
+export type URLGraphProps = {
+  pages: Map<string, URLGraphNode> | URLGraphNode[];
+  edges: Iterable<URLGraphEdge>;
+  /** The page whose links are drawn. */
+  current: string | null;
+  /** Pages walked so far, in order (current is usually last). */
+  trail?: string[];
+  /** Clicked a link or a trail page. */
+  onOpen?: (key: string) => void;
+  /** At most this many links drawn (a page can have hundreds). Default 30. */
+  maxLinks?: number;
+};
+
+const ROW = 26;
+const W = 960;
+const COL = { trail: 16, current: 330, links: 600 };
+const BOX = { trail: 220, current: 230, links: 344 };
+
+function label(n: URLGraphNode | undefined, key: string, text?: string): string {
+  if (text) return text;
+  if (n?.title) return n.title;
+  try {
+    const u = new URL(key);
+    const p = decodeURIComponent(u.pathname).replace(/\/$/, '');
+    return p ? p.split('/').filter(Boolean).pop()!.replace(/_/g, ' ') : u.host;
+  } catch { return key; }
+}
+
+const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+
+export default function URLGraph({ pages, edges, current, trail = [], onOpen, maxLinks = 30 }: URLGraphProps) {
+  const theme = useTheme();
+  const [hover, setHover] = React.useState<string | null>(null);
+  const byKey = React.useMemo(() => (pages instanceof Map ? pages : new Map(pages.map((p) => [p.key, p]))), [pages]);
+
+  const cur = current ? byKey.get(current) : undefined;
+  const host = cur?.place.host;
+  const out = React.useMemo(() => {
+    if (!current) return [];
+    const all = [...edges].filter((e) => e.from === current);
+    // same host first, then other hosts grouped by host; document order inside each group
+    const same = all.filter((e) => byKey.get(e.to)?.place.host === host);
+    const other = all.filter((e) => byKey.get(e.to)?.place.host !== host)
+      .sort((a, b) => (byKey.get(a.to)?.place.host || '').localeCompare(byKey.get(b.to)?.place.host || ''));
+    return [...same, ...other];
+  }, [edges, current, byKey, host]);
+  const shown = out.slice(0, maxLinks);
+  const before = trail.filter((k) => k !== current).slice(-8);
+
+  const statusColor = (n?: URLGraphNode) =>
+    !n ? theme.palette.text.disabled
+      : n.status === 'ok' ? theme.palette.success.main
+        : n.status === 'error' ? theme.palette.error.main
+          : n.status === 'skipped' ? theme.palette.text.disabled
+            : theme.palette.text.secondary;
+
+  const rows = Math.max(shown.length, before.length + 1, 3);
+  const H = rows * ROW + 24;
+  const midY = H / 2;
+  const linkY = (i: number) => 12 + i * ROW + ROW / 2 + (rows - shown.length) * ROW / 2;
+  const trailY = (i: number) => midY - (before.length - i) * (ROW + 10);
+
+  const fg = theme.palette.text.primary;
+  const line = alpha(theme.palette.text.primary, 0.28);
+  const accent = theme.palette.primary.main;
+  const font = theme.typography.fontFamily as string;
+
+  const hovered = hover ? (shown.find((e) => e.to === hover) || null) : null;
+  const hoverHref = hover ? (hovered?.href || byKey.get(hover)?.place.href || hover) : null;
+
+  if (!current || !cur) {
+    return <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>No page yet.</Typography>;
+  }
+
+  return (
+    <Box data-testid="url-graph" sx={{ width: '100%', overflowX: 'auto' }}>
+      <Typography variant="caption" component="div" data-testid="url-graph-href"
+        sx={{ px: 1.5, pt: 1, minHeight: 20, color: 'text.secondary', fontFamily: 'ui-monospace, Menlo, monospace', wordBreak: 'break-all' }}>
+        {hoverHref || cur.place.href}
+      </Typography>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ minWidth: 720, display: 'block' }} role="img" aria-label={`Links of ${label(cur, current)}`}>
+        <defs>
+          <marker id="urlgraph-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill={line} />
+          </marker>
+          <marker id="urlgraph-arrow-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill={accent} />
+          </marker>
+        </defs>
+
+        {/* trail: each walked page -> the next one -> the current page */}
+        {before.map((k, i) => {
+          const y = trailY(i), nextY = i + 1 < before.length ? trailY(i + 1) : midY;
+          const nextX = i + 1 < before.length ? COL.trail + 30 : COL.current;
+          const n = byKey.get(k);
+          return (
+            <g key={`t${k}${i}`} style={{ cursor: 'pointer' }} onClick={() => onOpen?.(k)} data-testid="url-graph-trail">
+              <path d={i + 1 < before.length
+                ? `M ${COL.trail + 30} ${y + 11} L ${nextX} ${nextY - 11}`
+                : `M ${COL.trail + BOX.trail} ${y} C ${COL.trail + BOX.trail + 50} ${y}, ${COL.current - 50} ${nextY}, ${COL.current - 2} ${nextY}`}
+                fill="none" stroke={line} strokeWidth={1.25} markerEnd="url(#urlgraph-arrow)" />
+              <rect x={COL.trail} y={y - 11} width={BOX.trail} height={22} rx={6} fill={alpha(fg, 0.04)} stroke={alpha(fg, 0.18)} />
+              <text x={COL.trail + 10} y={y + 4} fontSize={12} fill={theme.palette.text.secondary} fontFamily={font}>{clip(label(n, k), 30)}</text>
+            </g>
+          );
+        })}
+
+        {/* links: one arrow from the current page to each */}
+        {shown.map((e, i) => {
+          const y = linkY(i), n = byKey.get(e.to), hot = hover === e.to;
+          const otherHost = n && n.place.host !== host;
+          const x0 = COL.current + BOX.current, x1 = COL.links;
+          return (
+            <g key={e.to} data-testid="url-graph-link" style={{ cursor: 'pointer' }}
+              onMouseEnter={() => setHover(e.to)} onMouseLeave={() => setHover((h) => (h === e.to ? null : h))} onClick={() => onOpen?.(e.to)}>
+              <path d={`M ${x0} ${midY} C ${x0 + 70} ${midY}, ${x1 - 70} ${y}, ${x1 - 2} ${y}`} fill="none"
+                stroke={hot ? accent : line} strokeWidth={hot ? 2 : 1} markerEnd={hot ? 'url(#urlgraph-arrow-hot)' : 'url(#urlgraph-arrow)'} />
+              <rect x={x1} y={y - 10} width={BOX.links} height={20} rx={5}
+                fill={hot ? alpha(accent, 0.12) : 'transparent'} stroke={hot ? accent : 'transparent'} />
+              <circle cx={x1 + 9} cy={y} r={3.5} fill={statusColor(n)} />
+              <text x={x1 + 19} y={y + 4} fontSize={12} fill={fg} fontFamily={font}>
+                {clip(label(n, e.to, e.text), otherHost ? 30 : 46)}
+                {otherHost && <tspan fill={theme.palette.text.secondary}>{`  ${clip(n!.place.host, 18)}`}</tspan>}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* the current page */}
+        <g data-testid="url-graph-current">
+          <rect x={COL.current} y={midY - 26} width={BOX.current} height={52} rx={10} fill={alpha(accent, 0.14)} stroke={accent} strokeWidth={1.5} />
+          <circle cx={COL.current + 14} cy={midY - 8} r={4} fill={statusColor(cur)} />
+          <text x={COL.current + 26} y={midY - 4} fontSize={13} fontWeight={700} fill={fg} fontFamily={font}>{clip(label(cur, current), 26)}</text>
+          <text x={COL.current + 14} y={midY + 15} fontSize={11} fill={theme.palette.text.secondary} fontFamily={font}>
+            {`${cur.place.host} · ${out.length} links${out.length > shown.length ? ` (${shown.length} shown)` : ''}`}
+          </text>
+        </g>
+      </svg>
+    </Box>
+  );
+}

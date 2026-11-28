@@ -1,15 +1,13 @@
 // urlGraph.main.tsx -- the feel of navigating URLs as a graph: this.url's crawl() reads a page and its links (each a
-// declared place), .GUI draws them with the same graph as the .me state (LLMS.Graph). Click a node or a link: that
+// declared place), .GUI draws them with this.url's own view (All.This/URL/URLGraph; LLMS is untouched). Click a node or a link: that
 // page is read and its links join the graph. Demo only: pages are read through the dev server's guarded /__page
 // (server/pageFetch.mjs), because a browser cannot read other sites.
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import Theme from '@/gui/Theme/Theme';
 import { Box, Button, TextField, Typography } from '@/gui/Atoms';
-import LLMS from '@/gui/LLMS/LLMS';
-import type { LLMSGraphModel } from '@/gui/LLMS/LLMS.types';
+import URLGraph from '@/gui/All.This/URL/URLGraph';
 import { crawl, type FetchPage, type PageGraph, type PageNode } from '../../../url/npm/src/crawl.ts';
-import { decodePart } from '../../../url/npm/src/place.ts';
 
 const fetchPage: FetchPage = async (href, signal) => {
   const res = await fetch(`/__page?url=${encodeURIComponent(href)}`, { signal });
@@ -18,16 +16,7 @@ const fetchPage: FetchPage = async (href, signal) => {
   return data;
 };
 
-/** A readable .me-style key for drawing (web.host.path…). The node's identity stays its exact href (its value). */
-const word = (s: string) => s.normalize('NFC').replace(/[^\p{L}\p{N}_]+/gu, '_').replace(/^_+|_+$/g, '') || '_';
-function drawPath(n: PageNode): string {
-  const host = word(n.place.host.replace(/^www\./, ''));
-  const segs = n.place.path.map(decodePart).filter(Boolean).map(word);
-  const q = n.place.query?.length ? [`q_${word(n.place.query.map((p) => p.value ?? p.name).join('_')).slice(0, 24)}`] : [];
-  return ['web', host, ...segs, ...q].join('.');
-}
-
-type Merged = { pages: Map<string, PageNode>; edges: Map<string, { from: string; to: string; text?: string }> };
+type Merged = { pages: Map<string, PageNode>; edges: Map<string, { from: string; to: string; href?: string; text?: string }> };
 
 function merge(into: Merged, g: PageGraph): Merged {
   const pages = new Map(into.pages), edges = new Map(into.edges);
@@ -38,27 +27,6 @@ function merge(into: Merged, g: PageGraph): Merged {
   }
   for (const e of g.edges) edges.set(`${e.from} ${e.to}`, e);
   return { pages, edges };
-}
-
-const NEIGHBOURS = 30;
-
-/** What is drawn: the trail walked so far, plus the current page's first NEIGHBOURS links (a page can have hundreds). */
-function toModel(m: Merged, current: string | null, trail: string[]): { model: LLMSGraphModel; keyOfPath: Map<string, string>; hidden: number } {
-  const keyOfPath = new Map<string, string>(), pathOfKey = new Map<string, string>();
-  const out = current ? [...m.edges.values()].filter((e) => e.from === current).map((e) => e.to) : [];
-  const shown = new Set<string>([...trail, ...(current ? [current] : []), ...out.slice(0, NEIGHBOURS)]);
-  const visible = [...m.pages.values()].filter((n) => shown.has(n.key));
-  for (const n of visible) {
-    let p = drawPath(n), i = 2;
-    while (keyOfPath.has(p) && keyOfPath.get(p) !== n.key) p = `${drawPath(n)}_${i++}`;
-    keyOfPath.set(p, n.key); pathOfKey.set(n.key, p);
-  }
-  const nodes = visible.map((n) => ({
-    path: pathOfKey.get(n.key)!,
-    value: n.status === 'ok' ? (n.title || n.place.href) : n.status === 'pending' ? '…' : n.status === 'skipped' ? '(not a page)' : `(${n.error || 'error'})`,
-  }));
-  const edges = [...m.edges.values()].map((e) => ({ from: pathOfKey.get(e.from)!, to: pathOfKey.get(e.to)! })).filter((e) => e.from && e.to);
-  return { model: { nodes, edges }, keyOfPath, hidden: Math.max(0, out.length - NEIGHBOURS) };
 }
 
 function App() {
@@ -82,7 +50,6 @@ function App() {
     } finally { setBusy(false); }
   }, []);
 
-  const { model, keyOfPath, hidden } = React.useMemo(() => toModel(merged, current, trail), [merged, current, trail]);
   const page = current ? merged.pages.get(current) : undefined;
   const links = current ? [...merged.edges.values()].filter((e) => e.from === current) : [];
 
@@ -102,9 +69,9 @@ function App() {
       {error && <Typography variant="body2" sx={{ color: 'error.main' }} data-testid="error">{error}</Typography>}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 340px' }, gap: 1.5, flex: 1, minHeight: 0 }}>
         <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', minHeight: 420 }} data-testid="graph">
-          {model.nodes.length ? (
-            <LLMS graph={model} parts={['graph']} graphHeight={520}
-              onNodeClick={(p) => { const k = keyOfPath.get(p); if (!k) return; const n = merged.pages.get(k); if (n?.status === 'pending') void open(n.place.href); else setCurrent(k); }} />
+          {current ? (
+            <URLGraph pages={merged.pages} edges={merged.edges.values()} current={current} trail={trail}
+              onOpen={(k) => { const n = merged.pages.get(k); if (n && n.status !== 'pending') setCurrent(k); else void open(n?.place.href || k); }} />
           ) : (
             <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>Open a URL: its links appear as a graph. Click one to go there.</Typography>
           )}
@@ -114,7 +81,7 @@ function App() {
             <>
               <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{page.title || page.place.href}</Typography>
               <Typography variant="caption" component="div" sx={{ color: 'text.secondary', fontFamily: 'ui-monospace, Menlo, monospace', wordBreak: 'break-all', mb: 1 }}>{page.place.href}</Typography>
-              <Typography variant="caption" sx={{ color: 'text.secondary' }}>{links.length} links{hidden ? ` · the graph shows the first ${links.length - hidden}` : ''}</Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>{links.length} links</Typography>
               <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 0.5 }}>
                 {links.map((l) => (
                   <Box component="li" key={l.to} sx={{ py: 0.25 }}>
