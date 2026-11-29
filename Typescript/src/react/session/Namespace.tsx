@@ -575,49 +575,55 @@ const CleakerUrlView: React.FC<DocumentPageProps> = ({ sx, cleakerEndpoint, 'dat
         <URLExplorer open={openParam} walk={walkParam}
           onNavigate={(href) => navigate(`${URL_ROUTE}?open=${encodeURIComponent(href)}`)} />
       </Box>
-      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-        {namespaceRootLabel} @ this URL — opens a real NRP channel, not a page fetch.
-      </Typography>
-      <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
-        <TextField
-          value={urlInput}
-          onChange={(e) => setUrlInput(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
-          placeholder="https://example.com/page"
-          fullWidth
-          size="small"
-          data-gui-node-id={`${nodeId}.input`}
-        />
-        <Box
-          component="button"
-          type="button"
-          onClick={handleSubmit}
-          data-gui-node-id={`${nodeId}.submit`}
-          sx={{
-            px: 2,
-            border: '1px solid',
-            borderColor: 'primary.main',
-            borderRadius: 1,
-            background: 'transparent',
-            color: 'primary.main',
-            cursor: 'pointer',
-            fontWeight: 600,
-            '&:hover': { bgcolor: 'action.hover' },
-          }}
-        >
-          @
-        </Box>
-      </Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: color, flexShrink: 0 }} />
-        <Typography variant="caption" sx={{ color, fontWeight: 600 }}>
-          {channel.state}
+      {/* The NRP `@` overlay (<namespace> @ "<url>") over the monad's /nrp socket. Folded away: the server does not
+          resolve `@` yet (handleNrpOpen ignores the ast), so it can only sit at 'resolving' or fail to connect; and the
+          other page has no cleaker of its own to stand on. The graph above is what reads a page today. */}
+      <Box component="details" data-gui-node-id={`${nodeId}.nrp`} sx={{ color: 'text.secondary', '& > summary': { cursor: 'pointer', fontSize: '0.8rem', mb: 1 } }}>
+        <summary>NRP @ (experimental: the server does not resolve @ yet)</summary>
+        <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
+          {namespaceRootLabel} @ this URL — opens a real NRP channel, not a page fetch.
         </Typography>
-        {channel.error && (
-          <Typography variant="caption" sx={{ color: 'error.main' }}>
-            — {channel.error}
+        <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
+          <TextField
+            value={urlInput}
+            onChange={(e) => setUrlInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit(); }}
+            placeholder="https://example.com/page"
+            fullWidth
+            size="small"
+            data-gui-node-id={`${nodeId}.input`}
+          />
+          <Box
+            component="button"
+            type="button"
+            onClick={handleSubmit}
+            data-gui-node-id={`${nodeId}.submit`}
+            sx={{
+              px: 2,
+              border: '1px solid',
+              borderColor: 'primary.main',
+              borderRadius: 1,
+              background: 'transparent',
+              color: 'primary.main',
+              cursor: 'pointer',
+              fontWeight: 600,
+              '&:hover': { bgcolor: 'action.hover' },
+            }}
+          >
+            @
+          </Box>
+        </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: color, flexShrink: 0 }} />
+          <Typography variant="caption" sx={{ color, fontWeight: 600 }}>
+            {channel.state}
           </Typography>
-        )}
+          {channel.error && (
+            <Typography variant="caption" sx={{ color: 'error.main' }}>
+              — {channel.error}
+            </Typography>
+          )}
+        </Box>
       </Box>
     </Box>
   );
