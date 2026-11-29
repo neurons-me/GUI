@@ -9,7 +9,7 @@ export type SearchFieldResult = {
   recent?: boolean;
   /** Leading icon for a page or tool. Handles keep the avatar when present. */
   icon?: string;
-  kind?: 'page' | 'tool' | 'handle' | 'recent';
+  kind?: 'page' | 'tool' | 'handle' | 'recent' | 'url';
   route?: string;
   tool?: 'grid' | 'inspector';
   handle?: string;

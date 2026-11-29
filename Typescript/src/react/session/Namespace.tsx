@@ -24,7 +24,8 @@ import { resolveTopbarQrSize } from '@/gui/All.This/me/QR/QR.me';
 import SearchField from '@/gui/Molecules/SearchField/SearchField';
 import type { SearchFieldResult } from '@/gui/Molecules/SearchField/SearchField.types';
 import { forgetSearchRecent, readSearchRecent, rememberSearchRecent } from '@/gui/All.This/Cleaker/searchRecent';
-import { querySearchGraph } from '@/runtime/searchGraph';
+import { isPlaceQuery, isWalkQuery, querySearchGraph, URL_ROUTE } from '@/runtime/searchGraph';
+import URLExplorer from '@/gui/All.This/URL/URLExplorer';
 import IdentityTree from '@/gui/All.This/Cleaker/IdentityTree';
 import { hideKeysInTree, isRootOwnerView } from '@/gui/All.This/Cleaker/Keys/keyVisibility';
 import { hasIdentityVault } from '@/core/identity/localIdentityVault';
@@ -356,13 +357,18 @@ const CleakerTopSearch: React.FC<{ cleakerEndpoint?: string; netgetMonadOrigin?:
   const navigate = useNavigate();
   const selection = useOptionalSelection();
   const treeSearch = useQrTreeSearch();
+  const location = useLocation();
   const [searchQuery, setSearchQuery] = useState('');
+  // the page /url has open, if any: a walk typed here starts from it
+  const openHref = location.pathname.replace(/\/+$/, '').endsWith(URL_ROUTE) ? new URLSearchParams(location.search).get('open') : null;
+  const urlQuery = isPlaceQuery(searchQuery) || isWalkQuery(searchQuery);
   const graphMatches = useMemo<SearchFieldResult[]>(
     () => querySearchGraph(searchQuery, {
+      openHref,
       recents,
       handles: directoryUsers.map((user) => ({ username: user.username, profileImg: user.profileImg })),
     }),
-    [directoryUsers, searchQuery, recents],
+    [directoryUsers, searchQuery, recents, openHref],
   );
   const treeMatches = useMemo<SearchFieldResult[]>(
     () => (treeSearch?.matches ?? []).map((hit) => ({
@@ -372,13 +378,15 @@ const CleakerTopSearch: React.FC<{ cleakerEndpoint?: string; netgetMonadOrigin?:
     })),
     [treeSearch?.matches],
   );
-  const treeMode = Boolean(treeSearch && sessionCtx?.authenticated);
+  // a URL or a walk is never a filter over the Keys tree: it gets its own (url) results, signed in or not
+  const treeMode = Boolean(treeSearch && sessionCtx?.authenticated) && !urlQuery;
   const searchMatches = treeMode ? treeMatches : graphMatches;
 
   const setQuery = (value: string) => {
     setSearchQuery(value);
-    treeSearch?.setQuery(value);
-    if (treeMode && value.trim()) treeSearch?.requestOpen();
+    const forTree = !(isPlaceQuery(value) || isWalkQuery(value));
+    treeSearch?.setQuery(forTree ? value : '');
+    if (treeMode && forTree && value.trim()) treeSearch?.requestOpen();
   };
 
   const visitResult = (result: SearchFieldResult) => {
@@ -433,8 +441,9 @@ const CleakerTopSearch: React.FC<{ cleakerEndpoint?: string; netgetMonadOrigin?:
       results={searchMatches}
       onSelectResult={visitResult}
       onRemoveResult={treeMode ? undefined : (connectedMe ? removeRecent : undefined)}
-      placeholder="Search"
+      placeholder="Search or https://…"
       ariaLabel="Search"
+      emptyLabel={isWalkQuery(searchQuery) && !openHref ? 'Open a page (https://…) first, then walk from it' : undefined}
       onExpandedChange={(expanded) => {
         onExpandedChange?.(expanded);
         if (expanded && treeMode) treeSearch?.requestOpen();
@@ -541,6 +550,11 @@ const CleakerUrlView: React.FC<DocumentPageProps> = ({ sx, cleakerEndpoint, 'dat
   const { channel, open } = useBeatle(resolverWs);
   const [urlInput, setUrlInput] = useState('');
   const color = URL_VIEW_STATE_COLOR[channel.state] ?? URL_VIEW_STATE_COLOR.idle;
+  // /url?open=<exact href>[&walk=<expression>]: the page shown, as this.url reads it (kind 'url' in the top search)
+  const [urlParams] = useSearchParams();
+  const navigate = useNavigate();
+  const openParam = urlParams.get('open');
+  const walkParam = urlParams.get('walk');
 
   const handleSubmit = () => {
     const trimmed = urlInput.trim();
@@ -552,11 +566,15 @@ const CleakerUrlView: React.FC<DocumentPageProps> = ({ sx, cleakerEndpoint, 'dat
     <Box
       data-gui-node-id={nodeId}
       data-gui-component={nodeComponent}
-      sx={{ p: 3, width: '100%', maxWidth: 480, boxSizing: 'border-box', ...sx }}
+      sx={{ p: 3, width: '100%', maxWidth: openParam ? 1100 : 480, boxSizing: 'border-box', ...sx }}
     >
       <Typography variant="h5" data-gui-node-id={`${nodeId}.heading`} sx={{ fontWeight: 700, mb: 2 }}>
         URL
       </Typography>
+      <Box data-gui-node-id={`${nodeId}.graph`} sx={{ mb: 3 }}>
+        <URLExplorer open={openParam} walk={walkParam}
+          onNavigate={(href) => navigate(`${URL_ROUTE}?open=${encodeURIComponent(href)}`)} />
+      </Box>
       <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
         {namespaceRootLabel} @ this URL — opens a real NRP channel, not a page fetch.
       </Typography>

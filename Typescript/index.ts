@@ -88,6 +88,11 @@ export { default as TabViews } from '@/gui/Layout/Stage/TabViews/TabViews';
 export type { TabViewsProps, TabViewsItem } from '@/gui/Layout/Stage/TabViews/TabViews';
 export { default as StickyOptionsTop } from '@/gui/Layout/StickyOptions/StickyOptionsTop';
 export { default as StickyOptions } from '@/gui/Layout/StickyOptions/StickyOptionsTop';
+// this.url's views + the seam a host fills with its own page reader (GUI never fetches other sites itself)
+export { default as URLGraph } from '@/gui/All.This/URL/URLGraph';
+export type { URLGraphProps, URLGraphNode, URLGraphEdge, URLGraphPath } from '@/gui/All.This/URL/URLGraph';
+export { UrlReaderProvider, useUrlReader } from '@/gui/All.This/URL/urlReader';
+export type { UrlReader, UrlPageGraph, UrlWalkGraph } from '@/gui/All.This/URL/urlReader';
 export { default as Icon } from '@/gui/Atoms/Icon/Icon';
 export { default as DomIcon } from '@/gui/Atoms/Icon/DomIcon';
 export {

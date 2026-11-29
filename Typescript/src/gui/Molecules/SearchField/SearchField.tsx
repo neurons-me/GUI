@@ -259,7 +259,7 @@ export default function SearchField({
                       px: 1.5,
                       py: 1,
                       border: 'none',
-                      background: index === activeIndex ? 'action.hover' : 'transparent',
+                      bgcolor: index === activeIndex ? 'action.hover' : 'transparent', // bgcolor: `background` is not mapped to the palette (the button's default grey showed)
                       color: 'text.primary',
                       cursor: 'pointer',
                       textAlign: 'left',

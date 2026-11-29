@@ -10,7 +10,7 @@ import { flattenGuiDocument, GUI_DOCUMENT, type GuiDocument, type GuiDocumentEnt
 
 export const SEARCH_GRAPH_MAX = 8;
 
-export type SearchGraphKind = 'page' | 'tool' | 'handle' | 'recent';
+export type SearchGraphKind = 'page' | 'tool' | 'handle' | 'recent' | 'url';
 
 export type SearchGraphItem = {
   id: string;
@@ -32,6 +32,8 @@ export type SearchGraphHandles = {
 };
 
 export type SearchGraphSources = {
+  /** The page /url has open, if any: a walk starts there. */
+  openHref?: string | null;
   recents?: string[];
   handles?: SearchGraphHandles[];
   document?: GuiDocument;
@@ -178,11 +180,44 @@ function score(item: SearchGraphItem, query: string): number {
 }
 
 const KIND_ORDER: Record<SearchGraphKind, number> = {
+  url: -1,
   recent: 0,
   tool: 1,
   page: 2,
   handle: 3,
 };
+
+// kind 'url': the query IS a place or a walk, not a word to look for.
+//   https://es.wikipedia.org/wiki/Perro   -> "Open" that exact page in /url (this.url's view, inside cleaker)
+//   links[path == "/wiki/Alemania"]...      -> "Walk" it from the page /url has open (only when one is open)
+// Only the shape is checked here; place() and the walk grammar (this.url) decide the rest, and say no there.
+export const URL_ROUTE = '/url';
+
+export function isPlaceQuery(query: string): boolean {
+  const q = query.trim();
+  if (!/^https?:\/\/\S+$/i.test(q)) return false;
+  try { return Boolean(new URL(q).host); } catch { return false; }
+}
+
+export function isWalkQuery(query: string): boolean {
+  return /^links(\[|\.|$)/.test(query.trim());
+}
+
+/** The url-kind results for a query: Open for a place, Walk for an expression (from `openHref`, the page /url shows). */
+export function urlQueryItems(query: string, openHref?: string | null): SearchGraphItem[] {
+  const q = query.trim();
+  if (isPlaceQuery(q)) {
+    const href = new URL(q).href;
+    return [{ id: `url:open:${href}`, label: `Open ${href}`, path: href, kind: 'url', icon: 'link', route: `${URL_ROUTE}?open=${encodeURIComponent(href)}` }];
+  }
+  if (isWalkQuery(q) && openHref) {
+    return [{
+      id: `url:walk:${q}`, label: `Walk ${q}`, path: q, kind: 'url', icon: 'route',
+      route: `${URL_ROUTE}?open=${encodeURIComponent(openHref)}&walk=${encodeURIComponent(q)}`,
+    }];
+  }
+  return [];
+}
 
 /**
  * Substring, case-insensitive match over path and label (and route / handle).
@@ -196,6 +231,8 @@ export function querySearchGraph(
   const recents = recentItems(sources.recents ?? []);
   const q = query.trim().toLowerCase();
   if (!q) return recents.slice(0, max);
+  const direct = urlQueryItems(query, sources.openHref);
+  if (direct.length || isPlaceQuery(query) || isWalkQuery(query)) return direct; // a place or a walk is not a word to match
 
   const skipHandles = new Set(
     recents
