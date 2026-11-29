@@ -39,6 +39,7 @@ function App() {
   const [error, setError] = React.useState<string | null>(null);
   const [expr, setExpr] = React.useState('links[path == "/wiki/Alemania" || path == "/wiki/Perro_policía"].links[path == "/wiki/Berlín"]');
   const [walked, setWalked] = React.useState<WalkResult | null>(null);
+  const [view, setView] = React.useState<'page' | 'path'>('page');
 
   const open = React.useCallback(async (href: string) => {
     setBusy(true); setError(null);
@@ -46,6 +47,7 @@ function App() {
       const g = await crawl(href, { fetchPage, depth: 0 });
       setMerged((m) => merge(m, g));
       setCurrent(g.root);
+      setView('page');
       setTrail((t) => (t[t.length - 1] === g.root ? t : [...t, g.root]));
       if (g.nodes[0]?.status === 'error') setError(g.nodes[0].error || 'could not read the page');
     } catch (e) {
@@ -61,6 +63,7 @@ function App() {
       const g = await walk(from, expr, { fetchPage, maxPages: 25 });
       setMerged((m) => merge(m, g));
       setWalked(g);
+      setView('path');
       setCurrent(g.root);
       setTrail((t) => (t[t.length - 1] === g.root ? t : [...t, g.root]));
     } catch (e) {
@@ -81,6 +84,11 @@ function App() {
         <TextField size="small" fullWidth value={expr} onChange={(e: any) => setExpr(e.target.value)} placeholder='links[host == "…"].links[1..3]'
           inputProps={{ 'data-testid': 'walk-input', spellCheck: false, style: { fontFamily: 'ui-monospace, Menlo, monospace' } }} />
         <Button type="submit" variant="outlined" disabled={busy} data-testid="walk-go">Walk</Button>
+        {walked && (
+          <Button variant="text" onClick={() => setView(view === 'path' ? 'page' : 'path')} data-testid="view-toggle">
+            {view === 'path' ? 'Page' : 'Path'}
+          </Button>
+        )}
       </Box>
       {walked && (
         <Typography variant="caption" component="div" sx={{ color: 'text.secondary', fontFamily: 'ui-monospace, Menlo, monospace' }} data-testid="walk-result">
@@ -103,7 +111,8 @@ function App() {
         <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', minHeight: 420 }} data-testid="graph">
           {current ? (
             <URLGraph pages={merged.pages} edges={merged.edges.values()} current={current} trail={trail}
-              onOpen={(k) => { const n = merged.pages.get(k); if (n && n.status !== 'pending') setCurrent(k); else void open(n?.place.href || k); }} />
+              path={view === 'path' && walked ? walked : null}
+              onOpen={(k) => { setView('page'); const n = merged.pages.get(k); if (n && n.status !== 'pending') setCurrent(k); else void open(n?.place.href || k); }} />
           ) : (
             <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>Open a URL: its links appear as a graph. Click one to go there.</Typography>
           )}

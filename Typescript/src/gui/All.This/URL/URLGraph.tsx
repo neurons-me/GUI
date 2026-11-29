@@ -28,6 +28,17 @@ export type URLGraphProps = {
   onOpen?: (key: string) => void;
   /** At most this many links drawn (a page can have hundreds). Default 30. */
   maxLinks?: number;
+  /** A walk to draw instead of one page: this.url's walk() result (levels + the links each step followed). */
+  path?: URLGraphPath | null;
+};
+
+export type URLGraphPath = {
+  /** levels[0] = [start], levels[i] = the pages step i arrived at. */
+  levels: string[][];
+  /** The links each step followed (step is 1-based). */
+  followed: Array<URLGraphEdge & { step: number }>;
+  /** The expression of each step, shown over its column. */
+  steps?: Array<{ text: string }>;
 };
 
 const ROW = 26;
@@ -47,7 +58,97 @@ function label(n: URLGraphNode | undefined, key: string, text?: string): string 
 
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
-export default function URLGraph({ pages, edges, current, trail = [], onOpen, maxLinks = 30 }: URLGraphProps) {
+/** One page and its links, or (with `path`) a whole walk: each level a column, each arrow a link a step followed. */
+export default function URLGraph(props: URLGraphProps) {
+  return props.path ? <PathView {...props} path={props.path} /> : <PageView {...props} />;
+}
+
+function useNodeStyle() {
+  const theme = useTheme();
+  const statusColor = (n?: URLGraphNode) =>
+    !n ? theme.palette.text.disabled
+      : n.status === 'ok' ? theme.palette.success.main
+        : n.status === 'error' ? theme.palette.error.main
+          : n.status === 'skipped' ? theme.palette.text.disabled
+            : theme.palette.text.secondary;
+  return { theme, statusColor, fg: theme.palette.text.primary, line: alpha(theme.palette.text.primary, 0.28), accent: theme.palette.primary.main, font: theme.typography.fontFamily as string };
+}
+
+function Arrowheads({ line, accent }: { line: string; accent: string }) {
+  return (
+    <defs>
+      <marker id="urlgraph-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill={line} />
+      </marker>
+      <marker id="urlgraph-arrow-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill={accent} />
+      </marker>
+    </defs>
+  );
+}
+
+function PathView({ pages, path, onOpen, maxLinks = 30 }: URLGraphProps & { path: URLGraphPath }) {
+  const { theme, statusColor, fg, line, accent, font } = useNodeStyle();
+  const [hover, setHover] = React.useState<string | null>(null);
+  const byKey = React.useMemo(() => (pages instanceof Map ? pages : new Map(pages.map((p) => [p.key, p]))), [pages]);
+  const levels = path.levels.map((l) => l.slice(0, maxLinks));
+  const cols = levels.length;
+  const colW = (W - 32) / Math.max(cols, 1);
+  const boxW = Math.min(colW - 56, 260);
+  const tallest = Math.max(1, ...levels.map((l) => l.length));
+  const top = 40;
+  const H = top + tallest * (ROW + 8) + 16;
+  // a page shown in an earlier column is not repeated: an arrow back to it is still drawn
+  const at = new Map<string, { x: number; y: number }>();
+  levels.forEach((level, i) => level.forEach((k, j) => {
+    if (at.has(k)) return;
+    const y = top + (tallest - level.length) * (ROW + 8) / 2 + j * (ROW + 8) + ROW / 2;
+    at.set(k, { x: 16 + i * colW, y });
+  }));
+  const arrows = path.followed.filter((e) => at.has(e.from) && at.has(e.to));
+  const hot = (e: URLGraphEdge) => hover !== null && (e.from === hover || e.to === hover);
+  const hoverHref = hover ? (byKey.get(hover)?.place.href || hover) : null;
+  const steps = path.steps ?? [];
+
+  return (
+    <Box data-testid="url-graph" sx={{ width: '100%', overflowX: 'auto' }}>
+      <Typography variant="caption" component="div" data-testid="url-graph-href"
+        sx={{ px: 1.5, pt: 1, minHeight: 20, color: 'text.secondary', fontFamily: 'ui-monospace, Menlo, monospace', wordBreak: 'break-all' }}>
+        {hoverHref || `${cols - 1} step${cols === 2 ? '' : 's'} · ${arrows.length} link${arrows.length === 1 ? '' : 's'} followed`}
+      </Typography>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ minWidth: Math.max(720, cols * 220), display: 'block' }} role="img" aria-label="The walked path">
+        <Arrowheads line={line} accent={accent} />
+        {levels.map((_, i) => (
+          <text key={`h${i}`} x={16 + i * colW} y={20} fontSize={11} fill={theme.palette.text.secondary} fontFamily="ui-monospace, Menlo, monospace">
+            {i === 0 ? 'start' : clip(steps[i - 1]?.text ?? `step ${i}`, Math.floor(boxW / 6.5))}
+          </text>
+        ))}
+        {arrows.map((e, i) => {
+          const a = at.get(e.from)!, b = at.get(e.to)!, h = hot(e);
+          const x0 = a.x + boxW, x1 = b.x;
+          const d = x1 > x0
+            ? `M ${x0} ${a.y} C ${x0 + 40} ${a.y}, ${x1 - 40} ${b.y}, ${x1 - 2} ${b.y}`
+            : `M ${a.x + boxW / 2} ${a.y + 11} C ${a.x + boxW / 2} ${a.y + 60}, ${b.x + boxW / 2} ${b.y + 60}, ${b.x + boxW / 2} ${b.y + 13}`; // back to an earlier column
+          return <path key={`e${i}`} data-testid="url-graph-followed" d={d} fill="none" stroke={h ? accent : line} strokeWidth={h ? 2 : 1.25}
+            markerEnd={h ? 'url(#urlgraph-arrow-hot)' : 'url(#urlgraph-arrow)'}><title>{e.text || e.to}</title></path>;
+        })}
+        {[...at.entries()].map(([k, p]) => {
+          const n = byKey.get(k), h = hover === k, start = k === path.levels[0]?.[0];
+          return (
+            <g key={k} data-testid="url-graph-step-page" style={{ cursor: 'pointer' }}
+              onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover((x) => (x === k ? null : x))} onClick={() => onOpen?.(k)}>
+              <rect x={p.x} y={p.y - 11} width={boxW} height={22} rx={6} fill={start || h ? alpha(accent, 0.14) : alpha(fg, 0.04)} stroke={start || h ? accent : alpha(fg, 0.18)} />
+              <circle cx={p.x + 10} cy={p.y} r={3.5} fill={statusColor(n)} />
+              <text x={p.x + 20} y={p.y + 4} fontSize={12} fill={fg} fontFamily={font}>{clip(label(n, k), Math.floor((boxW - 26) / 6.6))}</text>
+            </g>
+          );
+        })}
+      </svg>
+    </Box>
+  );
+}
+
+function PageView({ pages, edges, current, trail = [], onOpen, maxLinks = 30 }: URLGraphProps) {
   const theme = useTheme();
   const [hover, setHover] = React.useState<string | null>(null);
   const byKey = React.useMemo(() => (pages instanceof Map ? pages : new Map(pages.map((p) => [p.key, p]))), [pages]);
