@@ -6,7 +6,7 @@
 // output (PageNode / LinkEdge), typed here structurally so .GUI does not depend on this.url to render it.
 import * as React from 'react';
 import { useTheme, alpha } from '@mui/material/styles';
-import { Box, Typography } from '@/gui/Atoms';
+import { Box, Button, TextField, Typography } from '@/gui/Atoms';
 
 export type URLGraphNode = {
   key: string;
@@ -55,6 +55,15 @@ function label(n: URLGraphNode | undefined, key: string, text?: string): string 
     return p ? p.split('/').filter(Boolean).pop()!.replace(/_/g, ' ') : u.host;
   } catch { return key; }
 }
+
+/** The href line over the graph: ONE line, fixed height, cut with an ellipsis. If it wrapped, a long href on hover
+ * pushed the graph down under the pointer, the hover moved to another link, the line shrank: a flicker loop. */
+const HREF_LINE = {
+  px: 1.5, height: 28, lineHeight: '28px', boxSizing: 'border-box', color: 'text.secondary',
+  fontFamily: 'ui-monospace, Menlo, monospace', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+} as const;
+
+const safeDecode = (s: string) => { try { return decodeURI(s); } catch { return s; } };
 
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
@@ -113,7 +122,7 @@ function PathView({ pages, path, onOpen, maxLinks = 30 }: URLGraphProps & { path
   return (
     <Box data-testid="url-graph" sx={{ width: '100%', overflowX: 'auto' }}>
       <Typography variant="caption" component="div" data-testid="url-graph-href"
-        sx={{ px: 1.5, pt: 1, minHeight: 20, color: 'text.secondary', fontFamily: 'ui-monospace, Menlo, monospace', wordBreak: 'break-all' }}>
+        sx={HREF_LINE}>
         {hoverHref || `${cols - 1} step${cols === 2 ? '' : 's'} · ${arrows.length} link${arrows.length === 1 ? '' : 's'} followed`}
       </Typography>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ minWidth: Math.max(720, cols * 220), display: 'block' }} role="img" aria-label="The walked path">
@@ -151,6 +160,10 @@ function PathView({ pages, path, onOpen, maxLinks = 30 }: URLGraphProps & { path
 function PageView({ pages, edges, current, trail = [], onOpen, maxLinks = 30 }: URLGraphProps) {
   const theme = useTheme();
   const [hover, setHover] = React.useState<string | null>(null);
+  // a page has hundreds of links: a filter over their text and address, and more of them on demand
+  const [filter, setFilter] = React.useState('');
+  const [limit, setLimit] = React.useState(maxLinks);
+  React.useEffect(() => { setFilter(''); setLimit(maxLinks); }, [current, maxLinks]);
   const byKey = React.useMemo(() => (pages instanceof Map ? pages : new Map(pages.map((p) => [p.key, p]))), [pages]);
 
   const cur = current ? byKey.get(current) : undefined;
@@ -164,7 +177,9 @@ function PageView({ pages, edges, current, trail = [], onOpen, maxLinks = 30 }: 
       .sort((a, b) => (byKey.get(a.to)?.place.host || '').localeCompare(byKey.get(b.to)?.place.host || ''));
     return [...same, ...other];
   }, [edges, current, byKey, host]);
-  const shown = out.slice(0, maxLinks);
+  const q = filter.trim().toLowerCase();
+  const matching = q ? out.filter((e) => `${e.text ?? ''}\n${label(byKey.get(e.to), e.to)}\n${safeDecode(e.to)}`.toLowerCase().includes(q)) : out;
+  const shown = matching.slice(0, limit);
   const before = trail.filter((k) => k !== current).slice(-8);
 
   const statusColor = (n?: URLGraphNode) =>
@@ -176,7 +191,8 @@ function PageView({ pages, edges, current, trail = [], onOpen, maxLinks = 30 }: 
 
   const rows = Math.max(shown.length, before.length + 1, 3);
   const H = rows * ROW + 24;
-  const midY = H / 2;
+  // the page stays near the top however many links are shown (the trail above it still fits)
+  const midY = Math.min(H / 2, Math.max(240, before.length * (ROW + 10) + 40));
   const linkY = (i: number) => 12 + i * ROW + ROW / 2 + (rows - shown.length) * ROW / 2;
   const trailY = (i: number) => midY - (before.length - i) * (ROW + 10);
 
@@ -195,9 +211,17 @@ function PageView({ pages, edges, current, trail = [], onOpen, maxLinks = 30 }: 
   return (
     <Box data-testid="url-graph" sx={{ width: '100%', overflowX: 'auto' }}>
       <Typography variant="caption" component="div" data-testid="url-graph-href"
-        sx={{ px: 1.5, pt: 1, minHeight: 20, color: 'text.secondary', fontFamily: 'ui-monospace, Menlo, monospace', wordBreak: 'break-all' }}>
+        sx={HREF_LINE}>
         {hoverHref || cur.place.href}
       </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, pb: 0.5, minWidth: 0 }}>
+        <TextField size="small" value={filter} onChange={(e: any) => { setFilter(e.target.value); setLimit(maxLinks); setHover(null); }}
+          placeholder={`Filter ${out.length} links`} inputProps={{ 'data-testid': 'url-graph-filter', spellCheck: false }}
+          sx={{ flex: '0 1 280px', '& input': { py: 0.5, fontSize: '0.85rem' } }} />
+        <Typography variant="caption" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }} data-testid="url-graph-count">
+          {`${shown.length} of ${matching.length}`}
+        </Typography>
+      </Box>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ minWidth: 720, display: 'block' }} role="img" aria-label={`Links of ${label(cur, current)}`}>
         <defs>
           <marker id="urlgraph-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -252,10 +276,16 @@ function PageView({ pages, edges, current, trail = [], onOpen, maxLinks = 30 }: 
           <circle cx={COL.current + 14} cy={midY - 8} r={4} fill={statusColor(cur)} />
           <text x={COL.current + 26} y={midY - 4} fontSize={13} fontWeight={700} fill={fg} fontFamily={font}>{clip(label(cur, current), 26)}</text>
           <text x={COL.current + 14} y={midY + 15} fontSize={11} fill={theme.palette.text.secondary} fontFamily={font}>
-            {`${cur.place.host} · ${out.length} links${out.length > shown.length ? ` (${shown.length} shown)` : ''}`}
+            {`${cur.place.host} · ${out.length} links${q ? ` · ${matching.length} match` : ''}`}
           </text>
         </g>
       </svg>
+      {matching.length > shown.length && (
+        <Box sx={{ display: 'flex', gap: 1, px: 1.5, pb: 1.5, justifyContent: 'flex-end' }}>
+          <Button size="small" onClick={() => setLimit((l) => l + maxLinks)} data-testid="url-graph-more">{`${Math.min(maxLinks, matching.length - shown.length)} more`}</Button>
+          <Button size="small" onClick={() => setLimit(matching.length)} data-testid="url-graph-all">{`All ${matching.length}`}</Button>
+        </Box>
+      )}
     </Box>
   );
 }
