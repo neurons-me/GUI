@@ -6,7 +6,7 @@
 // output (PageNode / LinkEdge), typed here structurally so .GUI does not depend on this.url to render it.
 import * as React from 'react';
 import { useTheme, alpha } from '@mui/material/styles';
-import { Box, Button, TextField, Typography } from '@/gui/Atoms';
+import { Box, TextField, Typography } from '@/gui/Atoms';
 
 export type URLGraphNode = {
   key: string;
@@ -26,7 +26,7 @@ export type URLGraphProps = {
   trail?: string[];
   /** Clicked a link or a trail page. */
   onOpen?: (key: string) => void;
-  /** At most this many links drawn (a page can have hundreds). Default 30. */
+  /** Path view: at most this many pages per step drawn. (The page view lists every link, scrolling on its own.) Default 30. */
   maxLinks?: number;
   /** A walk to draw instead of one page: this.url's walk() result (levels + the links each step followed). */
   path?: URLGraphPath | null;
@@ -43,8 +43,6 @@ export type URLGraphPath = {
 
 const ROW = 26;
 const W = 960;
-const COL = { trail: 16, current: 330, links: 600 };
-const BOX = { trail: 220, current: 230, links: 344 };
 
 function label(n: URLGraphNode | undefined, key: string, text?: string): string {
   if (text) return text;
@@ -157,13 +155,55 @@ function PathView({ pages, path, onOpen, maxLinks = 30 }: URLGraphProps & { path
   );
 }
 
-function PageView({ pages, edges, current, trail = [], onOpen, maxLinks = 30 }: URLGraphProps) {
-  const theme = useTheme();
+// Page view geometry: the left part (trail + page + arrows) is a fixed SVG; the links are an HTML list that scrolls
+// on its own, rendered only where visible. Arrows are drawn to the visible rows only, so hundreds of links never turn
+// into one solid bundle, and the page never scrolls away from its links.
+const PV = { viewH: 520, minH: 220, pad: 8, listMin: 220, arrows: 110 };
+
+/** The left part's layout for the width there is: the list keeps at least listMin; the trail is stacked above the
+ * page, as wide as it, so it never gets squeezed into a column of its own. */
+function pageLayout(width: number) {
+  const svgW = Math.round(Math.max(300, Math.min(560, width - PV.listMin)));
+  const curW = Math.min(240, svgW - PV.arrows - 24);
+  const curX = svgW - curW - PV.arrows;
+  return { svgW, curW, curX, trailX: curX, trailW: curW };
+}
+
+function PageView({ pages, edges, current, trail = [], onOpen }: URLGraphProps) {
+  const { theme, statusColor, fg, line, accent, font } = useNodeStyle();
   const [hover, setHover] = React.useState<string | null>(null);
-  // a page has hundreds of links: a filter over their text and address, and more of them on demand
   const [filter, setFilter] = React.useState('');
-  const [limit, setLimit] = React.useState(maxLinks);
-  React.useEffect(() => { setFilter(''); setLimit(maxLinks); }, [current, maxLinks]);
+  const [scrollTop, setScrollTop] = React.useState(0);
+  const listRef = React.useRef<HTMLDivElement | null>(null);
+  // measured when the box is actually mounted (a callback ref: the first render may be "No page yet", with no box)
+  const [width, setWidth] = React.useState(0);
+  const observer = React.useRef<ResizeObserver | null>(null);
+  const boxRef = React.useCallback((el: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!el) return;
+    setWidth(el.getBoundingClientRect().width);
+    if (typeof ResizeObserver === 'undefined') return;
+    observer.current = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.current.observe(el);
+  }, []);
+  const L = pageLayout(width || 820);
+  // wheel over the left part scrolls the list, not the page around it (a React onWheel is passive: it cannot stop that)
+  const svgRef = React.useRef<SVGSVGElement | null>(null);
+  React.useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return undefined;
+    const onWheel = (ev: WheelEvent) => {
+      const list = listRef.current;
+      if (!list || list.scrollHeight <= list.clientHeight) return;
+      const before = list.scrollTop;
+      list.scrollTop += ev.deltaY;
+      if (list.scrollTop !== before) ev.preventDefault(); // at either end, the page scrolls as usual
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  });
+  React.useEffect(() => { setFilter(''); setHover(null); setScrollTop(0); if (listRef.current) listRef.current.scrollTop = 0; }, [current]);
   const byKey = React.useMemo(() => (pages instanceof Map ? pages : new Map(pages.map((p) => [p.key, p]))), [pages]);
 
   const cur = current ? byKey.get(current) : undefined;
@@ -178,114 +218,96 @@ function PageView({ pages, edges, current, trail = [], onOpen, maxLinks = 30 }: 
     return [...same, ...other];
   }, [edges, current, byKey, host]);
   const q = filter.trim().toLowerCase();
-  const matching = q ? out.filter((e) => `${e.text ?? ''}\n${label(byKey.get(e.to), e.to)}\n${safeDecode(e.to)}`.toLowerCase().includes(q)) : out;
-  const shown = matching.slice(0, limit);
-  const before = trail.filter((k) => k !== current).slice(-8);
+  const matching = React.useMemo(
+    () => (q ? out.filter((e) => `${e.text ?? ''}\n${label(byKey.get(e.to), e.to)}\n${safeDecode(e.to)}`.toLowerCase().includes(q)) : out),
+    [out, q, byKey],
+  );
 
-  const statusColor = (n?: URLGraphNode) =>
-    !n ? theme.palette.text.disabled
-      : n.status === 'ok' ? theme.palette.success.main
-        : n.status === 'error' ? theme.palette.error.main
-          : n.status === 'skipped' ? theme.palette.text.disabled
-            : theme.palette.text.secondary;
+  const H = Math.max(PV.minH, Math.min(PV.viewH, matching.length * ROW + 2 * PV.pad));
+  const midY = Math.round(H * 0.4);
+  const maxTrail = Math.max(0, Math.floor((midY - 36) / (ROW + 10)));
+  const before = trail.filter((k) => k !== current).slice(-maxTrail);
+  const trailY = (i: number) => midY - 26 - (before.length - i) * (ROW + 10) + 4;
+  // visible rows of the list (plus one either side, so an arrow does not pop at the edge)
+  const first = Math.max(0, Math.floor((scrollTop - PV.pad) / ROW) - 1);
+  const last = Math.min(matching.length - 1, Math.ceil((scrollTop + H) / ROW) + 1);
+  const visible = matching.slice(first, last + 1).map((e, j) => ({ e, i: first + j }));
+  const rowY = (i: number) => PV.pad + i * ROW + ROW / 2 - scrollTop; // in the SVG's coordinates
 
-  const rows = Math.max(shown.length, before.length + 1, 3);
-  const H = rows * ROW + 24;
-  // the page stays near the top however many links are shown (the trail above it still fits)
-  const midY = Math.min(H / 2, Math.max(240, before.length * (ROW + 10) + 40));
-  const linkY = (i: number) => 12 + i * ROW + ROW / 2 + (rows - shown.length) * ROW / 2;
-  const trailY = (i: number) => midY - (before.length - i) * (ROW + 10);
-
-  const fg = theme.palette.text.primary;
-  const line = alpha(theme.palette.text.primary, 0.28);
-  const accent = theme.palette.primary.main;
-  const font = theme.typography.fontFamily as string;
-
-  const hovered = hover ? (shown.find((e) => e.to === hover) || null) : null;
+  const hovered = hover ? (matching.find((e) => e.to === hover) || null) : null;
   const hoverHref = hover ? (hovered?.href || byKey.get(hover)?.place.href || hover) : null;
 
   if (!current || !cur) {
     return <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>No page yet.</Typography>;
   }
+  const x0 = L.curX + L.curW, x1 = L.svgW;
+  const nameChars = Math.floor((L.curW - 34) / 7.4);
 
   return (
-    <Box data-testid="url-graph" sx={{ width: '100%', overflowX: 'auto' }}>
-      <Typography variant="caption" component="div" data-testid="url-graph-href"
-        sx={HREF_LINE}>
+    <Box data-testid="url-graph" ref={boxRef} sx={{ width: '100%', minWidth: 0 }}>
+      <Typography variant="caption" component="div" data-testid="url-graph-href" sx={HREF_LINE}>
         {hoverHref || cur.place.href}
       </Typography>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, pb: 0.5, minWidth: 0 }}>
-        <TextField size="small" value={filter} onChange={(e: any) => { setFilter(e.target.value); setLimit(maxLinks); setHover(null); }}
+        <TextField size="small" value={filter} onChange={(e: any) => { setFilter(e.target.value); setHover(null); setScrollTop(0); if (listRef.current) listRef.current.scrollTop = 0; }}
           placeholder={`Filter ${out.length} links`} inputProps={{ 'data-testid': 'url-graph-filter', spellCheck: false }}
           sx={{ flex: '0 1 280px', '& input': { py: 0.5, fontSize: '0.85rem' } }} />
         <Typography variant="caption" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }} data-testid="url-graph-count">
-          {`${shown.length} of ${matching.length}`}
+          {q ? `${matching.length} of ${out.length}` : `${out.length} links`}
         </Typography>
       </Box>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ minWidth: 720, display: 'block' }} role="img" aria-label={`Links of ${label(cur, current)}`}>
-        <defs>
-          <marker id="urlgraph-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0,0 L10,5 L0,10 z" fill={line} />
-          </marker>
-          <marker id="urlgraph-arrow-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0,0 L10,5 L0,10 z" fill={accent} />
-          </marker>
-        </defs>
-
-        {/* trail: each walked page -> the next one -> the current page */}
-        {before.map((k, i) => {
-          const y = trailY(i), nextY = i + 1 < before.length ? trailY(i + 1) : midY;
-          const nextX = i + 1 < before.length ? COL.trail + 30 : COL.current;
-          const n = byKey.get(k);
-          return (
-            <g key={`t${k}${i}`} style={{ cursor: 'pointer' }} onClick={() => onOpen?.(k)} data-testid="url-graph-trail">
-              <path d={i + 1 < before.length
-                ? `M ${COL.trail + 30} ${y + 11} L ${nextX} ${nextY - 11}`
-                : `M ${COL.trail + BOX.trail} ${y} C ${COL.trail + BOX.trail + 50} ${y}, ${COL.current - 50} ${nextY}, ${COL.current - 2} ${nextY}`}
-                fill="none" stroke={line} strokeWidth={1.25} markerEnd="url(#urlgraph-arrow)" />
-              <rect x={COL.trail} y={y - 11} width={BOX.trail} height={22} rx={6} fill={alpha(fg, 0.04)} stroke={alpha(fg, 0.18)} />
-              <text x={COL.trail + 10} y={y + 4} fontSize={12} fill={theme.palette.text.secondary} fontFamily={font}>{clip(label(n, k), 30)}</text>
-            </g>
-          );
-        })}
-
-        {/* links: one arrow from the current page to each */}
-        {shown.map((e, i) => {
-          const y = linkY(i), n = byKey.get(e.to), hot = hover === e.to;
-          const otherHost = n && n.place.host !== host;
-          const x0 = COL.current + BOX.current, x1 = COL.links;
-          return (
-            <g key={e.to} data-testid="url-graph-link" style={{ cursor: 'pointer' }}
-              onMouseEnter={() => setHover(e.to)} onMouseLeave={() => setHover((h) => (h === e.to ? null : h))} onClick={() => onOpen?.(e.to)}>
-              <path d={`M ${x0} ${midY} C ${x0 + 70} ${midY}, ${x1 - 70} ${y}, ${x1 - 2} ${y}`} fill="none"
-                stroke={hot ? accent : line} strokeWidth={hot ? 2 : 1} markerEnd={hot ? 'url(#urlgraph-arrow-hot)' : 'url(#urlgraph-arrow)'} />
-              <rect x={x1} y={y - 10} width={BOX.links} height={20} rx={5}
-                fill={hot ? alpha(accent, 0.12) : 'transparent'} stroke={hot ? accent : 'transparent'} />
-              <circle cx={x1 + 9} cy={y} r={3.5} fill={statusColor(n)} />
-              <text x={x1 + 19} y={y + 4} fontSize={12} fill={fg} fontFamily={font}>
-                {clip(label(n, e.to, e.text), otherHost ? 30 : 46)}
-                {otherHost && <tspan fill={theme.palette.text.secondary}>{`  ${clip(n!.place.host, 18)}`}</tspan>}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* the current page */}
-        <g data-testid="url-graph-current">
-          <rect x={COL.current} y={midY - 26} width={BOX.current} height={52} rx={10} fill={alpha(accent, 0.14)} stroke={accent} strokeWidth={1.5} />
-          <circle cx={COL.current + 14} cy={midY - 8} r={4} fill={statusColor(cur)} />
-          <text x={COL.current + 26} y={midY - 4} fontSize={13} fontWeight={700} fill={fg} fontFamily={font}>{clip(label(cur, current), 26)}</text>
-          <text x={COL.current + 14} y={midY + 15} fontSize={11} fill={theme.palette.text.secondary} fontFamily={font}>
-            {`${cur.place.host} · ${out.length} links${q ? ` · ${matching.length} match` : ''}`}
-          </text>
-        </g>
-      </svg>
-      {matching.length > shown.length && (
-        <Box sx={{ display: 'flex', gap: 1, px: 1.5, pb: 1.5, justifyContent: 'flex-end' }}>
-          <Button size="small" onClick={() => setLimit((l) => l + maxLinks)} data-testid="url-graph-more">{`${Math.min(maxLinks, matching.length - shown.length)} more`}</Button>
-          <Button size="small" onClick={() => setLimit(matching.length)} data-testid="url-graph-all">{`All ${matching.length}`}</Button>
+      <Box sx={{ display: 'flex', height: H, borderTop: 1, borderColor: 'divider' }}>
+        <svg ref={svgRef} width={L.svgW} height={H} style={{ flex: `0 0 ${L.svgW}px`, display: 'block' }} role="img" aria-label={`Links of ${label(cur, current)}`}>
+          <Arrowheads line={line} accent={accent} />
+          {before.map((k, i) => {
+            const y = trailY(i), last = i + 1 === before.length;
+            const nextY = last ? midY : trailY(i + 1);
+            const n = byKey.get(k);
+            return (
+              <g key={`t${k}${i}`} style={{ cursor: 'pointer' }} onClick={() => onOpen?.(k)} data-testid="url-graph-trail">
+                <path d={`M ${L.trailX + 24} ${y + 11} L ${L.trailX + 24} ${last ? midY - 27 : nextY - 12}`}
+                  fill="none" stroke={line} strokeWidth={1.25} markerEnd="url(#urlgraph-arrow)" />
+                <rect x={L.trailX} y={y - 11} width={L.trailW} height={22} rx={6} fill={alpha(fg, 0.04)} stroke={alpha(fg, 0.18)} />
+                <text x={L.trailX + 10} y={y + 4} fontSize={12} fill={theme.palette.text.secondary} fontFamily={font}>{clip(label(n, k), Math.floor((L.trailW - 16) / 6.6))}</text>
+              </g>
+            );
+          })}
+          {visible.map(({ e, i }) => {
+            const y = rowY(i), hot = hover === e.to;
+            return <path key={e.to} data-testid="url-graph-arrow" d={`M ${x0} ${midY} C ${x0 + 60} ${midY}, ${x1 - 60} ${y}, ${x1 - 1} ${y}`} fill="none"
+              stroke={hot ? accent : line} strokeWidth={hot ? 2 : 1} markerEnd={hot ? 'url(#urlgraph-arrow-hot)' : 'url(#urlgraph-arrow)'} />;
+          })}
+          <g data-testid="url-graph-current">
+            <rect x={L.curX} y={midY - 26} width={L.curW} height={52} rx={10} fill={alpha(accent, 0.14)} stroke={accent} strokeWidth={1.5} />
+            <circle cx={L.curX + 14} cy={midY - 8} r={4} fill={statusColor(cur)} />
+            <text x={L.curX + 26} y={midY - 4} fontSize={13} fontWeight={700} fill={fg} fontFamily={font}>{clip(label(cur, current), nameChars)}</text>
+            <text x={L.curX + 14} y={midY + 15} fontSize={11} fill={theme.palette.text.secondary} fontFamily={font}>{`${cur.place.host} · ${out.length} links`}</text>
+          </g>
+        </svg>
+        <Box ref={listRef} data-testid="url-graph-list" onScroll={(ev: React.UIEvent<HTMLDivElement>) => setScrollTop(ev.currentTarget.scrollTop)}
+          sx={{ flex: 1, minWidth: 0, height: H, overflowY: 'auto', position: 'relative', overflowAnchor: 'none' }}>
+          <Box sx={{ height: matching.length * ROW + 2 * PV.pad, position: 'relative' }}>
+            {visible.map(({ e, i }) => {
+              const n = byKey.get(e.to), hot = hover === e.to, otherHost = n && n.place.host !== host;
+              return (
+                <Box key={e.to} data-testid="url-graph-link" role="link" tabIndex={0}
+                  onMouseEnter={() => setHover(e.to)} onMouseLeave={() => setHover((h) => (h === e.to ? null : h))}
+                  onClick={() => onOpen?.(e.to)} onKeyDown={(ev: React.KeyboardEvent) => { if (ev.key === 'Enter') onOpen?.(e.to); }}
+                  sx={{
+                    position: 'absolute', top: PV.pad + i * ROW + 3, left: 0, right: 8, height: ROW - 6,
+                    display: 'flex', alignItems: 'center', gap: 1, px: 1, borderRadius: 1, cursor: 'pointer', boxSizing: 'border-box',
+                    bgcolor: hot ? alpha(accent, 0.12) : 'transparent', outline: hot ? `1px solid ${accent}` : 'none',
+                    fontSize: 12, fontFamily: font, color: 'text.primary', whiteSpace: 'nowrap', overflow: 'hidden',
+                  }}>
+                  <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', flex: '0 0 7px', bgcolor: statusColor(n) }} />
+                  <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label(n, e.to, e.text)}</Box>
+                  {otherHost && <Box component="span" sx={{ color: 'text.secondary', flex: '0 0 auto' }}>{n!.place.host}</Box>}
+                </Box>
+              );
+            })}
+          </Box>
         </Box>
-      )}
+      </Box>
     </Box>
   );
 }
