@@ -1,5 +1,5 @@
 // urlGraph.main.tsx -- the feel of navigating URLs as a graph: this.url's crawl() reads a page and its links (each a
-// declared place), .GUI draws them with this.url's own view (All.This/URL/URLGraph; LLMS is untouched). Click a node or a link: that
+// declared place), walk() follows only the links an expression in .me's selector grammar picks, .GUI draws them with this.url's own view (All.This/URL/URLGraph; LLMS is untouched). Click a node or a link: that
 // page is read and its links join the graph. Demo only: pages are read through the dev server's guarded /__page
 // (server/pageFetch.mjs), because a browser cannot read other sites.
 import * as React from 'react';
@@ -8,6 +8,7 @@ import Theme from '@/gui/Theme/Theme';
 import { Box, Button, TextField, Typography } from '@/gui/Atoms';
 import URLGraph from '@/gui/All.This/URL/URLGraph';
 import { crawl, type FetchPage, type PageGraph, type PageNode } from '../../../url/npm/src/crawl.ts';
+import { walk, type WalkResult } from '../../../url/npm/src/walk.ts';
 
 const fetchPage: FetchPage = async (href, signal) => {
   const res = await fetch(`/__page?url=${encodeURIComponent(href)}`, { signal });
@@ -36,6 +37,8 @@ function App() {
   const [trail, setTrail] = React.useState<string[]>([]);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [expr, setExpr] = React.useState('links[path == "/wiki/Alemania" || path == "/wiki/Perro_policía"].links[path == "/wiki/Berlín"]');
+  const [walked, setWalked] = React.useState<WalkResult | null>(null);
 
   const open = React.useCallback(async (href: string) => {
     setBusy(true); setError(null);
@@ -50,6 +53,21 @@ function App() {
     } finally { setBusy(false); }
   }, []);
 
+  // walk: from the current page (or the URL above), follow only the links the expression selects
+  const go = React.useCallback(async () => {
+    setBusy(true); setError(null);
+    try {
+      const from = current ? merged.pages.get(current)!.place.href : input;
+      const g = await walk(from, expr, { fetchPage, maxPages: 25 });
+      setMerged((m) => merge(m, g));
+      setWalked(g);
+      setCurrent(g.root);
+      setTrail((t) => (t[t.length - 1] === g.root ? t : [...t, g.root]));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); }
+  }, [current, merged, input, expr]);
+
   const page = current ? merged.pages.get(current) : undefined;
   const links = current ? [...merged.edges.values()].filter((e) => e.from === current) : [];
 
@@ -59,6 +77,20 @@ function App() {
         <TextField size="small" fullWidth value={input} onChange={(e: any) => setInput(e.target.value)} placeholder="https://…" inputProps={{ 'data-testid': 'url-input', spellCheck: false }} />
         <Button type="submit" variant="contained" disabled={busy} data-testid="url-go">{busy ? 'Reading…' : 'Open'}</Button>
       </Box>
+      <Box component="form" onSubmit={(e: React.FormEvent) => { e.preventDefault(); void go(); }} sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+        <TextField size="small" fullWidth value={expr} onChange={(e: any) => setExpr(e.target.value)} placeholder='links[host == "…"].links[1..3]'
+          inputProps={{ 'data-testid': 'walk-input', spellCheck: false, style: { fontFamily: 'ui-monospace, Menlo, monospace' } }} />
+        <Button type="submit" variant="outlined" disabled={busy} data-testid="walk-go">Walk</Button>
+      </Box>
+      {walked && (
+        <Typography variant="caption" component="div" sx={{ color: 'text.secondary', fontFamily: 'ui-monospace, Menlo, monospace' }} data-testid="walk-result">
+          {walked.steps.map((s) => `${s.text} → ${s.reached}`).join('  ·  ')}{walked.truncated ? '  ·  stopped at 25 pages' : ''}
+          {walked.reached.length > 0 && ' · reached: '}
+          {walked.reached.map((k, i) => (
+            <React.Fragment key={k}>{i ? ', ' : ''}<Box component="a" href="#" onClick={(e: any) => { e.preventDefault(); setCurrent(k); setTrail((t) => [...t, k]); }} sx={{ color: 'primary.main' }}>{merged.pages.get(k)?.title?.replace(/ - Wikipedia.*$/, '') || k}</Box></React.Fragment>
+          ))}
+        </Typography>
+      )}
       {trail.length > 0 && (
         <Typography variant="caption" sx={{ color: 'text.secondary', fontFamily: 'ui-monospace, Menlo, monospace', wordBreak: 'break-all' }} data-testid="trail">
           {trail.map((k, i) => (
