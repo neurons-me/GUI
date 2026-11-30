@@ -1,16 +1,13 @@
 // urlReader.ts -- the DEMO page reader for cleaker's /url view: this.url's crawl()/walk() (from source, next to this
-// repo in all.this) reading through the dev server's guarded /__page (server/pageFetch.mjs: public addresses only,
-// re-checked on every redirect, 8 s, 3 MB). Not for production: a real door needs its own reader (still to be designed).
+// repo in all.this), reading through this.url's LOCAL reader that the dev server exposes at /url/read (reader.ts: your
+// machine reads, public addresses only; only this server's own pages may ask). A real setup exposes the same handler
+// from the user's own monad.
 import type { UrlReader } from '@/gui/All.This/URL/urlReader';
-import { crawl, type FetchPage } from '../../../url/npm/src/crawl.ts';
+import { crawl } from '../../../url/npm/src/crawl.ts';
 import { walk } from '../../../url/npm/src/walk.ts';
+import { httpFetchPage } from '../../../url/npm/src/reader-client.ts';
 
-const fetchPage: FetchPage = async (href, signal) => {
-  const res = await fetch(`/__page?url=${encodeURIComponent(href)}`, { signal });
-  const data = await res.json();
-  if (data.error) throw new Error(data.error);
-  return data;
-};
+const fetchPage = httpFetchPage('/url/read');
 
 export const demoUrlReader: UrlReader = {
   open: (href, signal) => crawl(href, { fetchPage, depth: 0, signal }),

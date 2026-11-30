@@ -1,7 +1,7 @@
 // urlGraph.main.tsx -- the feel of navigating URLs as a graph: this.url's crawl() reads a page and its links (each a
 // declared place), walk() follows only the links an expression in .me's selector grammar picks, .GUI draws them with this.url's own view (All.This/URL/URLGraph; LLMS is untouched). Click a node or a link: that
-// page is read and its links join the graph. Demo only: pages are read through the dev server's guarded /__page
-// (server/pageFetch.mjs), because a browser cannot read other sites.
+// page is read and its links join the graph. Demo only: pages are read by this.url's local reader, which the dev server
+// exposes at /url/read (a browser cannot read other sites itself).
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import Theme from '@/gui/Theme/Theme';
@@ -9,13 +9,9 @@ import { Box, Button, TextField, Typography } from '@/gui/Atoms';
 import URLGraph from '@/gui/All.This/URL/URLGraph';
 import { crawl, type FetchPage, type PageGraph, type PageNode } from '../../../url/npm/src/crawl.ts';
 import { walk, type WalkResult } from '../../../url/npm/src/walk.ts';
+import { httpFetchPage } from '../../../url/npm/src/reader-client.ts';
 
-const fetchPage: FetchPage = async (href, signal) => {
-  const res = await fetch(`/__page?url=${encodeURIComponent(href)}`, { signal });
-  const data = await res.json();
-  if (data.error) throw new Error(data.error);
-  return data;
-};
+const fetchPage: FetchPage = httpFetchPage('/url/read'); // this.url's local reader, exposed by the dev server
 
 type Merged = { pages: Map<string, PageNode>; edges: Map<string, { from: string; to: string; href?: string; text?: string }> };
 

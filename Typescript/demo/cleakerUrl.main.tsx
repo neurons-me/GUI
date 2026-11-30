@@ -1,6 +1,6 @@
 // cleakerUrl.main.tsx -- the real <Cleaker> from source, with kind 'url' in its top search: type https://… to open a
 // page in /url, then links[…] to walk from it. No network: the namespace is a made-up one, every Cleaker fetch goes to
-// the story mocks (a door that answers its layer probes, nothing else); only pages are read, through the dev server's guarded /__page (demo/urlReader.ts).
+// the story mocks (a door that answers its layer probes, nothing else); only pages are read, through this.url's local reader at /url/read (demo/urlReader.ts).
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import Theme from '@/gui/Theme/Theme';

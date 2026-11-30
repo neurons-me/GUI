@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { facebookExchangeMiddleware } from './server/facebookExchange.mjs';
-import { pageFetchMiddleware } from './server/pageFetch.mjs';
+import { readerHandler } from '../../url/npm/src/reader.ts';
 const pkg = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
@@ -57,8 +57,9 @@ export default defineConfig({
     // "/keychain/claim" in the URL it loaded from). Dev-only, demo-only:
     // any request that isn't a real file and isn't already index.html
     // falls back to claimFlow.html instead of Vite's own default.
-    // URL graph playground (demo/urlGraph.html): reads public pages for the browser, guarded (server/pageFetch.mjs).
-    ...(isDemo ? [{ name: 'demo-page-fetch', configureServer(server) { server.middlewares.use(pageFetchMiddleware()); } }] : []),
+    // The URL demos (urlGraph.html, cleakerUrl.html): pages are read by this.url's LOCAL reader -- this machine, public
+    // addresses only, and only for this dev server's own pages (Host + x-this-url-reader header + same origin).
+    ...(isDemo ? [{ name: 'demo-local-reader', configureServer(server) { server.middlewares.use(readerHandler()); } }] : []),
     ...(isDemo ? [{
       name: 'demo-claim-flow-spa-fallback',
       configureServer(server) {
