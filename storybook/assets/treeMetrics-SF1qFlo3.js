@@ -1,0 +1,1 @@
+const t=`${2.125}rem`,o="1.25rem";function n(){if(typeof document>"u")return 16;const e=parseFloat(getComputedStyle(document.documentElement).fontSize);return Number.isFinite(e)&&e>0?e:16}const r=()=>2.125*n();export{t as N,o as a,r as n,n as r};

@@ -1,0 +1,1 @@
+const o=(n,t="themeId")=>a=>{if(!n||n.length===0)return a;const E=new Map(n.map((e,r)=>[e,r]));return[...a].sort((e,r)=>{const c=E.get(e[t])??Number.MAX_SAFE_INTEGER,u=E.get(r[t])??Number.MAX_SAFE_INTEGER;return c-u})};export{o as r};
