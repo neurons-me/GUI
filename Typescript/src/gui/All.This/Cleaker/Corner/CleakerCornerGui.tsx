@@ -106,7 +106,7 @@ const QR_STATUS: Record<ProbeState, 'idle' | 'checking' | 'confirmed' | 'off'> =
 /** What a view of a namespace route is given when it opens over a page. */
 export type CleakerRouteProps = NamespaceRouteProps;
 
-function CleakerIdentityMenu({
+export function CleakerIdentityMenu({
   namespace,
   endpoint,
   username,
@@ -154,7 +154,7 @@ function CleakerIdentityMenu({
 }
 
 /** Same panel as everywhere else: Sign out is the logout icon under the gear. */
-function CornerQrMenu({
+export function CornerQrMenu({
   onClose,
   children,
   ...menu
@@ -171,7 +171,7 @@ function CornerQrMenu({
   );
 }
 
-function CornerSession({ namespace, endpoint, children }: { namespace: string | null; endpoint: string; children: React.ReactNode }) {
+export function CornerSession({ namespace, endpoint, children }: { namespace: string | null; endpoint: string; children: React.ReactNode }) {
   const existing = useOptionalSeedSessionContext();
   if (existing || !namespace) return <>{children}</>;
   return (

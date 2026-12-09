@@ -82,6 +82,11 @@ export {
   useNarrowBars,
 } from '@/gui/Layout/Position/Position';
 export type { MarkCorner, MarkSlot, MarksPlacement } from '@/gui/Layout/Position/Position';
+// The person's QR as one mark for a .GUI page's own bar: the badge and, on click, Cleaker's own panel (CleakerQrMenu).
+// The page places it (placeMarks, from the person's corner: readQrMePosition / writeQrMePosition).
+export { default as CleakerMark } from '@/gui/All.This/Cleaker/Corner/CleakerMark';
+export type { CleakerMarkProps } from '@/gui/All.This/Cleaker/Corner/CleakerMark';
+export { readQrMePosition, writeQrMePosition, readBrandPosition, writeBrandPosition } from '@/gui/Layout/Position/qrMePosition';
 export { NamespaceRoutePanel } from '@/gui/Layout/Position/NamespaceRoute';
 export type { NamespaceRouteItem, NamespaceRouteProps } from '@/gui/Layout/Position/NamespaceRoute';
 export { default as TabViews } from '@/gui/Layout/Stage/TabViews/TabViews';
