@@ -6,10 +6,14 @@
 //
 // What stays with the page: where the mark sits. The page places both marks with placeMarks() from the person's corner
 // and passes that corner here with `onMoveTo`; the panel opens beside the mark (`slot`, placeMarks' identity slot).
+// A page may draw the mark itself (`trigger`): e.g. a large QR.me on a card in its content. The panel is the same and
+// opens over that element instead of beside a bar slot.
+//
 // What stays with this mark: the namespace (the person's stored choice, else the author's), its probe, the QR's value
 // (namespace + at=), the panel and the session it opens through (a cleaker session to that namespace, unless the page
 // already provides one).
 import React from 'react';
+import { createPortal } from 'react-dom';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
 import { Box } from '@/gui/Atoms';
 import { panelPositionFor } from './CleakerQrMenu';
@@ -31,6 +35,18 @@ const STORE_NAMESPACE = 'cleaker:namespace';
 const QR_STATUS: Record<CornerProbeState, 'idle' | 'checking' | 'confirmed' | 'off'> = { none: 'idle', checking: 'checking', ok: 'confirmed', off: 'off' };
 const write = (s: Storage | null, k: string, v: string) => { try { s?.setItem(k, v); } catch { /* this page view only */ } };
 
+/** What a page-drawn trigger gets: put `ref` on the element and call `toggle` on click. */
+export type CleakerMarkTrigger = {
+  ref: React.RefObject<HTMLElement>;
+  open: boolean;
+  toggle: () => void;
+  /** "cleaker.me @ page" -- for title / aria-label. */
+  label: string;
+  /** The QR's value and props, as the badge draws them. */
+  value: string;
+  qr: { value: string; username?: string; status: 'idle' | 'checking' | 'confirmed' | 'off'; statusLabel?: string; perimeterLabel: string; perimeterRootLabel?: string };
+};
+
 export type CleakerMarkProps = {
   /**
    * The author's INITIAL namespace (same rule as mountCleaker): omitted, the page's own host as an address; null or ''
@@ -51,8 +67,23 @@ export type CleakerMarkProps = {
   username?: string;
   storage?: Storage | null;
   probe?: (namespace: string, endpoint: string) => Promise<boolean>;
+  /**
+   * Draw the mark yourself instead of the bar badge (a QR.me on a card, say). The panel then opens over that element,
+   * its QR on the element's centre, kept inside the window.
+   */
+  trigger?: (t: CleakerMarkTrigger) => React.ReactNode;
   'data-gui-node-id'?: string;
 };
+
+// the panel's resting width (CleakerQrMenu's 17rem minimum), to centre it on a page-drawn trigger before it measures itself
+const PANEL_REST_W = 272;
+function overTrigger(el: HTMLElement | null): Record<string, number> | null {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  const vw = window.innerWidth || document.documentElement.clientWidth;
+  const left = Math.max(8, Math.min(vw - PANEL_REST_W - 8, r.left + r.width / 2 - PANEL_REST_W / 2));
+  return { top: Math.max(8, r.top), left };
+}
 
 export default function CleakerMark({
   namespace: authorNamespace,
@@ -65,6 +96,7 @@ export default function CleakerMark({
   username,
   storage: storageProp,
   probe = defaultProbe,
+  trigger,
   'data-gui-node-id': nodeId = 'GUI.window.layout.marks.identity',
 }: CleakerMarkProps) {
   const storage = storageProp === undefined ? (typeof localStorage !== 'undefined' ? localStorage : null) : storageProp;
@@ -76,6 +108,7 @@ export default function CleakerMark({
   const endpoint = cornerEndpoint(resolved, page);
 
   const [open, setOpen] = React.useState(false);
+  const [over, setOver] = React.useState<Record<string, number> | null>(null);
   const [draft, setDraft] = React.useState('');
   const [message, setMessage] = React.useState('');
   const cellRef = React.useRef<HTMLElement>(null);
@@ -93,14 +126,22 @@ export default function CleakerMark({
   const qrStatus = QR_STATUS[probeState];
   const identityQr = { value, username, status: qrStatus, statusLabel: statusText, perimeterLabel: label, perimeterRootLabel: namespace ?? undefined };
   const close = () => setOpen(false);
+  const toggle = () => {
+    if (!open) { setDraft(namespace ?? ''); if (trigger) setOver(overTrigger(cellRef.current)); }
+    setOpen((o) => !o);
+  };
+  const position = trigger && over ? over : panelPositionFor(slot, corner);
+  // a page-drawn trigger may sit in a transformed / clipped box (a card): the panel goes to <body>, so `fixed` is the window's
+  const portal = (node: React.ReactElement) => (trigger && typeof document !== 'undefined' ? createPortal(node, document.body) : node);
 
   return (
     <CornerSession namespace={namespace} endpoint={endpoint}>
+      {trigger ? trigger({ ref: cellRef, open, toggle, label, value, qr: identityQr }) : (
       <BarBrandCell
         ref={cellRef}
         component="button"
         type="button"
-        onClick={() => { setOpen((o) => !o); setDraft(namespace ?? ''); }}
+        onClick={toggle}
         aria-label={`Cleaker: ${label}`}
         aria-expanded={open}
         title={label}
@@ -110,7 +151,8 @@ export default function CleakerMark({
       >
         <QrBadge {...identityQr} clickFlip={false} hoverFlip={false} cursor="pointer" />
       </BarBrandCell>
-      {open && (
+      )}
+      {open && portal(
         <ClickAwayListener
           onClickAway={(event) => {
             const target = event.target;
@@ -119,7 +161,7 @@ export default function CleakerMark({
             close();
           }}
         >
-          <Box sx={{ position: 'fixed', zIndex: 2147483000, ...panelPositionFor(slot, corner) }} data-cleaker-qr-menu="">
+          <Box sx={{ position: 'fixed', zIndex: 2147483000, ...position }} data-cleaker-qr-menu="">
             <CornerQrMenu
               fullPosition={namespace ? `${namespace}${resolved.source === 'address' ? ' (address)' : ''} @ ${pageAddress}` : pageAddress}
               statusText={message || statusText || label}
@@ -145,7 +187,7 @@ export default function CleakerMark({
               />
             </CornerQrMenu>
           </Box>
-        </ClickAwayListener>
+        </ClickAwayListener>,
       )}
     </CornerSession>
   );
