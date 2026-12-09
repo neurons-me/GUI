@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.5.3
+
+- **this.me and cleaker are no longer inlined in the ESM and CJS builds.** Each chunk that touched the kernel carried its own copy of this.me (4.5.1 and 4.5.2 shipped it inside `monadDiscovery.fetch`, `Cleaker`, `index` and `start-app`), so an app that also imported this.me ran two kernels. `this.me`, `cleaker` and their subpaths now resolve from the consumer's install, one copy. The standalone UMD builds stay self-contained.
+- **`this.me` range is `^5.0.0`** (was `^4.2.0`, which npm resolved to 4.5.0). `cleaker` stays `^4.0.2`; 4.0.2 declares no `this.me` dependency.
+
 ## Unreleased
 
 - **No built-in namespace: the library no longer invents `cleaker.me`.** Where nothing declared a namespace, the corner (`mountCleaker`, `cleaker.js`, `mountCleakerGui`), `CleakerQR` and `MeLauncher` used `cleaker.me` as a default. Now the namespace is resolved with its source: declared (the person's stored choice, or the author's) → the page's own host as an **address** (shown as `<host> (address)`; the port is dropped from the name but kept in the transport, so `localhost:6006` asks `http://localhost:6006`) → none (a file, or no browser). Resolved when called, never at import. The source is provenance, not verification: nothing here labels a namespace "verified".

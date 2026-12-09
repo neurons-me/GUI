@@ -2,7 +2,7 @@
   "name": "this.gui",
   "description": "Generative User Interface — Declarative UI for .me: components, a document model and a runtime inspector. React and TypeScript.",
   "private": false,
-  "version": "4.5.2",
+  "version": "4.5.3",
   "type": "module",
   "main": "./dist/this.gui.cjs",
   "module": "./dist/this.gui.es.js",
@@ -163,7 +163,7 @@
     "react-webcam": "^7.2.0",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
-    "this.me": "^4.2.0",
+    "this.me": "^5.0.0",
     "three": "^0.169.0",
     "unified": "^11.0.5",
     "uuid": "^13.0.0"

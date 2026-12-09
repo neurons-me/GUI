@@ -450,6 +450,17 @@ export default defineConfig({
           return true;
         }
 
+        // this.me and cleaker as dependencies, not inlined (non-UMD only; the UMD
+        // stays self-contained). Inlined, every chunk that touches the kernel
+        // carried its own copy of this.me: an app (or all.this's browser bundle)
+        // that also imports this.me got two kernels -- two ME classes, two
+        // module-level states -- the same two-instances problem as MUI above.
+        // Kept external, the consumer's single this.me / cleaker is the one
+        // this.gui uses. Both are already in "dependencies".
+        if (!isUMD && (/^this\.me(\/|$)/.test(id) || /^cleaker(\/|$)/.test(id))) {
+          return true;
+        }
+
         return baseExternalIds.has(id);
       },
       output: {
