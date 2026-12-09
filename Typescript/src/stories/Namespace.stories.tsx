@@ -23,7 +23,8 @@ import type { ServiceId } from '@/gui/All.This/Cleaker/Keys/serviceKeyVault';
 import { isLoginExcluded } from '@/gui/All.This/Cleaker/Keys/keyVisibility';
 
 // PUBLIC, reproducible test seed for this story only: not an identity, grants no authority.
-// Passing it explicitly keeps the kernel from generating + persisting an anonymous seed (this.me.seed:v1).
+// Passing it explicitly keeps the identity the same on every .me: up to 4.5.0 a seedless new ME() generated + persisted a random
+// anonymous seed (this.me.seed:v1); after 4.5.0 (.me 90832cb) it is the void constant, nothing stored.
 const DEMO_SEED = 'storybook-demo:namespace';
 
 // This is the literal mount root: GUI.document.json's own root route

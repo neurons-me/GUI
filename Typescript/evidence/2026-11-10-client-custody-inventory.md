@@ -49,7 +49,7 @@ Paths are relative to `packages/GUI/Typescript/src` unless they name a repo.
 | `core/identity/localIdentityVault.ts:16,33-48` | root encrypted (PBKDF2 600k + AES-GCM) in **localStorage** `this.me.identity-vault:v1:<ns>` | persistent |
 | `Keychain/localKeychainKeyVault.ts:87-148` | random Ed25519 seed per keychain key, encrypted the same way in localStorage. Once unlocked it sits in a module `Map`. | persistent / until reload |
 | `react/session/SessionSurface.tsx:7-16` | **root in plaintext in localStorage**. The scaffold uses `${app.id}.operator.seed:v1` (`npx/template/src/main.tsx`). | persistent |
-| `me/src/me.ts:122,169-189` | anonymous `new ME()` seed in plaintext `this.me.seed:v1` | persistent; not an identity unless claimed |
+| `me/src/me.ts:122,169-189` | anonymous `new ME()` seed in plaintext `this.me.seed:v1` | persistent; not an identity unless claimed. **Gone 2026-12-08** (.me `90832cb`, after 4.5.0): `new ME()` is the public void constant, nothing stored |
 
 No key is kept as a stored, non-extractable `CryptoKey`. No IndexedDB was found.
 
@@ -94,7 +94,7 @@ No key is kept as a stored, non-extractable `CryptoKey`. No IndexedDB was found.
    - `this.me.identity-vault:v1:<ns>` (encrypted root);
    - keychain keys (encrypted);
    - the SessionSurface root (plaintext);
-   - `this.me.seed:v1` (anonymous seed, plaintext).
+   - `this.me.seed:v1` (anonymous seed, plaintext; no longer written after .me 4.5.0, `90832cb`).
 3. **Formats.** The table in C. Two signers sign any string with no field structure: `signPayload` and `signWithKeychainKey`. Outside the unwired agent, no proof carries a version, origin, audience or expiry.
 4. **What breaks.** Every consumer in D:
    - sign-in, registration, recovery and linking;

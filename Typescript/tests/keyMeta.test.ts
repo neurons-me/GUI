@@ -10,7 +10,7 @@ let n = 0;
 const test = (name: string, fn: () => void) => { fn(); n++; console.log(`PASS ${name}`); };
 
 test('K1 resolution order: this.me tree → public branch → built-in → default', () => {
-  const me: any = new ME('test.keymeta.public-demo'); // explicit public demo id: new ME() would generate + persist a seed (this.me.seed:v1)
+  const me: any = new ME('test.keymeta.public-demo'); // explicit public demo id (a seedless new ME() persisted a random seed up to .me 4.5.0; after it, the void constant)
   me.keys.meta.icon('hub'); me.keys.meta.label('Meta · plataformas');
   const local = publicMetaReader({ 'keys.meta': { icon: 'star', label: 'Local' }, 'keys.dev': { icon: 'terminal' } });
   const r1 = resolveNodeMeta('keys.meta', [me, local], { icon: { kind: 'brand', service: 'meta' }, label: 'Meta' });
@@ -44,7 +44,7 @@ test('K4 labels: single line, trimmed, capped', () => {
 });
 test('K5 public only: declared metadata goes to the public branch (and the tree), nothing else', () => {
   mem.clear();
-  const me: any = new ME('test.keymeta.public-demo'); // explicit public demo id: new ME() would generate + persist a seed (this.me.seed:v1)
+  const me: any = new ME('test.keymeta.public-demo'); // explicit public demo id (a seedless new ME() persisted a random seed up to .me 4.5.0; after it, the void constant)
   declareNodeMeta('Demo.NS', 'keys.fleet.trucks', { icon: '🚚', label: 'Tractocamiones' }, me);
   assert.deepEqual([...mem.keys()], [`${KEY_META_PREFIX}demo.ns`]);
   assert.deepEqual(JSON.parse(mem.get(`${KEY_META_PREFIX}demo.ns`)!), { 'keys.fleet.trucks': { icon: '🚚', label: 'Tractocamiones' } });

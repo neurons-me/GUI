@@ -295,7 +295,8 @@ function scrubSeedStorage() {
   try {
     window.localStorage.removeItem(THIS_ME_SEED_STORAGE_KEY);
   } catch {
-    // Storage cleanup is best-effort until .me exposes seedPersistence controls.
+    // Best-effort. .me up to 4.5.0 wrote a random anonymous seed here; after 4.5.0 (90832cb) it writes nothing,
+    // so this only clears a value an older kernel left behind.
   }
 }
 
