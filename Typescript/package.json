@@ -1,6 +1,6 @@
 {
   "name": "this.gui",
-  "description": "Generative User Interface \u2014 Declarative UI for .me: components, a document model and a runtime inspector. React and TypeScript.",
+  "description": "Generative User Interface — Declarative UI for .me: components, a document model and a runtime inspector. React and TypeScript.",
   "private": false,
   "version": "4.5.0",
   "type": "module",
@@ -209,6 +209,7 @@
     "react-router-dom": "^7.18.3",
     "storybook": "^10.4.6",
     "supertest": "^7.2.2",
+    "this.url": "^2.0.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9.2",
     "vite": "^6.2.0",

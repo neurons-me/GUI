@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { facebookExchangeMiddleware } from './server/facebookExchange.mjs';
-import { readerHandler } from '../../url/npm/src/reader.ts';
+import { readerHandler } from 'this.url/reader';
 const pkg = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
