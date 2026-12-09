@@ -15,6 +15,7 @@ import Theme from '@/gui/Theme/Theme';
 import { Box } from '@/gui/Atoms';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
 import CleakerQrMenu, { panelPositionFor } from './CleakerQrMenu';
+import { useCornerNamespace, type CornerProbeState } from './useCornerNamespace';
 import { isMenuBoundsChrome } from './menuSize';
 import MeLoginStatus from '@/gui/All.This/Cleaker/MeLoginStatus';
 import QRConnect from '@/gui/All.This/Cleaker/QRConnect';
@@ -48,9 +49,7 @@ import {
   namespaceEndpoint,
   pagePlaceUrl,
   positionQrValue,
-  resolveCornerNamespace,
   type CleakerCorner,
-  type ResolvedNamespace,
 } from './cleakerCorner';
 
 const STORE_NAMESPACE = 'cleaker:namespace';
@@ -100,8 +99,7 @@ const isCorner = (v: unknown): v is CleakerCorner => typeof v === 'string' && (C
 const read = (s: Storage | null, k: string) => { try { return s ? s.getItem(k) : null; } catch { return null; } };
 const write = (s: Storage | null, k: string, v: string) => { try { s?.setItem(k, v); } catch { /* this page view only */ } };
 
-type ProbeState = 'none' | 'checking' | 'ok' | 'off';
-const QR_STATUS: Record<ProbeState, 'idle' | 'checking' | 'confirmed' | 'off'> = { none: 'idle', checking: 'checking', ok: 'confirmed', off: 'off' };
+const QR_STATUS: Record<CornerProbeState, 'idle' | 'checking' | 'confirmed' | 'off'> = { none: 'idle', checking: 'checking', ok: 'confirmed', off: 'off' };
 
 /** What a view of a namespace route is given when it opens over a page. */
 export type CleakerRouteProps = NamespaceRouteProps;
@@ -149,6 +147,7 @@ export function CleakerIdentityMenu({
       onNavigate={(to) => { onClose(); goRoute(to); }}
       onLogout={() => { session?.logout(); onClose(); }}
       onSignIn={() => setQrSignIn(true)}
+      signInNamespace={namespace}
     />
   );
 }
@@ -192,9 +191,9 @@ function CornerApp({ options, storage }: { options: CleakerGuiOptions; storage: 
   ));
   const [brandAt, setBrandAt] = React.useState<CleakerCorner | undefined>(() => readBrandPosition(storage) ?? undefined);
   // the person's choice, else the author's, else the page's host as an address (shown as such), else none
-  const [resolved, setResolved] = React.useState<ResolvedNamespace>(() => (
-    resolveCornerNamespace({ stored: read(storage, STORE_NAMESPACE), author: options.namespace, page })
-  ));
+  // the first candidate that answers (the person's choice, else the author's, then the page's host); a pinned
+  // qrStatus resolves the same way but asks no one
+  const { resolved, probeState, setResolved } = useCornerNamespace({ storage, author: options.namespace, page, probe, skipProbe: Boolean(options.qrStatus) });
   const namespace = resolved.namespace;
   const endpoint = cornerEndpoint(resolved, page);
   // The bars drawn so far are the left (LeftBar) and the top (TopBar); right and bottom are read but not offered yet.
@@ -220,7 +219,6 @@ function CornerApp({ options, storage }: { options: CleakerGuiOptions; storage: 
     right: barModeFromCleaker(chosenBars.right ?? 'closed'),
     bottom: barModeFromCleaker(chosenBars.bottom ?? 'closed'),
   };
-  const [probeState, setProbeState] = React.useState<ProbeState>('none');
   // The namespace route open over the page (a modal), if any; its item's label is the modal's title.
   const [openRoute, setOpenRoute] = React.useState<{ route: string; label?: string } | null>(null);
   const goRoute = React.useCallback((route: string) => setOpenRoute({ route }), []);
@@ -236,16 +234,6 @@ function CornerApp({ options, storage }: { options: CleakerGuiOptions; storage: 
   const [message, setMessage] = React.useState('');
 
   const qrCellRef = React.useRef<HTMLElement>(null);
-  React.useEffect(() => {
-    if (options.qrStatus) return undefined;
-    if (!namespace) { setProbeState('none'); return undefined; }
-    let live = true;
-    setProbeState('checking');
-    probe(namespace, endpoint).then((ok) => { if (live) setProbeState(ok ? 'ok' : 'off'); }, () => { if (live) setProbeState('off'); });
-    return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [namespace, endpoint, options.qrStatus]);
-
   const choose = (raw: string) => {
     const next = raw.trim().toLowerCase();
     if (next && !isNamespaceName(next)) { setMessage(`"${raw}" is not a namespace name.`); return; }

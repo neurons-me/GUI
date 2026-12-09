@@ -56,7 +56,7 @@ export type CleakerMountOptions = {
  */
 export type NamespaceSource = 'declared' | 'address' | 'none';
 export type ResolvedNamespace = { namespace: string | null; source: NamespaceSource };
-type PageAddress = { protocol: string; hostname: string; origin: string };
+export type PageAddress = { protocol: string; hostname: string; origin: string };
 
 export type CleakerHandle = {
   host: HTMLElement;
@@ -128,6 +128,39 @@ export function resolveCornerNamespace(input: {
   }
   const address = addressNamespace(input.page);
   return address ? { namespace: address, source: 'address' } : { namespace: null, source: 'none' };
+}
+
+/**
+ * Every namespace the corner may start with, in order: the person's stored choice (final: '' means they chose none, and
+ * a name they chose is not second-guessed), else the author's (null/'' = the author declared none, final too), then the
+ * page's host as an address. The first is what resolveCornerNamespace() starts with; fishNamespace() picks the first that
+ * answers. Never a built-in domain.
+ */
+export function namespaceCandidates(input: {
+  stored: string | null;
+  author?: string | null;
+  page?: Pick<PageAddress, 'protocol' | 'hostname'> | null;
+}): Array<ResolvedNamespace & { namespace: string }> {
+  if (input.stored !== null) return isNamespaceName(input.stored) ? [{ namespace: input.stored, source: 'declared' }] : [];
+  const out: Array<ResolvedNamespace & { namespace: string }> = [];
+  if (input.author !== undefined) {
+    const author = String(input.author ?? '').trim().toLowerCase();
+    if (!author || !isNamespaceName(author)) return [];
+    out.push({ namespace: author, source: 'declared' });
+  }
+  const address = addressNamespace(input.page);
+  if (address && !out.some((c) => c.namespace === address)) out.push({ namespace: address, source: 'address' });
+  return out;
+}
+
+/**
+ * Fish for the .me that answers: every candidate is asked at once, and the first IN ORDER that answers wins (order is
+ * trust: the person's, then the author's, then the page's address). None answers: the first candidate stays, unanswered.
+ */
+export async function fishNamespace<T>(candidates: readonly T[], answers: (candidate: T) => Promise<boolean>): Promise<{ candidate: T | null; answered: boolean }> {
+  const results = await Promise.all(candidates.map((c) => answers(c).then(Boolean, () => false)));
+  const i = results.indexOf(true);
+  return i >= 0 ? { candidate: candidates[i], answered: true } : { candidate: candidates[0] ?? null, answered: false };
 }
 
 /**

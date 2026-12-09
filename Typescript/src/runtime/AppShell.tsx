@@ -497,6 +497,7 @@ function AppShellNav({ app, navItems, footerElements, position, brand, identity:
           onNavigate={(to) => { setQrMenuOpen(false); goRoute(to); }}
           onLogout={signOut}
           onSignIn={() => setQrSignIn(true)}
+          signInNamespace={namespace || undefined}
         />
       )}
     </CornerMark>

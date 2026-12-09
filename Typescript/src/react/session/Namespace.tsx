@@ -2272,6 +2272,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
                 onNavigate={(to) => { setQrMenuOpen(false); navigate(to); }}
                 onLogout={() => { ctx?.logout(); setQrMenuOpen(false); }}
                 onSignIn={() => { setQrMenuOpen(false); if (location.pathname !== '/') navigate('/'); }}
+                signInNamespace={namespaceRootLabel || undefined}
               />
             </CleakerQrMenu>
               {facebook.pagesNotice ? (

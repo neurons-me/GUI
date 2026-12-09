@@ -15,6 +15,7 @@ import { Box } from '@/gui/Atoms';
 import { panelPositionFor } from './CleakerQrMenu';
 import { isMenuBoundsChrome } from './menuSize';
 import { CleakerIdentityMenu, CornerQrMenu, CornerSession } from './CleakerCornerGui';
+import { useCornerNamespace, type CornerProbeState } from './useCornerNamespace';
 import { BarBrandCell, QrBadge } from '@/gui/Layout/Position/Position';
 import {
   cornerEndpoint,
@@ -23,15 +24,11 @@ import {
   isNamespaceName,
   pagePlaceUrl,
   positionQrValue,
-  resolveCornerNamespace,
   type CleakerCorner,
-  type ResolvedNamespace,
 } from './cleakerCorner';
 
 const STORE_NAMESPACE = 'cleaker:namespace';
-type ProbeState = 'none' | 'checking' | 'ok' | 'off';
-const QR_STATUS: Record<ProbeState, 'idle' | 'checking' | 'confirmed' | 'off'> = { none: 'idle', checking: 'checking', ok: 'confirmed', off: 'off' };
-const read = (s: Storage | null, k: string) => { try { return s ? s.getItem(k) : null; } catch { return null; } };
+const QR_STATUS: Record<CornerProbeState, 'idle' | 'checking' | 'confirmed' | 'off'> = { none: 'idle', checking: 'checking', ok: 'confirmed', off: 'off' };
 const write = (s: Storage | null, k: string, v: string) => { try { s?.setItem(k, v); } catch { /* this page view only */ } };
 
 export type CleakerMarkProps = {
@@ -73,19 +70,10 @@ export default function CleakerMark({
   const storage = storageProp === undefined ? (typeof localStorage !== 'undefined' ? localStorage : null) : storageProp;
   const page = window.location;
   const pageAddress = pagePlaceUrl(page);
-  const [resolved, setResolved] = React.useState<ResolvedNamespace>(() => (
-    resolveCornerNamespace({ stored: read(storage, STORE_NAMESPACE), author: authorNamespace, page })
-  ));
+  // the first candidate that answers (the person's choice, else the author's, then the page's host)
+  const { resolved, probeState, setResolved } = useCornerNamespace({ storage, author: authorNamespace, page, probe });
   const namespace = resolved.namespace;
   const endpoint = cornerEndpoint(resolved, page);
-  const [probeState, setProbeState] = React.useState<ProbeState>('none');
-  React.useEffect(() => {
-    if (!namespace) { setProbeState('none'); return undefined; }
-    let live = true;
-    setProbeState('checking');
-    probe(namespace, endpoint).then((ok) => { if (live) setProbeState(ok ? 'ok' : 'off'); }, () => { if (live) setProbeState('off'); });
-    return () => { live = false; };
-  }, [namespace, endpoint]);
 
   const [open, setOpen] = React.useState(false);
   const [draft, setDraft] = React.useState('');
