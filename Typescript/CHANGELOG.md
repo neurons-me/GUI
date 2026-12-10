@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.5.5
+
+- **QR.me panel (CleakerMark) no longer opens new tabs.** Signed in, the panel shows the same tree as the namespace's own landing card: Keys unfolds `<handle>.keys` in place. Wallet, Profile and Contacts open over the page (NamespaceRoutePanel), as in the corner, instead of `window.open` at `<namespace>/keychain` etc. `LandingSignedInTree` is exported from `QRConnect`.
+
 ## 4.5.4
 
 - **One scale for the interface** (`src/gui/Theme/harmony.ts`, measured before/after in `Harmony-Inventory.md`). Macro measures on Fibonacci steps, fine ones on a 4px grid, type on 16 · √φⁿ:
