@@ -18,7 +18,7 @@ import CleakerQrMenu, { panelPositionFor } from './CleakerQrMenu';
 import { useCornerNamespace, type CornerProbeState } from './useCornerNamespace';
 import { isMenuBoundsChrome } from './menuSize';
 import MeLoginStatus from '@/gui/All.This/Cleaker/MeLoginStatus';
-import QRConnect from '@/gui/All.This/Cleaker/QRConnect';
+import QRConnect, { LandingSignedInTree } from '@/gui/All.This/Cleaker/QRConnect';
 import { SeedSessionProvider, useOptionalSeedSessionContext } from '@/react/session/SeedSessionProvider';
 import { readBrandPosition, readQrMePosition, writeBrandPosition, writeQrMePosition } from '@/gui/Layout/Position/qrMePosition';
 import { barModeFromCleaker, barModeToCleaker, readStoredBarModes, writeBarMode } from '@/gui/Layout/Position/barMode';
@@ -137,15 +137,31 @@ export function CleakerIdentityMenu({
       />
     );
   }
+  const navigate = (to: string) => { onClose(); goRoute(to); };
+  // Signed in: the same card as the namespace's own landing (QRConnect's LandingSignedInCard), so Keys unfolds its tree
+  // here (<handle>.keys …) instead of leaving the page; the other entries go through goRoute (over the page).
+  const userNamespace = authenticated ? String(session?.semanticNamespace || '').trim() : '';
+  const root = String(namespace || '').trim();
+  const handle = root && userNamespace.endsWith(`.${root}`) ? userNamespace.slice(0, -(root.length + 1)) : userNamespace.split('.')[0];
+  const tree = userNamespace ? (
+    <LandingSignedInTree
+      nodeId="GUI.window.layout.marks.identity.menu"
+      namespace={userNamespace}
+      username={handle || userNamespace}
+      rootLabel={root || undefined}
+      onNavigate={navigate}
+    />
+  ) : undefined;
   return (
     <MeLoginStatus
       nodeId="GUI.window.layout.marks.identity.menu"
       authenticated={authenticated}
       qr={qr}
       identityHash={session?.identityHash}
-      onNavigate={(to) => { onClose(); goRoute(to); }}
+      onNavigate={navigate}
       onLogout={() => { session?.logout(); onClose(); }}
       signInNamespace={namespace}
+      tree={tree}
     />
   );
 }

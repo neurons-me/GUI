@@ -160,7 +160,9 @@ const LiveOwnProfile: React.FC<{ session: SeedSession; username: string }> = ({ 
 // (weaker) mesh resolution does.
 
 
-function LandingSignedInTree({
+// The signed-in card's tree (keys unfold in place; wallet/profile/contacts go through onNavigate). Exported for the
+// corner/mark panel (CleakerIdentityMenu): the same card, so the same tree, not a row that only navigates.
+export function LandingSignedInTree({
   nodeId,
   namespace,
   username,

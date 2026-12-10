@@ -21,6 +21,7 @@ import { isMenuBoundsChrome } from './menuSize';
 import { CleakerIdentityMenu, CornerQrMenu, CornerSession } from './CleakerCornerGui';
 import { useCornerNamespace, type CornerProbeState } from './useCornerNamespace';
 import { BarBrandCell, QrBadge } from '@/gui/Layout/Position/Position';
+import { NamespaceRoutePanel } from '@/gui/Layout/Position/NamespaceRoute';
 import {
   cornerEndpoint,
   cornerLabel,
@@ -126,6 +127,10 @@ export default function CleakerMark({
   const qrStatus = QR_STATUS[probeState];
   const identityQr = { value, username, status: qrStatus, statusLabel: statusText, perimeterLabel: label, perimeterRootLabel: namespace ?? undefined };
   const close = () => setOpen(false);
+  // A route of the namespace (wallet, profile, …) opens over the page, as in the corner (CleakerCornerGui): never a new tab.
+  const [openRoute, setOpenRoute] = React.useState<string | null>(null);
+  const goRoute = React.useCallback((route: string) => setOpenRoute(route), []);
+  const closeRoute = React.useCallback(() => setOpenRoute(null), []);
   const toggle = () => {
     if (!open) { setDraft(namespace ?? ''); if (trigger) setOver(overTrigger(cellRef.current)); }
     setOpen((o) => !o);
@@ -183,11 +188,22 @@ export default function CleakerMark({
                 qrStatus={qrStatus}
                 qr={identityQr}
                 onClose={close}
-                goRoute={(route) => { if (namespace) window.open(`${endpoint || `https://${namespace}`}${route}`, '_blank', 'noopener'); }}
+                goRoute={goRoute}
               />
             </CornerQrMenu>
           </Box>
         </ClickAwayListener>,
+      )}
+      {/* fixed between the page's bars; to <body>, so no transformed/clipped bar cell can move or clip it */}
+      {openRoute && typeof document !== 'undefined' && createPortal(
+        <NamespaceRoutePanel
+          route={openRoute}
+          namespace={namespace}
+          endpoint={endpoint}
+          go={goRoute}
+          onClose={closeRoute}
+        />,
+        document.body,
       )}
     </CornerSession>
   );
