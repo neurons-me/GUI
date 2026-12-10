@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.5.6
+
+- **`GUI.Address`: where you are, drawn once** (`src/gui/Layout/Position/Address.tsx`, design in `Address-Design.md`). The root (the namespace, or a site's host) and the path under it, a ▾ on every level that is declared. It replaces the top bar's plain position (`TopBarPosition` + `CompactAt`, case 1: the namespace's own page, and the page's host while no .me has answered) and `WhereText` beside a site's brand (case 2: `AppShell`, the host + the app's views). Exported as `Address` (ESM, CJS, UMD), with `ADDRESS` (its measures) and `routeParts` / `routeLevel` / `linksLevel`.
+  - Measured on the ink: one `/` glyph in the address's monospace, ≈ 4px of ink air around every separator and ▾, a `.name` pulled back 1.5px, the ▾ cropped to its ink with a hit area that reaches back only.
+  - The namespace's ▾ lists the person's open links (choosing one selects that link, it navigates nowhere); a route's ▾ lists the document's routes beside it. A level that is not declared has no ▾.
+  - A fragment is its own part after a `#` (`keychain ▾ # twitch`): a place inside the page, not another page. The query is not drawn; it stays in the full position (the title).
+  - When it does not fit, the middle parts collapse to `…`; with nothing in the middle, the root gives way.
+  - Tests: `tests/addressLevels.test.ts`; `tests/integration/addressAxis.browser.test.mjs` now also measures the address's gaps, its separator font, the ▾ per level, its fit and the `#`. Story: `Layout/Address`.
+
 ## 4.5.5
 
 - **QR.me panel (CleakerMark) no longer opens new tabs.** Signed in, the panel shows the same tree as the namespace's own landing card: Keys unfolds `<handle>.keys` in place. Wallet, Profile and Contacts open over the page (NamespaceRoutePanel), as in the corner, instead of `window.open` at `<namespace>/keychain` etc. `LandingSignedInTree` is exported from `QRConnect`.
