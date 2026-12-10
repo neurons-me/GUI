@@ -47,7 +47,7 @@ import { setGuiLocalKernel } from '@/runtime/guiLocalKernel';
 import { Me } from '@/react/Me';
 import { useOptionalMe } from '@/react/useMe';
 import { useThemeContext } from '@/gui-internals/Contexts/ThemeContext';
-import { BarBrandCell, CompactAt, FloatingMark, IdentityText, LeftBarPosition, QrBadge, SiteBrand, TopBarPosition, WhereText, atWhere, collapsedBarHandleProps, marksInBars, placeMarks, cornerOfSlot, splitPosition, topBarPosition, useNarrowBars, whoLines, type MarkCorner } from '@/gui/Layout/Position/Position';
+import { BarBrandCell, FloatingMark, IdentityText, LeftBarPosition, QrBadge, SiteBrand, TopBarPosition, collapsedBarHandleProps, marksInBars, placeMarks, cornerOfSlot, splitPosition, topBarPosition, useNarrowBars, whoLines, type MarkCorner } from '@/gui/Layout/Position/Position';
 import { endpointForRoot } from '@/react/session/remoteRoot';
 import { linkQrValue } from '@/react/linkQr';
 import NamespaceFavicon from './namespaceFavicon';
@@ -82,11 +82,13 @@ import { isMenuBoundsChrome } from '@/gui/All.This/Cleaker/Corner/menuSize';
 import { readBrandPosition, readQrMePosition, writeBrandPosition, writeQrMePosition } from '@/gui/Layout/Position/qrMePosition';
 import { documentBarModes, readBarModes, writeBarMode, type BarMode, type LayoutBarId } from '@/gui/Layout/Position/barMode';
 import MeLoginStatus from '@/gui/All.This/Cleaker/MeLoginStatus';
-import { positionExpression as composePosition, shownNamespace, cardNamespace, unresolvedPosition, drawnPosition, isBoundToPage } from '@/react/positionExpression';
+import { placeAfterHost, positionExpression as composePosition, shownNamespace, cardNamespace, unresolvedPosition, drawnPosition, isBoundToPage } from '@/react/positionExpression';
 import { requireCleakerEndpoint, deriveNamespaceRootLabel, LANDING_ID, type DocumentPageProps } from './documentPages';
 import { GuiPage, GUI_THEMES_ROUTE } from '@/gui/All.This/GUI/GuiPages';
 import { ThemeSettingsContext, GuiPageContext } from '@/runtime/themeSettings';
 import { useAddressAxis, TOP_BAR_TOOLBAR_PL_PX } from '@/runtime/addressAxis';
+import Address from '@/gui/Layout/Position/Address';
+import { routeParts, routeLevel, linksLevel } from '@/gui/Layout/Position/addressLevels';
 
 interface DirectoryUser {
   username: string;
@@ -2067,20 +2069,50 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // position as the NRP writes it, short. The surface appears only when the namespace is not bound to this origin; the
   // full, unambiguous form is its title.
   // With a brand the position is split between the marks (below), so the top bar does not write it whole.
+  // Drawn by GUI.Address (Address-Design.md): the root (the namespace, `ns @ host` when the page is not bound to it) and
+  // the page's route under it, every level with its ▾ when declared -- the root's lists the person's open links, a
+  // route's lists the document's routes beside it. What the place adds after the host is the route, split into parts.
+  const pagePlace = typeof window !== 'undefined' ? window.location : null;
+  const placeRest = pagePlace ? placeAfterHost(pagePlace) : '';
+  const addressRootText = positionExpression && placeRest && positionExpression.endsWith(placeRest)
+    ? positionExpression.slice(0, -placeRest.length)
+    : positionExpression;
+  // the parts are the ROUTER's place (the shell's routes), which is the page's own path under a browser router and not
+  // under a hash or memory one (Storybook's iframe.html)
+  const addressPathname = location.pathname;
+  const addressParts = routeParts(addressPathname, location.hash);
+  const declaredRoutes = useMemo(
+    () => flattenGuiDocument(doc).filter((e) => isShellPage(e) && e.route && e.route !== '/').map((e) => ({ route: String(e.route), label: e.label })),
+    [doc],
+  );
+  const addressLevelOf = (index: number) => index < 0
+    ? (ctx ? linksLevel(ctx.openLinks, ctx.selectedLinkId, ctx.selectLink, pagePlace?.origin ?? '') : null)
+    : routeLevel(declaredRoutes, addressPathname, index);
+  const addressNavigate = (href: string) => { navigate(href); };
+
   const topBarLeftElements = siteBrand ? [] : (positionExpression || resolvingNamespace)
     ? [
         topBarPosition(
-          // No home icon: being at the namespace is being home. The address is the way back to `/`.
+          // No home icon: being at the namespace is being home. The root of the address is the way back to `/`.
           <TopBarPosition
-            component={Link}
-            to="/"
-            aria-label="Home"
+            component="span"
             data-gui-component="namespace"
             data-position-expression={positionExpressionFull}
             title={positionExpressionFull}
-            sx={{ color: location.pathname === '/' ? 'primary.main' : 'text.primary', '&:hover': { textDecoration: 'underline' } }}
+            sx={{ display: 'flex', alignItems: 'center' }}
           >
-            {resolvingNamespace ? (positionStatus === 'checking' ? 'resolviendo…' : positionUnresolved) : <CompactAt text={positionExpression} />}
+            {resolvingNamespace && positionStatus === 'checking' ? 'resolviendo…' : (
+              // no .me has answered: the place alone, from the page's host (nothing stands in for the namespace)
+              <Address
+                root={resolvingNamespace
+                  ? { kind: 'host', text: placeRest && positionUnresolved.endsWith(placeRest) ? positionUnresolved.slice(0, -placeRest.length) : positionUnresolved, href: addressParts.length ? '/' : null }
+                  : { kind: 'namespace', text: addressRootText, href: addressParts.length ? '/' : null }}
+                parts={addressParts}
+                levelOf={(i) => (resolvingNamespace && i < 0 ? null : addressLevelOf(i))}
+                onNavigate={addressNavigate}
+                title={positionExpressionFull}
+              />
+            )}
           </TopBarPosition>,
         ),
       ]
@@ -2106,7 +2138,17 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         </Box>
       ) : undefined,
       brand: siteBrand ? <SiteBrand label={siteBrand.label} icon={siteBrand.icon} glyph={siteBrand.glyph} logo={siteBrand.logo} to="/" compact={marksPlacement.brand !== 'left.brand'} floating={typeof marksPlacement.brand === 'string' && marksPlacement.brand.startsWith('float:')} /> : undefined,
-      brandText: siteBrand && splitParts.where ? <WhereText title={positionExpressionFull} where={atWhere(splitParts.where)} /> : undefined,
+      brandText: siteBrand && splitParts.where ? (
+        // Case 2 (a site with .GUI): the site's own address beside its brand, from its host (Address-Design.md).
+        <Address
+          data-gui-node-id="GUI.window.layout.marks.brand.where"
+          root={{ kind: 'host', text: pagePlace?.host || splitParts.where, href: addressParts.length ? '/' : null }}
+          parts={addressParts}
+          levelOf={(i) => (i < 0 ? null : routeLevel(declaredRoutes, addressPathname, i))}
+          onNavigate={addressNavigate}
+          title={positionExpressionFull}
+        />
+      ) : undefined,
     },
     { topText: !narrowBars },
   );

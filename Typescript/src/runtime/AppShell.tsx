@@ -11,9 +11,11 @@ import QRConnect from '@/gui/All.This/Cleaker/QRConnect';
 import { Me, useOptionalMeRuntimeContext } from '@/react/Me';
 import { useMeAction } from '@/react/useMeAction';
 import { useMeValue } from '@/react/useMeValue';
-import { CompactAt, FloatingMark, IdentityButton, IdentityText, LeftBarPosition, TopBarPosition, WhereText, atWhere, collapsedBarHandleProps, cornerOfSlot, marksInBars, opposingCorner, placeMarks, resolveMarkCorners, slotEdge, slotForCorner, splitPosition, topBarPosition, useNarrowBars, whoLines, type MarkCorner } from '@/gui/Layout/Position/Position';
+import { CompactAt, FloatingMark, IdentityButton, IdentityText, LeftBarPosition, TopBarPosition, atWhere, collapsedBarHandleProps, cornerOfSlot, marksInBars, opposingCorner, placeMarks, resolveMarkCorners, slotEdge, slotForCorner, splitPosition, topBarPosition, useNarrowBars, whoLines, type MarkCorner } from '@/gui/Layout/Position/Position';
 import { type BarMode, type LayoutBarId } from '@/gui/Layout/Position/barMode';
 import { readBrandPosition, readQrMePosition, writeBrandPosition, writeQrMePosition } from '@/gui/Layout/Position/qrMePosition';
+import Address from '@/gui/Layout/Position/Address';
+import { routeParts, routeLevel } from '@/gui/Layout/Position/addressLevels';
 import MeLoginStatus from '@/gui/All.This/Cleaker/MeLoginStatus';
 import type { MeLike } from '@/react/types';
 import { NamespaceRoutePanel, type NamespaceRouteItem, type NamespaceRouteProps } from '@/gui/Layout/Position/NamespaceRoute';
@@ -428,6 +430,9 @@ function AppShellNav({ app, navItems, footerElements, position, brand, identity:
   // With the person's mark, the position is split between the marks (who beside the QR, @where beside the brand); with
   // no brand the place stays with the QR, and the whole position stays in the top bar as before.
   const parts = splitPosition(position ?? '');
+  // the app's place for GUI.Address: its view as a path (`home` is the root) and the views it declares beside it
+  const viewPath = route === 'home' ? '/' : `/${route}`;
+  const viewRoutes = navItems.filter((it) => it.route !== 'home').map((it) => ({ route: `/${it.route}`, label: it.label }));
   const who = connected ? whoLines(connected.namespace, connectedName) : whoLines(parts.who, identityUsername);
   const split = Boolean(identity && brand && parts.where);
   const brandLabel = app.title;
@@ -526,7 +531,18 @@ function AppShellNav({ app, navItems, footerElements, position, brand, identity:
       identity: identityMark,
       brand: brandMark,
       identityText: joinIdentity ? undefined : identityTextNode,
-      brandText: identity && brand && parts.where ? <WhereText title={position} where={atWhere(parts.where)} /> : undefined,
+      // Case 2 (a site with .GUI, Address-Design.md): the site's address beside its brand -- its host, then the app's
+      // view, a ▾ on every level the app declares (its own views). `home` is the root.
+      brandText: identity && brand && parts.where ? (
+        <Address
+          data-gui-node-id="GUI.window.layout.marks.brand.where"
+          root={{ kind: 'host', text: parts.where.split('/')[0], href: viewPath === '/' ? null : '/' }}
+          parts={routeParts(viewPath)}
+          levelOf={(i) => (i < 0 ? null : routeLevel(viewRoutes, viewPath, i))}
+          onNavigate={(href) => { setOpenRoute(null); setRoute(href.replace(/^\/+/, '') || 'home'); }}
+          title={position}
+        />
+      ) : undefined,
     },
     { topText: !narrow },
   );

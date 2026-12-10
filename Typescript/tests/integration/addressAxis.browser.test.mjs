@@ -40,6 +40,9 @@ const INK_APPROVED_FACE = {
 // 2026-12-09: 0.25 since the overline (the trail) is 13px, not 12: its larger `G` bearing lands on the address's ink.
 const TRAIL_INK_SHIFT_PX = 0.25;
 const TOP_TOLERANCE_PX = 0.5;
+// GUI.Address's rhythm (Address.tsx): measured 3.4–4.3px on /.me/docs/Syntax.html when approved (2026-12-10).
+const ADDRESS_GAP_PX = 4;
+const ADDRESS_GAP_TOLERANCE_PX = 0.75;
 const MEASURE_ONLY = process.argv.includes('--measure');
 
 const freePort = () => new Promise((resolve, reject) => {
@@ -137,8 +140,41 @@ async function measure(browser, harness, dpr) {
     // the whole heading line: its first ink row is the top of its tallest glyph (the title's capitals)
     heading: await inkEdges(page, { x: heading.left - 6, y: Math.max(0, heading.top - 6), width: heading.right - heading.left + 6, height: heading.bottom - heading.top + 8 }, dpr),
   };
+  // GUI.Address (Address-Design.md): the gaps between its parts, by the ink of each text (canvas text metrics in the
+  // font each one is drawn in), the separators' fonts, the ▾ on every declared level, and whether it fits.
+  const measureRhythm = () => page.evaluate(() => {
+    const box = document.querySelector('[data-address-root]');
+    if (!box) return null;
+    const ctx = document.createElement('canvas').getContext('2d');
+    const items = [];
+    const walk = (el) => {
+      for (const n of el.childNodes) {
+        if (n.nodeType === 3 && n.textContent.trim()) {
+          const r = document.createRange(); r.selectNodeContents(n);
+          const b = r.getBoundingClientRect();
+          const cs = getComputedStyle(n.parentElement);
+          ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+          const m = ctx.measureText(n.textContent);
+          items.push({ t: n.textContent.trim(), l: b.left - m.actualBoundingBoxLeft, r: b.left + m.actualBoundingBoxRight, font: `${cs.fontFamily}|${cs.fontSize}|${cs.color}` });
+        } else if (n.nodeType === 1) {
+          if (n.tagName.toLowerCase() === 'svg') { const b = n.getBoundingClientRect(); items.push({ t: '▾', l: b.left, r: b.right }); } else walk(n);
+        }
+      }
+    };
+    walk(box);
+    const gaps = [];
+    for (let i = 1; i < items.length; i += 1) gaps.push({ between: `${items[i - 1].t} → ${items[i].t}`, px: items[i].l - items[i - 1].r });
+    const parts = [...box.querySelectorAll('[data-address-part]')].map((e) => ({ text: e.textContent, levels: e.querySelectorAll('[data-address-level]').length }));
+    return { gaps, sepFonts: [...new Set(items.filter((x) => x.t === '/').map((x) => x.font))], parts, fits: box.scrollWidth <= box.clientWidth + 1 };
+  });
+  const rhythm = await measureRhythm();
+  // a place inside the page (`#section`): its own part, after a "#" with the same air
+  await page.evaluate(() => { location.hash = 'section'; });
+  await page.waitForFunction(() => !!document.querySelector('[data-address-fragment]'), null, { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(200);
+  const fragment = await measureRhythm();
   await context.close();
-  return { barBottom, boxes: { address, trail, title, heading }, ink, themeFont };
+  return { barBottom, boxes: { address, trail, title, heading }, ink, themeFont, rhythm, fragment };
 }
 
 async function main() {
@@ -169,6 +205,27 @@ async function main() {
         const dBox = Math.abs(m.boxes.address.left - (m.boxes.trail.left - TRAIL_INK_SHIFT_PX));
         check(`dpr ${dpr}: the page's first line starts on the address's line (boxes; the approved face is not drawn here)`, dBox <= ALIGN_TOLERANCE_PX, `|address - (trail - ${TRAIL_INK_SHIFT_PX})| = ${dBox.toFixed(2)}px`);
         console.log(`      dpr ${dpr}: ink not compared: this machine draws another face than ${INK_APPROVED_FACE.name}`);
+      }
+      const r = m.rhythm;
+      check(`dpr ${dpr}: the address is GUI.Address`, !!r, r ? '' : 'no [data-address-root]');
+      if (r) {
+        console.log(`dpr ${dpr}: address gaps  ${r.gaps.map((g) => `${g.between} ${g.px.toFixed(1)}`).join('  |  ')}`);
+        check(`dpr ${dpr}: one separator glyph (one font, one size, one colour)`, r.sepFonts.length === 1, r.sepFonts.join(' ; '));
+        // GUI and layout are both declared pages, each with pages beside it: both have a ▾
+        check(`dpr ${dpr}: every declared level of the path has its ▾`, r.parts.length === 3 && r.parts.slice(1).every((p) => p.levels === 1), JSON.stringify(r.parts));
+        check(`dpr ${dpr}: the address fits (no collapse) at 1200px`, r.fits);
+        const fr = m.fragment;
+        const hashGaps = fr ? fr.gaps.filter((g) => g.between.includes('#')) : [];
+        check(`dpr ${dpr}: a fragment is its own part, after a "#"`, !!fr && hashGaps.length === 2 && fr.gaps.some((g) => g.between === '# → section'), fr ? fr.gaps.map((g) => g.between).join(', ') : 'not measured');
+        if (m.themeFont && hashGaps.length) {
+          const offHash = hashGaps.filter((g) => Math.abs(g.px - ADDRESS_GAP_PX) > ADDRESS_GAP_TOLERANCE_PX);
+          check(`dpr ${dpr}: the "#" has the same ${ADDRESS_GAP_PX} ± ${ADDRESS_GAP_TOLERANCE_PX}px of ink air`, offHash.length === 0, hashGaps.map((g) => `${g.between} ${g.px.toFixed(2)}`).join(', '));
+        }
+        if (m.themeFont) {
+          // ≈ 4px of ink air around every "/" and ▾ (Address.tsx ADDRESS); the root's own text is not a gap
+          const off = r.gaps.filter((g) => Math.abs(g.px - ADDRESS_GAP_PX) > ADDRESS_GAP_TOLERANCE_PX);
+          check(`dpr ${dpr}: every gap in the address is ${ADDRESS_GAP_PX} ± ${ADDRESS_GAP_TOLERANCE_PX}px of ink`, off.length === 0, off.map((g) => `${g.between} ${g.px.toFixed(2)}`).join(', '));
+        }
       }
       const onPixel = (x) => Math.abs(x * dpr - Math.round(x * dpr)) < 0.05;
       check(`dpr ${dpr}: the address starts on a device pixel`, onPixel(m.boxes.address.left), `box left ${m.boxes.address.left.toFixed(3)}`);

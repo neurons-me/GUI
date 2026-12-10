@@ -88,6 +88,10 @@ export { default as CleakerMark } from '@/gui/All.This/Cleaker/Corner/CleakerMar
 export type { CleakerMarkProps, CleakerMarkTrigger } from '@/gui/All.This/Cleaker/Corner/CleakerMark';
 export { readQrMePosition, writeQrMePosition, readBrandPosition, writeBrandPosition } from '@/gui/Layout/Position/qrMePosition';
 export { NamespaceRoutePanel } from '@/gui/Layout/Position/NamespaceRoute';
+// Where you are, drawn once: root (namespace or site host) + path, a ▾ per declared level (Address-Design.md).
+export { default as Address, ADDRESS } from '@/gui/Layout/Position/Address';
+export type { AddressProps, AddressPart, AddressLevel, AddressLevelItem } from '@/gui/Layout/Position/Address';
+export { routeParts, routeLevel, linksLevel } from '@/gui/Layout/Position/addressLevels';
 export type { NamespaceRouteItem, NamespaceRouteProps } from '@/gui/Layout/Position/NamespaceRoute';
 export { default as TabViews } from '@/gui/Layout/Stage/TabViews/TabViews';
 export type { TabViewsProps, TabViewsItem } from '@/gui/Layout/Stage/TabViews/TabViews';
