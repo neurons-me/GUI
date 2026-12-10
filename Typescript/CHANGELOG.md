@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.5.4
+
+- **One scale for the interface** (`src/gui/Theme/harmony.ts`, measured before/after in `Harmony-Inventory.md`). Macro measures on Fibonacci steps, fine ones on a 4px grid, type on 16 · √φⁿ:
+  - Type: theme variants on 42 · 33 · 26 · 20 · 16 · 13 (h1 40 → 42, h2 32 → 33, h4 21 → 20, body2 / caption / overline 13). About 236 hand-written sizes in components (9–14px, .6–.9rem) now use the 13px step.
+  - Controls: one 40px height (MuiButton medium; the cleaker.me sign-in button was 44). Radii: 8 for controls, 12 for cards (Paper was 14), pill; the theme's base radius is 8 (was 10).
+  - Cards in the QR panel: the QR is 144px everywhere (was 125 or 140), ~34px margins on all four sides, a 233px form column. The signed-in card's bottom margin matches its top (was 13px).
+  - Shell: the expanded left bar is 233px (was 220).
+- **Signing in from the corner.** With no session, the corner panel shows the cleaker.me sign-in card (QR, user, secret, Register, Recover), no separate sign-in button. The namespace is chosen in the panel's settings. Register shows the same QR with the namespace and a "Claim new username" title. Fields have floating labels, Enter submits from any field, and the submit button shows when it is disabled.
+- The address-axis optical constants follow the new sizes (ink 14px under the bar, trail shift 0.25px).
+
 ## 4.5.3
 
 - **this.me and cleaker are no longer inlined in the ESM and CJS builds.** Each chunk that touched the kernel carried its own copy of this.me (4.5.1 and 4.5.2 shipped it inside `monadDiscovery.fetch`, `Cleaker`, `index` and `start-app`), so an app that also imported this.me ran two kernels. `this.me`, `cleaker` and their subpaths now resolve from the consumer's install, one copy. The standalone UMD builds stay self-contained.
