@@ -129,7 +129,7 @@ export default function TopBar(props: TopBarProps) {
   const brandVisual = logo ? (
     <Box component="img" src={logo} alt={title ? `${title} logo` : 'Brand logo'} sx={sxN({ height: 28 }, logoSx)} />
   ) : (
-    <Avatar sx={sxN({ width: 28, height: 28, fontSize: '0.875rem' }, logoSx)}>{brandInitial || '?'}</Avatar>
+    <Avatar sx={sxN({ width: 28, height: 28, fontSize: '0.8125rem' }, logoSx)}>{brandInitial || '?'}</Avatar>
   );
   // Sync nav inset with real rendered height (idempotent via provider)
   useEffect(() => {

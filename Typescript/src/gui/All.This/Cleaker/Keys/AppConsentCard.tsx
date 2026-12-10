@@ -27,7 +27,7 @@ export function ActionButton({ children, onClick, tone = 'default', action, disa
     <Box
       component="button" type="button" onClick={onClick} data-action={action} aria-disabled={disabled || undefined}
       sx={{
-        display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1.5, py: 0.6, borderRadius: 1.5, font: 'inherit', fontWeight: 600, fontSize: '0.8rem',
+        display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1.5, py: 0.6, borderRadius: 1.5, font: 'inherit', fontWeight: 600, fontSize: '0.8125rem',
         border: primary ? '1px solid transparent' : '1px solid', borderColor: tone === 'danger' ? 'error.main' : primary ? 'transparent' : 'divider',
         bgcolor: primary ? 'primary.main' : 'transparent', color: primary ? 'primary.contrastText' : tone === 'danger' ? 'error.main' : 'text.primary',
         cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1, pointerEvents: disabled ? 'none' : undefined,
@@ -56,7 +56,7 @@ export default function AppConsentCard({ request, onApprove, onDeny, approveLabe
     <Box
       role="alertdialog" aria-label={`${adapter.label} asks to sign ${op}`}
       data-gui-component="AppConsentCard" data-consent-app={adapter.id} data-consent-op={op} data-consent-reason={reason}
-      sx={{ width: '100%', border: '1px solid', borderColor: always ? 'warning.main' : 'divider', borderRadius: 2, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1, bgcolor: 'background.paper' }}
+      sx={{ width: '100%', border: '1px solid', borderColor: always ? 'warning.main' : 'divider', borderRadius: 1.5, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1, bgcolor: 'background.paper' }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Icon name={adapter.icon} fontSize="1.1rem" />

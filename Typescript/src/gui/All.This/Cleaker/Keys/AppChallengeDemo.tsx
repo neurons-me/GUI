@@ -203,7 +203,7 @@ export default function AppChallengeDemo({ namespace, children, initialApp = 'ne
           ))}
         </Row>
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>{adapter.note}</Typography>
-        <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: '0.8rem' }}>
+        <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: '0.8125rem' }}>
           {adapter.resourceKind}
           <Box component="input" value={resource} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setResource(e.target.value.trim())} data-field="resource"
             sx={{ flex: 1, font: 'inherit', fontFamily: 'monospace', px: 1, py: 0.5, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'transparent', color: 'inherit' }} />
@@ -316,7 +316,7 @@ export default function AppChallengeDemo({ namespace, children, initialApp = 'ne
 
 function Panel({ title, icon, nodeId, children }: { title: string; icon: string; nodeId: string; children: React.ReactNode }) {
   return (
-    <Box data-panel={nodeId} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 2, display: 'flex', flexDirection: 'column', gap: 1.25, minWidth: 0, bgcolor: 'background.default' }}>
+    <Box data-panel={nodeId} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, p: 2, display: 'flex', flexDirection: 'column', gap: 1.25, minWidth: 0, bgcolor: 'background.default' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Icon name={icon} fontSize="1.1rem" />
         <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{title}</Typography>
@@ -328,14 +328,14 @@ function Panel({ title, icon, nodeId, children }: { title: string; icon: string;
 const Row = ({ children }: { children: React.ReactNode }) => <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>{children}</Box>;
 function Mono({ children, ...rest }: { children: React.ReactNode } & Record<string, unknown>) {
   return (
-    <Box component="pre" {...rest} sx={{ m: 0, p: 1, fontFamily: 'monospace', fontSize: '0.7rem', whiteSpace: 'pre-wrap', wordBreak: 'break-all', bgcolor: 'action.hover', borderRadius: 1, color: 'text.secondary' }}>
+    <Box component="pre" {...rest} sx={{ m: 0, p: 1, fontFamily: 'monospace', fontSize: '0.8125rem', whiteSpace: 'pre-wrap', wordBreak: 'break-all', bgcolor: 'action.hover', borderRadius: 1, color: 'text.secondary' }}>
       {children}
     </Box>
   );
 }
 function Port({ label, connected, side }: { label: string; connected: boolean; side: 'in' | 'out' }) {
   return (
-    <Box data-port={side} data-connected={connected || undefined} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: '0.75rem', fontFamily: 'monospace' }}>
+    <Box data-port={side} data-connected={connected || undefined} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: '0.8125rem', fontFamily: 'monospace' }}>
       {side === 'in' && <Box sx={{ width: 10, height: 10, borderRadius: '50%', border: '2px solid', borderColor: connected ? 'success.main' : 'divider', bgcolor: connected ? 'success.main' : 'transparent' }} />}
       {label}
       {side === 'out' && <Box sx={{ width: 10, height: 10, borderRadius: '50%', border: '2px solid', borderColor: connected ? 'success.main' : 'divider', bgcolor: connected ? 'success.main' : 'transparent' }} />}

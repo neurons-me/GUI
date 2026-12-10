@@ -1,16 +1,16 @@
 // Card-mode login status: the QR and the username's root tree
-// (keys, wallet, profile, contacts), or a Sign in action when there is
-// no session. Sign out is the logout icon under the gear on CleakerQrMenu,
+// (keys, wallet, profile, contacts); with no session the QR itself is
+// the Sign in action (no separate button). Sign out is the logout icon under the gear on CleakerQrMenu,
 // not a button in this card. Used on the landing and inside that panel.
 import React from 'react';
 import Box from '@/gui/Atoms/Box/Box';
 import Typography from '@/gui/Atoms/Typography/Typography';
 import QRme, { type QRmeProps } from '@/gui/All.This/me/QR/QR.me';
+import { CARD_QR } from '@/gui/Theme/harmony';
 import IdentityIconRow from './IdentityIconRow';
-import { useTheme } from '@mui/material/styles';
 
-/** Drawn size of the card QR, in rem (125px at a 16px root). Locked so /keys cannot change it. */
-export const QR_CARD_DIAMETER_REM = 7.8125;
+/** Drawn size of the card QR, in rem (CARD_QR, 144px at a 16px root). Locked so /keys cannot change it. */
+export const QR_CARD_DIAMETER_REM = CARD_QR / 16;
 
 function cardQrDiameterPx(): number {
   if (typeof window === 'undefined') return 125;
@@ -31,8 +31,8 @@ export type MeLoginStatusProps = {
   onLogout?: () => void;
   onSignIn?: () => void;
   /**
-   * The .me you sign in AT. Set: the button names it (its status dot and `cleaker.me`), the action is entering that
-   * namespace. null: there is no namespace to sign in at, so no button (the panel asks for one). Omitted: "Sign in".
+   * The .me you sign in AT. Set: pressing the QR enters that namespace ("Sign in at cleaker.me"). null: there is no
+   * namespace to sign in at, so the QR is not an action (the panel asks for one). Omitted: "Sign in".
    */
   signInNamespace?: string | null;
   /** When set, replaces the default icon row under the QR (IdentityTree already includes that row). */
@@ -49,19 +49,32 @@ export default function MeLoginStatus({
   signInNamespace,
   tree,
 }: MeLoginStatusProps) {
-  const theme = useTheme();
-  const dotColor = qr.status === 'checking' ? theme.palette.warning.main
-    : qr.status === 'error' ? theme.palette.error.main
-      : qr.status === 'confirmed' ? theme.palette.success.main
-        : theme.palette.text.disabled;
-  // 'off' stays grey, as on QR.me: nothing answers there (not an error)
-  // centred on the QR's own axis (same anchor as the QR above, so a pushed panel keeps them aligned)
-  const axis = { position: 'relative', left: '50%', transform: 'translateX(calc(-50% + var(--qr-header-shift, 0px)))', width: 'max-content' } as const;
+  // No session: the QR itself is the way in (no separate button). A link inside the QR (its perimeter handle) keeps going where it says.
+  const canSignIn = !authenticated && signInNamespace !== null && Boolean(onSignIn);
+  const signInLabel = signInNamespace ? `Sign in at ${signInNamespace}` : 'Sign in';
+  const signInProps = canSignIn ? {
+    role: 'button',
+    tabIndex: 0,
+    title: signInLabel,
+    'aria-label': signInLabel,
+    'data-gui-node-id': `${nodeId}.signin`,
+    'data-signin-namespace': signInNamespace || undefined,
+    onClick: (event: React.MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('a')) return;
+      onSignIn?.();
+    },
+    onKeyDown: (event: React.KeyboardEvent) => {
+      if (event.target !== event.currentTarget) return;
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSignIn?.(); }
+    },
+  } : {};
   return (
     <Box data-me-login="" sx={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 0, pb: 0, flex: '1 1 auto', minHeight: 0, overflow: 'visible', '& [data-qr-anchor]': { flex: '0 0 auto' } }}>
       <Box
         data-qr-anchor=""
+        {...signInProps}
         sx={{
+          ...(canSignIn ? { cursor: 'pointer', borderRadius: 1.5, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 4 } } : null),
           position: 'relative',
           left: '50%',
           // --qr-header-shift keeps this axis on the resting QR centre when
@@ -96,45 +109,7 @@ export default function MeLoginStatus({
             {identityHash || ''}
           </Typography>
         </>
-      ) : signInNamespace === null ? null : (
-        <Box sx={{ ...axis, mt: 1.5 }}>
-          <Box
-            component="button"
-            type="button"
-            onClick={onSignIn}
-            title={signInNamespace ? `Sign in at ${signInNamespace}` : undefined}
-            aria-label={signInNamespace ? `Sign in at ${signInNamespace}` : 'Sign in'}
-            data-gui-node-id={`${nodeId}.signin`}
-            data-signin-namespace={signInNamespace || undefined}
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 0.75,
-              height: 30,
-              px: 1.5,
-              border: '1px solid',
-              borderColor: 'primary.main',
-              borderRadius: 999,
-              background: 'transparent',
-              color: 'primary.main',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              '&:hover': { bgcolor: 'action.hover' },
-              '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
-            }}
-          >
-            {signInNamespace ? (
-              <>
-                <Box component="span" aria-hidden sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: dotColor, flex: 'none' }} />
-                <Typography component="span" variant="body2" sx={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 13, fontWeight: 600, lineHeight: 1 }}>{signInNamespace}</Typography>
-              </>
-            ) : (
-              <Typography component="span" variant="body2" sx={{ fontWeight: 600, fontSize: 13, lineHeight: 1 }}>Sign in</Typography>
-            )}
-          </Box>
-        </Box>
-      )}
+      ) : null}
     </Box>
   );
 }

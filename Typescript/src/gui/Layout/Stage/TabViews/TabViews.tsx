@@ -87,7 +87,7 @@ function ParkedTile({
         maxWidth: 260,
         border: '1px solid',
         borderColor: 'divider',
-        borderRadius: 2,
+        borderRadius: 1.5,
         background: 'transparent',
         color: 'inherit',
         textAlign: 'left',
@@ -176,7 +176,7 @@ export function TabViews({ views, activeId, onActiveChange, sx, id }: TabViewsPr
           minHeight: 0,
           border: '2px solid',
           borderColor: 'primary.main',
-          borderRadius: 2,
+          borderRadius: 1.5,
           overflow: 'auto',
         }}
       >

@@ -2,7 +2,7 @@
 // a separate view for the QR's position. Default props keep the QR's look and
 // behaviour. The placement grid also shows where the brand sits (`otherCorner`).
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Box, Button, Paper, TextField, Typography } from '@/gui/Atoms';
+import { Box, Button, Paper, Typography } from '@/gui/Atoms';
 import Icon from '@/gui/Atoms/Icon/Icon';
 import { GUI_QR_ID, GUI_QR_POSITION_ID } from '@/runtime/guiIds';
 import { useKeysRowMode } from '@/gui/Layout/Position/keysRowMode';
@@ -22,6 +22,7 @@ import {
 } from '@/gui/Layout/Position/barMode';
 import { prefersReducedMotion } from '@/gui/Theme/motion';
 import { ThemeSettingsSection } from '@/gui/Theme/Launcher/ThemeLauncher';
+import { CARD_MARGIN } from '@/gui/Theme/harmony';
 import { QrMenuMotionCtx } from './menuMotion';
 import {
   MENU_SIDE_GUTTER,
@@ -81,7 +82,9 @@ export type CleakerQrMenuProps = {
   statusText?: string;
   draft?: string;
   onDraftChange?: (value: string) => void;
+  /** Choosing the namespace: a field in the settings view (the QR itself has no pencil). */
   onUseNamespace?: (draft: string) => void;
+  /** No namespace yet: the panel opens on its settings, where the namespace is chosen. */
   showNamespaceForm?: boolean;
   corner: CleakerCorner;
   onMoveTo: (corner: CleakerCorner) => void;
@@ -185,9 +188,9 @@ export default function CleakerQrMenu({
     if (onChooseBarMode) onChooseBarMode(id, mode);
     else if (onChooseBar) onChooseBar(id, barModeToCleaker(mode));
   };
-  const hasForm = Boolean(showNamespaceForm && onUseNamespace && onDraftChange);
+  const hasForm = Boolean(onUseNamespace && onDraftChange);
   const hasBars = Boolean(bars && bars.length > 0 && onChooseBar);
-  const [ownView, setOwnView] = useState<'home' | 'position'>('home');
+  const [ownView, setOwnView] = useState<'home' | 'position'>(() => (showNamespaceForm && hasForm ? 'position' : 'home'));
   const view = viewProp ?? ownView;
   const setView = (next: 'home' | 'position') => { setOwnView(next); onViewChange?.(next); };
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -792,7 +795,8 @@ export default function CleakerQrMenu({
             // slightly larger than pt (0.75 spacing = 6px; 0.75rem = 12px).
             // Expanded keys keep MENU_SIDE_GUTTER via the default pb above.
             '&:not(:has([data-keys-phase="open"]))': {
-              pb: '0.75rem',
+              // CARD_MARGIN below the last row, the paper's 1px border included: the same air as at the top.
+              pb: `${CARD_MARGIN - 1}px`,
             },
             '& > *': {
               flex: '1 1 auto',
@@ -807,7 +811,8 @@ export default function CleakerQrMenu({
         }}
       >
       {view === 'position' ? (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pr: 4, minHeight: 28 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 28 }}>
+          {/* Back mirrors the close button: the same corner inset, on the left edge; the title stays centred. */}
           <Box
             component="button"
             type="button"
@@ -816,11 +821,11 @@ export default function CleakerQrMenu({
             onClick={() => setView('home')}
             data-cleaker-back=""
             data-no-drag=""
-            sx={iconBtnSx()}
+            sx={{ ...iconBtnSx(), position: 'absolute', top: 4, left: 4, zIndex: 1 }}
           >
             <Icon name="arrow_back" fontSize="1.25rem" />
           </Box>
-          <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.85rem', lineHeight: 1, userSelect: 'none' }}>
+          <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.8125rem', lineHeight: 1, userSelect: 'none' }}>
             {title}
           </Typography>
         </Box>
@@ -833,23 +838,6 @@ export default function CleakerQrMenu({
               {fullPosition}
             </Typography>
           ) : null}
-          {hasForm && (
-            <Box
-              component="form"
-              sx={{ display: 'flex', gap: 1 }}
-              onSubmit={(e: React.FormEvent) => { e.preventDefault(); onUseNamespace!(draft); }}
-            >
-              <TextField
-                size="small"
-                fullWidth
-                value={draft}
-                onChange={(e) => onDraftChange!(e.target.value)}
-                placeholder="namespace (e.g. cleaker.me)"
-                inputProps={{ 'aria-label': 'Namespace', spellCheck: false, autoCapitalize: 'off' }}
-              />
-              <Button type="submit" variant="contained" size="small">Use</Button>
-            </Box>
-          )}
           {showAddress && statusText ? (
             <Typography variant="caption" color="text.secondary" data-cleaker-status="">{statusText}</Typography>
           ) : null}
@@ -972,6 +960,46 @@ export default function CleakerQrMenu({
             ))}
           </Box>
         </Box>
+        {hasForm && (
+          // The namespace, in the same row and the same pill as the tree levels: Enter uses it, nothing else to press.
+          <Box
+            component="form"
+            data-cleaker-namespace-setting=""
+            onSubmit={(e: React.FormEvent) => { e.preventDefault(); onUseNamespace!(draft); if (draft.trim()) setView('home'); }}
+            sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flex: '1 1 8rem', minWidth: 0 }}
+          >
+            <NodeTip name="Namespace" placement="top">
+              <Box component="span" tabIndex={0} aria-label="Namespace" sx={{ display: 'inline-flex', alignItems: 'center', color: 'text.secondary', lineHeight: 0, flex: '0 0 auto' }}>
+                <Icon name="alternate_email" fontSize="1rem" />
+              </Box>
+            </NodeTip>
+            <Box
+              component="input"
+              value={draft}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => onDraftChange!(e.target.value)}
+              placeholder="cleaker.me"
+              aria-label="Namespace"
+              spellCheck={false}
+              autoCapitalize="off"
+              sx={{
+                flex: '1 1 auto',
+                minWidth: 0,
+                height: '1.75rem',
+                px: 1,
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: '999px',
+                bgcolor: 'action.hover',
+                color: 'text.primary',
+                font: 'inherit',
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                fontSize: '0.8125rem',
+                outline: 'none',
+                '&:focus': { borderColor: 'primary.main' },
+              }}
+            />
+          </Box>
+        )}
         </Box>
       ) : null}
       {view === 'position' ? (

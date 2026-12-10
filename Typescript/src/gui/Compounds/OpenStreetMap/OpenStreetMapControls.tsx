@@ -158,7 +158,7 @@ function OpenStreetMapControls({
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {zoomGroup.length ? <div className="gui-osm-controls__zoom" style={{ display: 'flex', flexDirection: 'column', boxShadow: '0 1px 2px rgba(0,0,0,.12)', borderRadius: 4 }}>{zoomGroup}</div> : null}
+        {zoomGroup.length ? <div className="gui-osm-controls__zoom" style={{ display: 'flex', flexDirection: 'column', boxShadow: '0 1px 2px rgba(0,0,0,.12)', borderRadius: 8 }}>{zoomGroup}</div> : null}
         {hasLayers
           ? button('layers', 'Map layers', svgIcon(ICON_LAYERS, iconSize), false, () => setOpen((v) => !v), {
               ref: layersBtn,
@@ -177,7 +177,7 @@ function OpenStreetMapControls({
             minWidth: 0,
             background: o.background,
             border: `1px solid ${o.border}`,
-            borderRadius: 4,
+            borderRadius: 8,
             color: o.text,
           }}
         >

@@ -77,7 +77,7 @@ const LeftSidebarToggleButton: React.FC<LeftSidebarToggleButtonProps> = ({
             width: EDGE_HANDLE_WIDTH,
             height: `calc((100% - 8px) * ${EDGE_HANDLE_SCALE})`,
             maxHeight: EDGE_HANDLE_MAX_HEIGHT,
-            borderRadius: '5px',
+            borderRadius: '8px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

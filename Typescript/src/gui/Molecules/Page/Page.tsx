@@ -79,7 +79,7 @@ export default function Page({
           background: background || 'transparent',
           border: '1px solid',
           borderColor: 'divider',
-          borderRadius: 2,
+          borderRadius: 1.5,
           filter: 'brightness(1.16)',
           boxSizing: 'border-box',
           ...(insetsAware &&

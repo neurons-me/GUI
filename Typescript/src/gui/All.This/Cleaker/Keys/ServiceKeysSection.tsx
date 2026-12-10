@@ -72,7 +72,7 @@ export type KeyCardTone = 'card' | 'branch';
 /** Denser, square-cornered fields used when the editor is a tree branch (not a floating card). */
 export const branchInputSx = {
   ...inputSx,
-  px: 1, py: 0.4, borderRadius: 0.5, typography: 'body2', bgcolor: 'transparent',
+  px: 1, py: 0.4, borderRadius: 1, typography: 'body2', bgcolor: 'transparent',
 } as const;
 
 export function keyCardShellSx(tone: KeyCardTone = 'card', focused = false) {
@@ -84,7 +84,7 @@ export function keyCardShellSx(tone: KeyCardTone = 'card', focused = false) {
     } as const;
   }
   return {
-    display: 'flex', flexDirection: 'column', gap: 1, p: 1.5, borderRadius: 2,
+    display: 'flex', flexDirection: 'column', gap: 1, p: 1.5, borderRadius: 1.5,
     border: '1px solid', borderColor: focused ? 'primary.main' : 'divider', bgcolor: 'background.paper',
   } as const;
 }

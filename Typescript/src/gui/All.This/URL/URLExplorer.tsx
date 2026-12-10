@@ -95,7 +95,7 @@ export default function URLExplorer({ open, walk, onNavigate }: URLExplorerProps
       )}
       {busy && <Typography variant="caption" sx={{ color: 'text.secondary' }}>Reading…</Typography>}
       {error && <Typography variant="body2" sx={{ color: 'error.main' }} data-testid="url-explorer-error">{error}</Typography>}
-      <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
+      <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden' }}>
         <URLGraph pages={known.pages} edges={known.edges.values()} current={current} trail={trail}
           path={walk && walked ? walked : null} onOpen={go} />
       </Box>

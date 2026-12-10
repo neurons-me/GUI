@@ -300,7 +300,7 @@ export default function HighLighter(props: HighLighterProps) {
           borderRadius: 1,
           cursor: 'pointer',
           userSelect: 'none',
-          fontSize: 13,
+          fontSize: '0.8125rem',
           fontWeight: 600,
           display: 'flex',
           alignItems: 'center',
@@ -387,7 +387,7 @@ export default function HighLighter(props: HighLighterProps) {
             aria-label="HighLighter"
             onClick={handleToggleOpen}
             sx={{
-              borderRadius: 2,
+              borderRadius: 1.5,
               border: active ? '1px solid' : '1px solid',
               borderColor: active ? 'text.primary' : 'divider',
               bgcolor: active ? 'action.selected' : 'transparent',

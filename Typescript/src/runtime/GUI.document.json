@@ -46,7 +46,7 @@
                       "on": true,
                       "view": "rail",
                       "railWidth": 72,
-                      "expandedWidth": 220
+                      "expandedWidth": 233
                     },
                     "children": {
                       "home": {

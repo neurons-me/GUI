@@ -247,7 +247,7 @@ export default function CleakerUser({
           gap: 2,
           alignItems: "center",
           p: 2.5,
-          borderRadius: 3,
+          borderRadius: 1.5,
           border: "1px solid",
           borderColor: "divider",
           background:
@@ -296,7 +296,7 @@ export default function CleakerUser({
         id="cleaker-section-profile"
         sx={{
           p: 2.25,
-          borderRadius: 3,
+          borderRadius: 1.5,
           border: "1px solid",
           borderColor: "divider",
           display: "grid",
@@ -344,7 +344,7 @@ export default function CleakerUser({
         id="cleaker-section-relations"
         sx={{
           p: 2.25,
-          borderRadius: 3,
+          borderRadius: 1.5,
           border: "1px solid",
           borderColor: "divider",
           display: "flex",
@@ -364,7 +364,7 @@ export default function CleakerUser({
         id="cleaker-section-hosts"
         sx={{
           p: 2.25,
-          borderRadius: 3,
+          borderRadius: 1.5,
           border: "1px solid",
           borderColor: "divider",
           display: "flex",
@@ -385,7 +385,7 @@ export default function CleakerUser({
               key={entry.key}
               sx={{
                 p: 1.25,
-                borderRadius: 2,
+                borderRadius: 1.5,
                 border: "1px solid",
                 borderColor: "divider",
                 display: "flex",

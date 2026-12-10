@@ -1,5 +1,6 @@
 // src/themes/fromTokens.ts
 import { createTheme, getContrastRatio, type Theme } from '@mui/material/styles';
+import { CONTROL_HEIGHT, RADIUS, TYPE } from './harmony';
 import { buildShadows } from '@/gui/Theme/styles/buildShadows';
 // Helpers ------------------------------------------------------------
 declare module '@mui/material/styles' {
@@ -232,7 +233,7 @@ export function makeMuiTheme(themeTokens: any, modeTokens: any, mode: 'light' | 
     pick(g, ['custom', 'blurRadius'], undefined) ??
     pick(g, ['blurRadius'], undefined);
   // Core primitives
-  const radius = readNumber(pick(g, ['radius', 'md'], 10), 10);
+  const radius = readNumber(pick(g, ['radius', 'md'], RADIUS.control), RADIUS.control);
   const spacing = readNumber(pick(g, ['spacing', 'base'], 8), 8);
   const fontFamily =
     pick<string | undefined>(modeTokens, ['font', 'family'], undefined) ??
@@ -387,7 +388,7 @@ export function makeMuiTheme(themeTokens: any, modeTokens: any, mode: 'light' | 
         all: pick(blurRadiusTokens, ['all'], '32px'),
       },
     },
-    shape: { borderRadius: Number.isFinite(radius) ? (radius as number) : 10 },
+    shape: { borderRadius: Number.isFinite(radius) ? (radius as number) : RADIUS.control },
     spacing: Number.isFinite(spacing) ? (spacing as number) : 8,
     breakpoints: {
       values: {
@@ -425,22 +426,24 @@ export function makeMuiTheme(themeTokens: any, modeTokens: any, mode: 'light' | 
     typography: {
       fontFamily,
       // existing variants
-      h1: { fontFamily: headingFontFamily, fontSize: pxToRem(40), fontWeight: 600, lineHeight: 1.2, letterSpacing: '-0.01em' },
-      h2: { fontFamily: headingFontFamily, fontSize: pxToRem(32), fontWeight: 600, lineHeight: 1.25 },
-      h3: { fontFamily: headingFontFamily, fontSize: pxToRem(26), fontWeight: 600, lineHeight: 1.3 },
-      h4: { fontFamily: headingFontFamily, fontSize: pxToRem(21), fontWeight: 600, lineHeight: 1.35 },
-      h5: { fontFamily: headingFontFamily, fontSize: pxToRem(18), fontWeight: 600, lineHeight: 1.35 },
+      h1: { fontFamily: headingFontFamily, fontSize: pxToRem(TYPE.h1), fontWeight: 600, lineHeight: 1.2, letterSpacing: '-0.01em' },
+      h2: { fontFamily: headingFontFamily, fontSize: pxToRem(TYPE.h2), fontWeight: 600, lineHeight: 1.25 },
+      h3: { fontFamily: headingFontFamily, fontSize: pxToRem(TYPE.h3), fontWeight: 600, lineHeight: 1.3 },
+      h4: { fontFamily: headingFontFamily, fontSize: pxToRem(TYPE.h4), fontWeight: 600, lineHeight: 1.35 },
+      h5: { fontFamily: headingFontFamily, fontSize: pxToRem(TYPE.h4), fontWeight: 500, lineHeight: 1.35 },
       // h6 was never set, so MUI's default (20px) sat ABOVE h5 (18px) in the scale.
-      h6: { fontFamily: headingFontFamily, fontSize: pxToRem(16), fontWeight: 700, lineHeight: 1.4 },
+      h6: { fontFamily: headingFontFamily, fontSize: pxToRem(TYPE.body), fontWeight: 700, lineHeight: 1.4 },
       // A subtitle accompanies a heading (the deck under a title, a row's main name) and reads as ANOTHER kind of text,
       // the way Medium and Hashnode set theirs: the secondary text color, one size step over its body, compact and
       // firm (semibold, tight tracking, tight leading; 700 was too heavy under a title).
       // Color carries the difference, so it reads neither as body text set bold nor as a smaller heading (h6 is bold, in
       // the primary color). subtitle1 over body1 (16), subtitle2 over body2 (14). A `color` prop still wins.
-      subtitle1: { fontFamily: headingFontFamily, fontSize: pxToRem(17), fontWeight: 600, lineHeight: 1.25, letterSpacing: '-0.015em', color: textSecondary },
-      subtitle2: { fontFamily: headingFontFamily, fontSize: pxToRem(15), fontWeight: 600, lineHeight: 1.25, letterSpacing: '-0.01em', color: textSecondary },
-      body1: { fontSize: pxToRem(16), lineHeight: 1.6 },
-      body2: { fontSize: pxToRem(14), lineHeight: 1.6 },
+      subtitle1: { fontFamily: headingFontFamily, fontSize: pxToRem(TYPE.body), fontWeight: 600, lineHeight: 1.25, letterSpacing: '-0.015em', color: textSecondary },
+      subtitle2: { fontFamily: headingFontFamily, fontSize: pxToRem(TYPE.small), fontWeight: 600, lineHeight: 1.25, letterSpacing: '-0.01em', color: textSecondary },
+      body1: { fontSize: pxToRem(TYPE.body), lineHeight: 1.6 },
+      body2: { fontSize: pxToRem(TYPE.small), lineHeight: 1.6 },
+      caption: { fontSize: pxToRem(TYPE.small), lineHeight: 1.5 },
+      overline: { fontSize: pxToRem(TYPE.small), lineHeight: 2, letterSpacing: '0.08em' },
       button: { textTransform: 'none', fontWeight: 700, letterSpacing: '0.02em' },
     },
     shadows: buildShadows(shadowsTokens, mode),
@@ -464,12 +467,13 @@ export function makeMuiTheme(themeTokens: any, modeTokens: any, mode: 'light' | 
               color: theme.palette.primary.contrastText,
             },
           }),
-          sizeLarge: { padding: '12px 20px' },
-          sizeMedium: { padding: '10px 18px' },
-          sizeSmall: { padding: '8px 14px' },
+          // One control height (CONTROL_HEIGHT) for the medium size, the one fields share; large and small stay one 8px step away.
+          sizeLarge: { padding: '10px 20px', minHeight: CONTROL_HEIGHT + 8 },
+          sizeMedium: { padding: '7px 18px', minHeight: CONTROL_HEIGHT },
+          sizeSmall: { padding: '5px 14px', minHeight: CONTROL_HEIGHT - 8 },
         },
       },
-      MuiPaper: { styleOverrides: { rounded: { borderRadius: 14 } } },
+      MuiPaper: { styleOverrides: { rounded: { borderRadius: RADIUS.card } } },
       MuiTextField: { defaultProps: { size: 'small' } },
       MuiCssBaseline: {
         styleOverrides: (theme) => ({

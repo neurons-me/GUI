@@ -183,7 +183,7 @@ export default function Beatle({
           width: '100%',
           height: 44,
           px: 1.5,
-          borderRadius: 2,
+          borderRadius: 1.5,
           border: '1px solid',
           borderColor: focused ? color : 'divider',
           bgcolor: 'background.paper',
@@ -224,7 +224,7 @@ export default function Beatle({
         sx={{
           flex: 1, border: 'none', outline: 'none',
           background: 'transparent', color: 'text.primary',
-          fontFamily: 'monospace', fontSize: '0.82rem', fontWeight: 500, minWidth: 0,
+          fontFamily: 'monospace', fontSize: '0.8125rem', fontWeight: 500, minWidth: 0,
           '&::placeholder': { color: 'text.disabled', fontStyle: 'italic' },
         }}
       />
@@ -252,7 +252,7 @@ export default function Beatle({
               sx={{
                 border: 'none', outline: 'none', background: 'transparent',
                 color: 'text.secondary', fontFamily: 'monospace',
-                fontSize: '0.68rem', fontWeight: 500, width: 120,
+                fontSize: '0.8125rem', fontWeight: 500, width: 120,
                 '&::placeholder': { color: 'text.disabled', fontStyle: 'italic' },
               }}
             />
@@ -271,7 +271,7 @@ export default function Beatle({
       {channel.state !== 'idle' && (
         <Typography
           variant="caption"
-          sx={{ flexShrink: 0, fontSize: '0.7rem', fontWeight: 600, color, transition: 'color 0.3s ease', whiteSpace: 'nowrap' }}
+          sx={{ flexShrink: 0, fontSize: '0.8125rem', fontWeight: 600, color, transition: 'color 0.3s ease', whiteSpace: 'nowrap' }}
         >
           {STATE_LABEL[channel.state]}
         </Typography>
@@ -284,7 +284,7 @@ export default function Beatle({
           bgcolor: channel.state === 'streaming' ? 'rgba(79,195,247,0.12)' : 'rgba(102,187,106,0.12)',
           border: `1px solid ${channel.state === 'streaming' ? 'rgba(79,195,247,0.3)' : 'rgba(102,187,106,0.3)'}`,
         }}>
-          <Typography variant="caption" sx={{ fontSize: '0.65rem', color, fontFamily: 'monospace' }}>
+          <Typography variant="caption" sx={{ fontSize: '0.8125rem', color, fontFamily: 'monospace' }}>
             {channel.resolved.length} endpoint{channel.resolved.length > 1 ? 's' : ''}
           </Typography>
         </Box>

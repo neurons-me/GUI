@@ -144,7 +144,7 @@ export default function NamespaceInfo({
       sx={{
         border: '1px solid',
         borderColor: 'divider',
-        borderRadius: 2,
+        borderRadius: 1.5,
         p: 2,
         bgcolor: 'background.default',
         ...sx,
@@ -167,7 +167,7 @@ export default function NamespaceInfo({
             sx={{
               width: 96,
               height: 96,
-              borderRadius: 2,
+              borderRadius: 1.5,
               overflow: 'hidden',
               border: '1px solid',
               borderColor: 'divider',
@@ -199,7 +199,7 @@ export default function NamespaceInfo({
         </Box>
       ) : null}
 
-      <Box sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
+      <Box sx={{ p: 1.5, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
         <Typography variant="subtitle2" sx={{ mb: 1 }}>Effective Budget</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.25 }}>
           Namespace render is negotiated from `.me` intent, `surface` policy, assigned budget, and current CPU pressure.
@@ -210,7 +210,7 @@ export default function NamespaceInfo({
             variant={stressMode ? 'outlined' : 'text'}
             color={stressMode ? 'warning' : 'primary'}
             onClick={() => setStressMode((value) => !value)}
-            sx={{ minHeight: 30, px: 1.1, fontSize: '0.78rem' }}
+            sx={{ minHeight: 30, px: 1.1, fontSize: '0.8125rem' }}
           >
             {stressMode ? 'Stop Stress' : 'Stress Test'}
           </Button>

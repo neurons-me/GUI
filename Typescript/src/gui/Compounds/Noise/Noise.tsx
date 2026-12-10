@@ -249,7 +249,7 @@ export default function Noise({
           gap: 1,
           border: '1px solid',
           borderColor,
-          borderRadius: 2,
+          borderRadius: 1.5,
           px: 1.25,
           py: 0.75,
           bgcolor: bgColor,
@@ -271,7 +271,7 @@ export default function Noise({
               borderRadius: 999,
               bgcolor: bgColor,
               color: 'text.disabled',
-              fontSize: 11,
+              fontSize: '0.8125rem',
               lineHeight: 1.1,
               fontFamily: 'monospace',
               letterSpacing: 0.2,
@@ -299,7 +299,7 @@ export default function Noise({
             bgcolor: 'background.default',
             color: 'text.secondary',
             fontFamily: 'monospace',
-            fontSize: 12,
+            fontSize: '0.8125rem',
             lineHeight: 1.2,
             userSelect: 'none',
           }}
@@ -341,7 +341,7 @@ export default function Noise({
                 outline: 'none',
                 bgcolor: 'transparent',
                 color: 'text.primary',
-                fontSize: 14,
+                fontSize: '0.8125rem',
                 lineHeight: 1.4,
               }}
             />
@@ -359,7 +359,7 @@ export default function Noise({
               minWidth: 36,
               px: 1,
               py: 0.5,
-              borderRadius: 2,
+              borderRadius: 1.5,
               textTransform: 'none',
             }}
             aria-label="Commit"

@@ -40,7 +40,7 @@ type Pending = { validated: ValidatedKeysList; changed: boolean };
 
 function Panel({ title, icon, children, node }: { title: string; icon: string; children: React.ReactNode; node: string }) {
   return (
-    <Box data-gui-node-id={node} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1, bgcolor: 'background.paper' }}>
+    <Box data-gui-node-id={node} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1, bgcolor: 'background.paper' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><Icon name={icon} fontSize="1.1rem" /><Typography variant="body2" sx={{ fontWeight: 700 }}>{title}</Typography></Box>
       {children}
     </Box>
@@ -62,7 +62,7 @@ function ApprovalCard({ pending, onApprove, onDeny, note }: { pending: Pending; 
   }, [shown, pending.changed]);
   const disabled = held || !holds;
   return (
-    <Box role="alertdialog" aria-label={KEYS_LIST_TEXT.title} data-keys-approval sx={{ border: '1px solid', borderColor: 'primary.main', borderRadius: 2, p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+    <Box role="alertdialog" aria-label={KEYS_LIST_TEXT.title} data-keys-approval sx={{ border: '1px solid', borderColor: 'primary.main', borderRadius: 1.5, p: 1.5, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
       <Typography variant="body2" sx={{ fontWeight: 700 }} data-keys-approval-title>Approve a request</Typography>
       {pending.changed && (
         <Typography variant="caption" sx={{ color: 'warning.main' }} data-keys-approval-changed>
@@ -158,8 +158,8 @@ function KeysListFlow({ namespace }: { namespace: string }) {
         )}
         {wire && (
           <Box component="details">
-            <Box component="summary" sx={{ fontSize: '0.75rem', cursor: 'pointer' }}>The whole message the app received</Box>
-            <Box component="pre" data-keys-app-wire sx={{ fontSize: '0.7rem', m: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{wire}</Box>
+            <Box component="summary" sx={{ fontSize: '0.8125rem', cursor: 'pointer' }}>The whole message the app received</Box>
+            <Box component="pre" data-keys-app-wire sx={{ fontSize: '0.8125rem', m: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{wire}</Box>
           </Box>
         )}
       </Panel>

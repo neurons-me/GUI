@@ -92,7 +92,7 @@ function Panel({ children }: { children: React.ReactNode }) {
       sx={{
         width: '100%', boxSizing: 'border-box',
         display: 'flex', flexDirection: 'column', gap: 1.25,
-        p: 1.75, borderRadius: 2,
+        p: 1.75, borderRadius: 1.5,
         border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper',
       }}
     >
@@ -109,7 +109,7 @@ function PrimaryButton({ children, onClick, disabled }: { children: React.ReactN
         width: '100%', py: 1.1, borderRadius: 1.5, border: 'none',
         bgcolor: disabled ? 'action.disabledBackground' : 'primary.main',
         color: disabled ? 'text.disabled' : 'primary.contrastText',
-        fontWeight: 700, fontSize: '0.9rem', cursor: disabled ? 'default' : 'pointer',
+        fontWeight: 700, fontSize: '0.8125rem', cursor: disabled ? 'default' : 'pointer',
         boxSizing: 'border-box',
         '&:hover': disabled ? {} : { filter: 'brightness(1.08)' },
       }}
@@ -127,7 +127,7 @@ function SecondaryButton({ children, onClick, tone = 'default' }: { children: Re
         width: '100%', py: 1, borderRadius: 1.5,
         border: '1px solid', borderColor: tone === 'danger' ? 'error.main' : 'divider',
         bgcolor: 'transparent', color: tone === 'danger' ? 'error.main' : 'text.primary',
-        fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', boxSizing: 'border-box',
+        fontWeight: 600, fontSize: '0.8125rem', cursor: 'pointer', boxSizing: 'border-box',
       }}
     >
       {children}
@@ -146,9 +146,9 @@ function TextField({ label, value, onChange, type = 'text', autoFocus }: {
         component="input" id={inputId} type={type} value={value} autoFocus={autoFocus}
         onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
         sx={{
-          width: '100%', boxSizing: 'border-box', px: 1.25, py: 1, borderRadius: 1.25,
+          width: '100%', boxSizing: 'border-box', px: 1.25, py: 1, borderRadius: 1,
           border: '1px solid', borderColor: 'divider', bgcolor: 'background.default',
-          color: 'text.primary', fontSize: '0.9rem', outline: 'none',
+          color: 'text.primary', fontSize: '0.8125rem', outline: 'none',
           '&:focus': { borderColor: 'primary.main' },
         }}
       />
@@ -160,7 +160,7 @@ function AdminBadge({ admin }: { admin: boolean }) {
   if (!admin) return null;
   return (
     <Box sx={{ display: 'inline-flex', alignSelf: 'flex-start', px: 0.9, py: 0.25, borderRadius: 999, bgcolor: 'action.selected' }}>
-      <Typography variant="caption" sx={{ fontFamily: 'monospace', fontSize: '0.7rem', color: 'text.secondary' }}>
+      <Typography variant="caption" sx={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'text.secondary' }}>
         keychain:admin
       </Typography>
     </Box>
@@ -173,17 +173,17 @@ function AdminToggle({ checked, onToggle }: { checked: boolean; onToggle: () => 
       <Box
         component="button" type="button" onClick={onToggle}
         sx={{
-          display: 'flex', alignItems: 'center', gap: 1, px: 1, py: 0.75, borderRadius: 1.25,
+          display: 'flex', alignItems: 'center', gap: 1, px: 1, py: 0.75, borderRadius: 1,
           border: '1px solid', borderColor: checked ? 'primary.main' : 'divider',
           bgcolor: checked ? 'action.selected' : 'transparent', cursor: 'pointer', textAlign: 'left',
         }}
       >
         <Box sx={{
-          width: 14, height: 14, borderRadius: 0.5, border: '1px solid',
+          width: 14, height: 14, borderRadius: 1, border: '1px solid',
           borderColor: checked ? 'primary.main' : 'divider',
           bgcolor: checked ? 'primary.main' : 'transparent', flexShrink: 0,
         }} />
-        <Typography variant="body2" sx={{ fontSize: '0.85rem' }}>Make this key an admin of this keychain</Typography>
+        <Typography variant="body2" sx={{ fontSize: '0.8125rem' }}>Make this key an admin of this keychain</Typography>
       </Box>
       {checked && (
         <Typography variant="caption" sx={{ color: 'warning.main' }}>

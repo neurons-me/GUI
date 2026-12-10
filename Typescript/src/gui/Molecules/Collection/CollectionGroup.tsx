@@ -38,7 +38,7 @@ export default function CollectionGroup({
         animation: isWiggle ? 'col-wiggle 0.22s ease-in-out infinite alternate' : 'none',
         outline: isDropTarget ? '2px solid' : 'none',
         outlineColor: 'primary.main',
-        borderRadius: 2,
+        borderRadius: 1.5,
         p: 0.5,
       }}
     >
@@ -46,7 +46,7 @@ export default function CollectionGroup({
       <Box
         sx={{
           width: 52, height: 52,
-          borderRadius: 2.5,
+          borderRadius: 1.5,
           bgcolor: 'action.selected',
           border: '1px solid',
           borderColor: isDropTarget ? 'primary.main' : 'divider',
@@ -65,14 +65,14 @@ export default function CollectionGroup({
           <Box
             key={item.id}
             sx={{
-              borderRadius: 0.75,
+              borderRadius: 1,
               bgcolor: item.color ?? 'background.default',
               border: '1px solid',
               borderColor: 'divider',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '0.65rem',
+              fontSize: '0.8125rem',
               overflow: 'hidden',
             }}
           >
@@ -86,7 +86,7 @@ export default function CollectionGroup({
         ))}
         {/* empty slots */}
         {Array.from({ length: Math.max(0, 4 - preview.length) }).map((_, i) => (
-          <Box key={`empty-${i}`} sx={{ borderRadius: 0.75, bgcolor: 'background.default', border: '1px solid', borderColor: 'divider' }} />
+          <Box key={`empty-${i}`} sx={{ borderRadius: 1, bgcolor: 'background.default', border: '1px solid', borderColor: 'divider' }} />
         ))}
       </Box>
 
@@ -98,7 +98,7 @@ export default function CollectionGroup({
           onBlur={e => onLabelChange(group.id, (e.target as HTMLInputElement).value)}
           onClick={e => e.stopPropagation()}
           sx={{
-            fontSize: '0.7rem',
+            fontSize: '0.8125rem',
             fontWeight: 500,
             textAlign: 'center',
             border: 'none',
@@ -115,7 +115,7 @@ export default function CollectionGroup({
         <Typography
           variant="caption"
           sx={{
-            fontSize: '0.7rem',
+            fontSize: '0.8125rem',
             fontWeight: 500,
             textAlign: 'center',
             lineHeight: 1.2,

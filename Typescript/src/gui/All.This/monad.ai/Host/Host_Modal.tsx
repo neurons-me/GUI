@@ -31,7 +31,7 @@ export default function HostModal({
       >
         <Box
           sx={{
-            borderRadius: '14px',
+            borderRadius: '12px',
             border: `1px solid ${theme.palette.divider}`,
             background:
               theme.palette.mode === 'dark'

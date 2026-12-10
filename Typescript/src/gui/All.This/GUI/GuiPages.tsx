@@ -126,8 +126,9 @@ export function GuiPage({ guiDocument, partsOf, 'data-gui-node-id': nodeId = 'GU
 const monoSx = { fontFamily: 'monospace' } as const;
 const HEADING_VARIANT = 'h4' as const;
 // Optical, not geometric: the trail's uppercase Roboto (`G`) carries ~1px less side bearing than the address's monospace
-// `?`, so with equal boxes its ink started 1px left of the address's. Measured by the browser test (ink, dpr 1 and 2).
-const TRAIL_INK_SHIFT_PX = 1;
+// `?`, so with equal boxes its ink started 1px left of the address's. At 13px (the type scale's small step, 2026-12-09)
+// the bearing grows by that pixel and the inks meet with a quarter pixel (dpr 1 and 2 both within 0.5). Measured by the browser test (ink, dpr 1 and 2).
+const TRAIL_INK_SHIFT_PX = 0.25;
 
 /**
  * A subtitle that accompanies the heading: its size comes from the title's (typeScale.ts: √(title · body), halfway
@@ -232,7 +233,7 @@ function ActiveTheme({ to = GUI_THEMES_ROUTE, 'data-gui-node-id': nodeId }: Part
       {theme?.badgeUrl ? (
         <Avatar src={theme.badgeUrl} alt={themeName} sx={{ width: 24, height: 24 }} />
       ) : (
-        <Avatar sx={{ width: 24, height: 24, fontSize: 12 }}>{themeName?.[0] ?? 'T'}</Avatar>
+        <Avatar sx={{ width: 24, height: 24, fontSize: '0.8125rem' }}>{themeName?.[0] ?? 'T'}</Avatar>
       )}
       <Typography variant="body2">
         <Box component="span" className="gui-theme-name" sx={{ color: 'primary.main' }}>{themeName || 'Theme'}</Box>
@@ -266,7 +267,7 @@ function ThemeInspectorPanel({ routes = { palette: GUI_THEMES_ROUTE, typography:
   const { pathname, go: navigate } = useGuiNav();
   const tab: ThemeInspectorTab = pathname.replace(/\/+$/, '') === routes.typography.replace(/\/+$/, '') ? 'typography' : 'palette';
   return (
-    <Box data-gui-node-id={nodeId} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
+    <Box data-gui-node-id={nodeId} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden' }}>
       <ThemeInspectorBody tab={tab} onTab={(next) => navigate(routes[next])} nodeId={nodeId} />
     </Box>
   );

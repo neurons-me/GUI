@@ -9,7 +9,7 @@ export default function FirstGuiPreview() {
         p: 2,
         border: '1px solid',
         borderColor: 'divider',
-        borderRadius: 2,
+        borderRadius: 1.5,
         backgroundColor: 'background.paper',
       }}
     >
@@ -19,7 +19,7 @@ export default function FirstGuiPreview() {
       <Box
         sx={{
           p: 2,
-          borderRadius: 2,
+          borderRadius: 1.5,
           backgroundColor: 'background.default',
           color: 'text.primary',
         }}

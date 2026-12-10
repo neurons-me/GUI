@@ -375,7 +375,7 @@ export default function UsersTable({
       {loading && (
         <Box
           {...nodeAttrs("loading", `${parentNodeType}.LoadingState`)}
-          sx={{ borderRadius: 2, p: 3, bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}
+          sx={{ borderRadius: 1.5, p: 3, bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}
         >
           <Typography variant="body2" sx={{ color: 'text.secondary', textAlign: 'center' }}>
             Loading users…
@@ -386,7 +386,7 @@ export default function UsersTable({
       {error && (
         <Box
           {...nodeAttrs("error", `${parentNodeType}.ErrorState`)}
-          sx={{ mb: 2, borderRadius: 2, p: 2, bgcolor: 'background.paper', border: '1px solid', borderColor: 'error.main' }}
+          sx={{ mb: 2, borderRadius: 1.5, p: 2, bgcolor: 'background.paper', border: '1px solid', borderColor: 'error.main' }}
         >
           <Typography variant="body2" sx={{ color: 'error.main' }}>
             {error}
@@ -397,7 +397,7 @@ export default function UsersTable({
       {!loading && !error && rows.length === 0 && (
         <Box
           {...nodeAttrs("empty", `${parentNodeType}.EmptyState`)}
-          sx={{ borderRadius: 2, p: 2, bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}
+          sx={{ borderRadius: 1.5, p: 2, bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}
         >
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
             No users registered in this blockchain.
@@ -409,7 +409,7 @@ export default function UsersTable({
         <Box
           {...nodeAttrs("shell", `${parentNodeType}.TableShell`)}
           sx={{
-            borderRadius: 2,
+            borderRadius: 1.5,
             border: '1px solid',
             borderColor: 'divider',
             background: 'background.nav',
@@ -456,7 +456,7 @@ export default function UsersTable({
                             width: 44,
                             height: 44,
                             p: 0,
-                            borderRadius: 2,
+                            borderRadius: 1.5,
                             bgcolor: 'transparent',
                             border: 'none',
                             color: 'primary.main',
@@ -517,7 +517,7 @@ export default function UsersTable({
                                 color: 'text.primary',
                                 border: '1px solid',
                                 borderColor: 'divider',
-                                borderRadius: 2,
+                                borderRadius: 1.5,
                                 boxShadow: 8,
                                 p: 1.25,
                                 maxWidth: 'none',
@@ -550,7 +550,7 @@ export default function UsersTable({
                   </TableCell>
                   <TableCell
                     {...nodeAttrs(`${rowSegment}.identity`, `${parentNodeType}.RowIdentity`)}
-                    sx={{ fontSize: 12, color: 'text.primary', pl: 0.25 }}
+                    sx={{ fontSize: '0.8125rem', color: 'text.primary', pl: 0.25 }}
                   >
                     {(() => {
                       const fallback = String(r.username || '?').slice(0, 1).toUpperCase();
@@ -564,7 +564,7 @@ export default function UsersTable({
                             sx={{
                               width: 28,
                               height: 28,
-                              fontSize: 12,
+                              fontSize: '0.8125rem',
                               fontWeight: 700,
                               bgcolor: 'background.paper',
                               color: 'text.primary',
@@ -593,7 +593,7 @@ export default function UsersTable({
                                   outline: '2px solid',
                                   outlineColor: 'divider',
                                   outlineOffset: 2,
-                                  borderRadius: 6,
+                                  borderRadius: 1,
                                   textDecoration: 'none',
                                 },
                                 fontWeight: 600,
@@ -620,7 +620,7 @@ export default function UsersTable({
                     <TableCell
                       {...nodeAttrs(`${rowSegment}.hash`, `${parentNodeType}.RowIdentityHash`)}
                       sx={{
-                        fontSize: 12,
+                        fontSize: '0.8125rem',
                         color: 'text.secondary',
                         fontFamily: 'monospace',
                         maxWidth: 120,
@@ -636,7 +636,7 @@ export default function UsersTable({
                   {showTech && (
   <TableCell
     {...nodeAttrs(`${rowSegment}.key`, `${parentNodeType}.RowPublicKey`)}
-    sx={{ fontSize: 12, color: 'text.secondary' }}
+    sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}
   >
     {(() => {
       const pk = String(r.publicKey || '').trim();
@@ -648,7 +648,7 @@ export default function UsersTable({
           <Typography
             variant="body2"
             sx={{
-              fontSize: 12,
+              fontSize: '0.8125rem',
               color: 'text.secondary',
               fontFamily: 'monospace',
               userSelect: 'none',
@@ -674,7 +674,7 @@ export default function UsersTable({
                 sx={{
                   border: '1px solid',
                   borderColor: 'divider',
-                  borderRadius: 2,
+                  borderRadius: 1.5,
                   bgcolor: 'background.paper',
                   width: 28,
                   height: 28,
@@ -693,7 +693,7 @@ export default function UsersTable({
                   {showTech && (
                     <TableCell
                       {...nodeAttrs(`${rowSegment}.created`, `${parentNodeType}.RowCreatedAt`)}
-                      sx={{ fontSize: 12, color: 'text.secondary' }}
+                      sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}
                     >
                       {new Date(r.createdAt).toLocaleString()}
                     </TableCell>
@@ -701,7 +701,7 @@ export default function UsersTable({
                   {showTech && (
                     <TableCell
                       {...nodeAttrs(`${rowSegment}.updated`, `${parentNodeType}.RowUpdatedAt`)}
-                      sx={{ fontSize: 12, color: 'text.secondary' }}
+                      sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}
                     >
                       {new Date(r.updatedAt).toLocaleString()}
                     </TableCell>

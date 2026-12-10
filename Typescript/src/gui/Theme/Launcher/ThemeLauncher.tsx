@@ -666,7 +666,7 @@ const ThemeLauncher: React.FC<ThemeLauncherProps> = ({ sx }) => {
         sx={(t: any) => ({
           display: 'flex', flexDirection: 'column', boxSizing: 'border-box',
           width: '100%', minWidth: 0, maxWidth: '100%',
-          border: '1px solid', borderColor: open ? 'divider' : 'transparent', borderRadius: 2,
+          border: '1px solid', borderColor: open ? 'divider' : 'transparent', borderRadius: 1.5,
           transition: (motion(t) === 'none') ? 'none' : `border-color ${open ? t.transitions.duration.enteringScreen : t.transitions.duration.leavingScreen}ms ${t.transitions.easing.easeInOut}`,
         })}
       >
@@ -805,7 +805,7 @@ const ThemeLauncher: React.FC<ThemeLauncherProps> = ({ sx }) => {
         sx={(t: any) => ({
           display: 'flex', flexDirection: 'column', boxSizing: 'border-box',
           width: '100%', minWidth: 0, maxWidth: '100%',
-          border: '1px solid', borderColor: open ? 'divider' : 'transparent', borderRadius: 2,
+          border: '1px solid', borderColor: open ? 'divider' : 'transparent', borderRadius: 1.5,
           transition: (motion(t) === 'none') ? 'none' : `border-color ${open ? t.transitions.duration.enteringScreen : t.transitions.duration.leavingScreen}ms ${t.transitions.easing.easeInOut}`,
         })}
       >

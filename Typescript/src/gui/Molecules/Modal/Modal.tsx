@@ -63,7 +63,7 @@ const Modal: React.FC<ModalProps> = ({
           height,
           bgcolor: "background.paper",
           color: "text.primary",
-          borderRadius: 4,
+          borderRadius: 1.5,
           border: "1px solid",
           borderColor: "divider",
           boxShadow: 8,

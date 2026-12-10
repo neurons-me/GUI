@@ -100,7 +100,7 @@ function BootstrapAction({ command }: { command: string; origin?: string }) {
         onClick={copy}
         sx={{
           px: 2.5, py: 0.75, borderRadius: 1.5, border: '1px solid', borderColor: 'primary.main', bgcolor: 'transparent',
-          color: 'primary.main', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' },
+          color: 'primary.main', fontWeight: 700, fontSize: '0.8125rem', cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' },
         }}
       >
         Copy start command
@@ -142,7 +142,7 @@ function Row({ name, detail, state, reason }: { name: string; detail: string; st
 
 function Command({ text }: { text: string }) {
   return (
-    <Box component="code" sx={{ fontFamily: 'monospace', fontSize: 13, px: 1, py: 0.25, borderRadius: 1, bgcolor: 'action.hover' }}>
+    <Box component="code" sx={{ fontFamily: 'monospace', fontSize: '0.8125rem', px: 1, py: 0.25, borderRadius: 1, bgcolor: 'action.hover' }}>
       {text}
     </Box>
   );

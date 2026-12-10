@@ -58,7 +58,7 @@ export default function NetGetMark({
         bgcolor: background,
         border: '2px solid',
         borderColor: color,
-        borderRadius: 2,
+        borderRadius: 1.5,
         px: { xs: 2.5, sm: 3.5 },
         py: { xs: 2, sm: 2.75 },
         ...sx,

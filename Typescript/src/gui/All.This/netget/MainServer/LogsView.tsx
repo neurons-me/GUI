@@ -98,7 +98,7 @@ function Badge({ children, color }: { children: React.ReactNode; color: string }
         px: 0.75,
         py: 0.15,
         borderRadius: 1,
-        fontSize: '0.7rem',
+        fontSize: '0.8125rem',
         fontFamily: 'monospace',
         fontWeight: 700,
         color,
@@ -121,12 +121,12 @@ function ToolbarButton({ children, onClick, disabled, active }: { children: Reac
       disabled={disabled}
       sx={{
         px: 1.25, py: 0.6,
-        borderRadius: 1.25,
+        borderRadius: 1,
         border: '1px solid',
         borderColor: active ? 'primary.main' : 'divider',
         bgcolor: active ? 'primary.main' : 'transparent',
         color: disabled ? 'text.disabled' : active ? 'primary.contrastText' : 'text.primary',
-        fontSize: '0.8rem',
+        fontSize: '0.8125rem',
         fontWeight: active ? 700 : 400,
         cursor: disabled ? 'default' : 'pointer',
         whiteSpace: 'nowrap',
@@ -150,12 +150,12 @@ function SelectField({ label, value, options, onChange }: { label: string; value
         onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)}
         sx={{
           px: 1, py: 0.65,
-          borderRadius: 1.25,
+          borderRadius: 1,
           border: '1px solid',
           borderColor: 'divider',
           bgcolor: 'background.default',
           color: 'text.primary',
-          fontSize: '0.8rem',
+          fontSize: '0.8125rem',
           fontFamily: 'monospace',
           minWidth: 100,
         }}
@@ -273,7 +273,7 @@ function LogRow({ log, logType }: { log: LogEntry; logType: LogType }) {
         py: 0.75,
         borderBottom: '1px solid',
         borderColor: 'divider',
-        fontSize: '0.75rem',
+        fontSize: '0.8125rem',
         '&:hover': { bgcolor: 'action.hover' },
       }}
       title={log.fullLine || log.message}
@@ -454,7 +454,7 @@ export default function LogsView({ endpoint, initialSearch = '', pollIntervalMs 
           onClick={handleSignIn}
           sx={{
             alignSelf: 'flex-start', px: 1.5, py: 1, borderRadius: 1.5, border: 'none',
-            bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer',
+            bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 700, fontSize: '0.8125rem', cursor: 'pointer',
           }}
         >
           Sign in as admin →
@@ -488,7 +488,7 @@ export default function LogsView({ endpoint, initialSearch = '', pollIntervalMs 
       <Box
         sx={{
           display: 'flex', gap: 0.5,
-          p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper',
+          p: 1.5, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper',
         }}
       >
         {(['access', 'error', 'server'] as LogType[]).map((t) => (
@@ -502,7 +502,7 @@ export default function LogsView({ endpoint, initialSearch = '', pollIntervalMs 
         <Typography variant="body2" sx={{ color: 'error.main' }}>{error}</Typography>
       )}
 
-      <Box sx={{ borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', overflow: 'hidden' }}>
+      <Box sx={{ borderRadius: 1.5, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', overflow: 'hidden' }}>
         {/* Filter header: level, method, per-page, search — one line. */}
         <Box
           sx={{
@@ -533,8 +533,8 @@ export default function LogsView({ endpoint, initialSearch = '', pollIntervalMs 
               value={search}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
               sx={{
-                px: 1, py: 0.65, borderRadius: 1.25, border: '1px solid', borderColor: 'divider',
-                bgcolor: 'background.default', color: 'text.primary', fontSize: '0.8rem', fontFamily: 'monospace',
+                px: 1, py: 0.65, borderRadius: 1, border: '1px solid', borderColor: 'divider',
+                bgcolor: 'background.default', color: 'text.primary', fontSize: '0.8125rem', fontFamily: 'monospace',
               }}
             />
           </Box>

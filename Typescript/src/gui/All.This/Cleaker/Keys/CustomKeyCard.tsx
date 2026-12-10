@@ -363,7 +363,7 @@ function ConnectionStatus({ notice, enabled, onReconnect }: { notice?: 'expiring
         disabled={!enabled} onClick={onReconnect}
         sx={{
           display: 'inline-flex', alignItems: 'center', gap: 0.25, px: 0.75, py: 0.25, font: 'inherit', typography: 'body2', fontWeight: 600,
-          borderRadius: 0.5, cursor: enabled ? 'pointer' : 'default', opacity: enabled ? 1 : 0.45,
+          borderRadius: 1, cursor: enabled ? 'pointer' : 'default', opacity: enabled ? 1 : 0.45,
           ...(notice
             ? { border: '1px solid', borderColor: tone, bgcolor: 'transparent', color: tone }
             : { border: '1px solid transparent', bgcolor: 'transparent', color: 'text.secondary' }),

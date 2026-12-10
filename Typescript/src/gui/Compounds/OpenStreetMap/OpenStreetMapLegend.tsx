@@ -173,7 +173,7 @@ function OpenStreetMapLegend({
         padding: '5px 8px',
         background: o.background,
         border: `1px solid ${o.border}`,
-        borderRadius: 4,
+        borderRadius: 8,
         color: o.text,
         font: mono ? `10px/1.5 ${OSM_MONO_FONT}` : '11px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
         pointerEvents: interactive ? 'auto' : 'none',

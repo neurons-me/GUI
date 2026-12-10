@@ -96,7 +96,7 @@ const LineChart = React.forwardRef<HTMLDivElement, LineChartProps>(function Line
         flexDirection: 'column',
         gap: 1,
         p: 2,
-        borderRadius: 3,
+        borderRadius: 1.5,
         border: '1px solid',
         borderColor: 'divider',
         bgcolor: 'background.paper',
@@ -120,7 +120,7 @@ const LineChart = React.forwardRef<HTMLDivElement, LineChartProps>(function Line
             minHeight: height,
             display: 'grid',
             placeItems: 'center',
-            borderRadius: 2,
+            borderRadius: 1.5,
             bgcolor: 'action.hover',
           }}
         >

@@ -25,6 +25,7 @@ import type { Grid2Props } from './Grid2.types';
 import walletSvg from './assets/wallet.svg?raw';
 import allthisSvg from './assets/allthis.svg?raw';
 import netgetLettersUrl from './assets/netget-letters.svg?url';
+import { CARD_QR } from '@/gui/Theme/harmony';
 
 const CL = 'https://res.cloudinary.com/dkwnxf6gm/image/upload/';
 const MEDIA = 'https://neurons-me.github.io/neurons-me/media/';
@@ -134,7 +135,7 @@ function WalletTile() {
       sx={{
         width: '100%',
         height: ICON.tile,
-        borderRadius: '18px',
+        borderRadius: '12px',
         ...HOLE,
         flexShrink: 0,
         p: '6px',
@@ -151,7 +152,7 @@ function WalletTile() {
         '& .wl-sym': { fill: (t: any) => t.palette.background.default },
         '& .wl-line': { stroke: (t: any) => t.palette.text.secondary, strokeOpacity: 0.55, strokeWidth: 1.3 },
         '& .wl-root, & .wl-root-plus': { stroke: (t: any) => t.palette.primary.main },
-        [MOBILE]: { width: ICON.small.tile, height: ICON.small.tile, borderRadius: '14px' },
+        [MOBILE]: { width: ICON.small.tile, height: ICON.small.tile, borderRadius: '12px' },
       }}
       dangerouslySetInnerHTML={{ __html: walletSvg }}
     />
@@ -185,7 +186,7 @@ function AllThisTile() {
         width: '100%',
         flex: 1,
         minHeight: ICON.tile,
-        borderRadius: '18px',
+        borderRadius: '12px',
         ...HOLE,
         flexShrink: 0,
         overflow: 'hidden',
@@ -208,7 +209,7 @@ function AllThisTile() {
           height: ICON.small.tile,
           minHeight: ICON.small.tile,
           flex: 'none',
-          borderRadius: '14px',
+          borderRadius: '12px',
         },
       }}
       dangerouslySetInnerHTML={{ __html: allthisSvg }}
@@ -384,12 +385,12 @@ function GuiPlayCard() {
           underline="hover"
           color="inherit"
           aria-label=".GUI docs"
-          sx={{ fontWeight: 700, fontSize: '0.95rem', lineHeight: 1.2, minWidth: 0, [MOBILE]: { fontSize: '0.8rem' } }}
+          sx={{ fontWeight: 700, fontSize: '1rem', lineHeight: 1.2, minWidth: 0, [MOBILE]: { fontSize: '1rem' } }}
         >
           .GUI
         </Link>
         <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-          <Link href={GUI_DOCS} underline="hover" color="primary" aria-label=".GUI docs" sx={{ fontSize: '0.75rem', fontWeight: 700 }}>
+          <Link href={GUI_DOCS} underline="hover" color="primary" aria-label=".GUI docs" sx={{ fontSize: '0.8125rem', fontWeight: 700 }}>
             Docs
           </Link>
           <Link
@@ -548,7 +549,7 @@ function MeIdentityField() {
   const secretRef = React.useRef<HTMLInputElement | null>(null);
   const field = (t: { palette: { text: { primary: string; secondary: string }; divider: string; primary: { main: string } } }) => ({
     font: 'inherit',
-    fontSize: '0.825rem',
+    fontSize: '0.8125rem',
     lineHeight: 1.4,
     color: t.palette.text.primary,
     background: 'transparent',
@@ -695,20 +696,20 @@ function StackCard({
           sx={{
             width: ICON.tile,
             height: ICON.tile,
-            borderRadius: '18px',
+            borderRadius: '12px',
             ...HOLE,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0,
-            ...(img.qr ? { width: '100%', height: 'auto', flex: 1, alignSelf: 'stretch', borderRadius: '10px' } : {}),
+            ...(img.qr ? { width: '100%', height: 'auto', flex: 1, alignSelf: 'stretch', borderRadius: '12px' } : {}),
             [MOBILE]: img.qr
-              ? { width: 'auto', height: 'auto', p: '4px', borderRadius: '14px' }
-              : { width: ICON.small.tile, height: ICON.small.tile, borderRadius: '14px' },
+              ? { width: 'auto', height: 'auto', p: '4px', borderRadius: '12px' }
+              : { width: ICON.small.tile, height: ICON.small.tile, borderRadius: '12px' },
           }}
         >
           {img.qr ? (
-            <QRme value={img.qr} diameter={125} fitDiameter />
+            <QRme value={img.qr} diameter={CARD_QR} fitDiameter />
           ) : img.monad ? (
             <MeMonad alt={title} />
           ) : (
@@ -731,7 +732,7 @@ function StackCard({
           variant="subtitle1"
           sx={{
             fontWeight: allThis ? 800 : 700,
-            fontSize: '0.95rem',
+            fontSize: '1rem',
             lineHeight: 1.25,
             mt: 0.25,
             minWidth: 0,
@@ -739,8 +740,8 @@ function StackCard({
             ...(allThis ? { textAlign: 'center' } : {}),
             [MOBILE]:
               title.length > 12
-                ? { mt: 0, fontSize: '0.8rem', overflowWrap: 'anywhere', whiteSpace: 'normal' }
-                : { mt: 0, fontSize: '0.8rem', overflowWrap: 'anywhere' },
+                ? { mt: 0, fontSize: '0.8125rem', overflowWrap: 'anywhere', whiteSpace: 'normal' }
+                : { mt: 0, fontSize: '0.8125rem', overflowWrap: 'anywhere' },
           }}
         >
           {meCard ? (
@@ -760,7 +761,7 @@ function StackCard({
         <Typography
           variant="body2"
           color="text.secondary"
-          sx={{ ...TWO_LINES, fontSize: '0.825rem', lineHeight: 1.5, [MOBILE]: { display: 'none' } }}
+          sx={{ ...TWO_LINES, fontSize: '0.8125rem', lineHeight: 1.5, [MOBILE]: { display: 'none' } }}
         >
           {desc}
         </Typography>
@@ -854,7 +855,7 @@ function IconBox({ icon }: { icon: ResourceIcon }) {
       sx={{
         width: 50,
         height: 50,
-        borderRadius: '10px',
+        borderRadius: '12px',
         flexShrink: 0,
         display: 'flex',
         alignItems: 'center',
@@ -871,7 +872,7 @@ function IconBox({ icon }: { icon: ResourceIcon }) {
 function descNode(d: string | Array<string | { code: string }>) {
   const parts = Array.isArray(d) ? d : [d];
   return (
-    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.78rem', lineHeight: 1.4, minWidth: 0, overflowWrap: 'anywhere' }}>
+    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8125rem', lineHeight: 1.4, minWidth: 0, overflowWrap: 'anywhere' }}>
       {parts.map((x, i) =>
         typeof x === 'string' ? (
           <React.Fragment key={i}>{x}</React.Fragment>
@@ -911,7 +912,7 @@ export function ResourceCard({
     >
       <IconBox icon={icon} />
       <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1, gap: 0.25, ...(chips ? { pr: 8 } : {}) }}>
-        <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.95rem', lineHeight: 1.3, minWidth: 0, overflowWrap: 'anywhere' }}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '1rem', lineHeight: 1.3, minWidth: 0, overflowWrap: 'anywhere' }}>
           {title}
         </Typography>
         {descNode(desc)}
@@ -931,7 +932,7 @@ export function ResourceCard({
               size="small"
               color="primary"
               variant="outlined"
-              sx={{ fontWeight: 700, fontSize: '0.68rem', height: 22 }}
+              sx={{ fontWeight: 700, fontSize: '0.8125rem', height: 22 }}
             />
           </Box>
         ))}
@@ -1015,7 +1016,7 @@ export function SectionLabel({ children, sx }: { children: React.ReactNode; sx?:
       variant="overline"
       component="h2"
       color="text.secondary"
-      sx={{ display: 'block', letterSpacing: '0.14em', fontWeight: 700, lineHeight: 1.6, fontSize: '0.7rem', ...sx }}
+      sx={{ display: 'block', letterSpacing: '0.14em', fontWeight: 700, lineHeight: 1.6, fontSize: '0.8125rem', ...sx }}
     >
       {children}
     </Typography>

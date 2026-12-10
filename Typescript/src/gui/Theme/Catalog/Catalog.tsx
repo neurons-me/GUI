@@ -358,9 +358,9 @@ export default function ThemesCatalog({
               {theme.badgeUrl ? (
                 <Avatar src={theme.badgeUrl} alt={label} sx={{ width: 28, height: 28, flexShrink: 0 }} />
               ) : (
-                <Avatar sx={{ width: 28, height: 28, fontSize: 11, flexShrink: 0 }}>{label[0] ?? 'T'}</Avatar>
+                <Avatar sx={{ width: 28, height: 28, fontSize: '0.8125rem', flexShrink: 0 }}>{label[0] ?? 'T'}</Avatar>
               )}
-              <Typography variant="body2" sx={{ fontWeight: selected ? 700 : 400, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <Typography variant="body2" sx={{ fontWeight: selected ? 700 : 400, fontSize: '0.8125rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {label}
               </Typography>
             </Box>
@@ -428,7 +428,7 @@ export default function ThemesCatalog({
           type: Avatar,
           props: {
             'data-gui-component': 'Avatar',
-            sx: isCompact ? { width: 28, height: 28, fontSize: 13, mt: 0.45 } : { mt: 0.45 },
+            sx: isCompact ? { width: 28, height: 28, fontSize: '0.8125rem', mt: 0.45 } : { mt: 0.45 },
           },
           children: [theme.themeName?.[0] ?? 'T'],
         };
@@ -826,7 +826,7 @@ export default function ThemesCatalog({
                   sx={isCompact ? { width: 28, height: 28, mt: 0.45 } : { mt: 0.45 }}
                 />
               ) : (
-                <Avatar sx={isCompact ? { width: 28, height: 28, fontSize: 13, mt: 0.45 } : { mt: 0.45 }}>
+                <Avatar sx={isCompact ? { width: 28, height: 28, fontSize: '0.8125rem', mt: 0.45 } : { mt: 0.45 }}>
                   {theme.themeName?.[0] ?? 'T'}
                 </Avatar>
               )

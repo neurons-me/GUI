@@ -652,7 +652,7 @@ function OpenStreetMapRoot({
               zIndex: 3,
               pointerEvents: 'none',
               padding: wheelHint ? '6px 12px' : 0,
-              borderRadius: 4,
+              borderRadius: 8,
               background: wheelHint ? palette.overlay.background : 'transparent',
               border: wheelHint ? `1px solid ${palette.overlay.border}` : 'none',
               color: palette.overlay.strong,

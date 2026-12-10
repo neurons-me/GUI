@@ -4,7 +4,7 @@ export const themeTokens = {
   radius: {
     md: {
       type: "radius",
-      value: "10px"
+      value: "8px"
     }
   },
   spacing: {

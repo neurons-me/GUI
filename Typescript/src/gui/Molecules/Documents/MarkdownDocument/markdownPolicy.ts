@@ -46,7 +46,7 @@ export const defaultMarkdownStyles: MarkdownStyleMap = {
     fontSize: '0.88em',
     px: 0.55,
     py: 0.15,
-    borderRadius: 0.75,
+    borderRadius: 1,
     bgcolor: 'action.hover',
     color: 'text.primary',
   },

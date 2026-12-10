@@ -302,7 +302,7 @@ function MeFieldBody({
               sx={{
                 px: 1.5,
                 py: 1.25,
-                borderRadius: 2,
+                borderRadius: 1.5,
                 border: '1px solid',
                 borderColor: 'divider',
                 bgcolor: 'action.hover',
@@ -358,7 +358,7 @@ function MeFieldBody({
               sx={{
                 px: 1.5,
                 py: 1.25,
-                borderRadius: 2,
+                borderRadius: 1.5,
                 border: '1px solid',
                 borderColor: 'divider',
                 bgcolor: 'action.hover',

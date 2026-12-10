@@ -435,7 +435,7 @@ export default function FaceRecognition({
           px: 0.75,
           py: 0.15,
           borderRadius: 999,
-          fontSize: 10,
+          fontSize: '0.8125rem',
           fontWeight: 900,
           letterSpacing: 0.2,
           color: textColor,
@@ -463,7 +463,7 @@ export default function FaceRecognition({
             position: 'relative',
             aspectRatio: '1 / 1',
             overflow: 'hidden',
-            borderRadius: 2,
+            borderRadius: 1.5,
             border: '1px solid',
             borderColor: 'divider',
             bgcolor: 'background.default',
@@ -502,7 +502,7 @@ export default function FaceRecognition({
                   py: 0.25,
                   borderRadius: 1,
                   color: 'white',
-                  fontSize: 10,
+                  fontSize: '0.8125rem',
                   fontWeight: 700,
                   userSelect: 'none',
                 }}
@@ -529,7 +529,7 @@ export default function FaceRecognition({
                 borderRadius: 1,
                 bgcolor: 'rgba(0,0,0,0.55)',
                 color: 'white',
-                fontSize: 10,
+                fontSize: '0.8125rem',
                 fontWeight: 700,
                 userSelect: 'none',
                 pointerEvents: 'none',
@@ -545,7 +545,7 @@ export default function FaceRecognition({
           {renderStatusBadge()}
         </Box>
         {error ? (
-          <Typography sx={{ mt: 1, fontSize: 12, color: 'error.main' }}>
+          <Typography sx={{ mt: 1, fontSize: '0.8125rem', color: 'error.main' }}>
             {error}
           </Typography>
         ) : null}
@@ -563,7 +563,7 @@ export default function FaceRecognition({
           left: '50%',
           transform: 'translate(-50%, -50%)',
           width: 'min(92vw, 420px)',
-          borderRadius: 3,
+          borderRadius: 1.5,
           overflow: 'hidden',
           bgcolor: 'background.paper',
           border: '1px solid',
@@ -583,7 +583,7 @@ export default function FaceRecognition({
             gap: 1,
           }}
         >
-          <Typography fontWeight={800} sx={{ fontSize: 14 }}>
+          <Typography fontWeight={800} sx={{ fontSize: '0.8125rem' }}>
             {title}
           </Typography>
           <Button
@@ -595,7 +595,7 @@ export default function FaceRecognition({
               width: 32,
               height: 32,
               p: 0,
-              borderRadius: 2,
+              borderRadius: 1.5,
             }}
             aria-label="Close face scan"
           >
@@ -607,7 +607,7 @@ export default function FaceRecognition({
         <Box
           sx={{
             width: '100%',
-            borderRadius: 2,
+            borderRadius: 1.5,
             overflow: 'hidden',
             border: '1px solid',
             borderColor: 'divider',
@@ -649,7 +649,7 @@ export default function FaceRecognition({
                   py: 0.25,
                   borderRadius: 1,
                   color: 'white',
-                  fontSize: 10,
+                  fontSize: '0.8125rem',
                   fontWeight: 700,
                   userSelect: 'none',
                 }}
@@ -676,7 +676,7 @@ export default function FaceRecognition({
                 borderRadius: 1,
                 bgcolor: 'rgba(0,0,0,0.55)',
                 color: 'white',
-                fontSize: 10,
+                fontSize: '0.8125rem',
                 fontWeight: 700,
                 userSelect: 'none',
                 pointerEvents: 'none',
@@ -693,7 +693,7 @@ export default function FaceRecognition({
         </Box>
 
           {error ? (
-            <Typography sx={{ mt: 1, fontSize: 12, color: 'error.main' }}>
+            <Typography sx={{ mt: 1, fontSize: '0.8125rem', color: 'error.main' }}>
               {error}
             </Typography>
           ) : null}
@@ -713,7 +713,7 @@ export default function FaceRecognition({
                 onClick={handleCapture}
                 disabled={permissionState === 'denied'}
                 sx={{
-                  borderRadius: 2,
+                  borderRadius: 1.5,
                   textTransform: 'none',
                   fontWeight: 800,
                 }}
@@ -735,7 +735,7 @@ export default function FaceRecognition({
                   verifyLoading
                 }
                 sx={{
-                  borderRadius: 2,
+                  borderRadius: 1.5,
                   textTransform: 'none',
                   fontWeight: 800,
                 }}
@@ -747,7 +747,7 @@ export default function FaceRecognition({
               variant="text"
               onClick={onClose}
               sx={{
-                borderRadius: 2,
+                borderRadius: 1.5,
                 textTransform: 'none',
               }}
             >
@@ -755,7 +755,7 @@ export default function FaceRecognition({
             </Button>
           </Box>
 
-          <Typography sx={{ mt: 1.5, fontSize: 11, opacity: 0.75, textAlign: 'center' }}>
+          <Typography sx={{ mt: 1.5, fontSize: '0.8125rem', opacity: 0.75, textAlign: 'center' }}>
             Center your face inside the frame.
           </Typography>
         </Box>

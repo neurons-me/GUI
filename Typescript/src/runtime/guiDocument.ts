@@ -161,7 +161,7 @@ export function leftBarLayoutProps(doc: GuiDocument = GUI_DOCUMENT): LeftBarLayo
     on: props.on === true,
     view: view === 'expanded' || view === 'rail' || view === 'mobile' ? view : 'rail',
     railWidth: typeof props.railWidth === 'number' ? props.railWidth : 72,
-    expandedWidth: typeof props.expandedWidth === 'number' ? props.expandedWidth : 220,
+    expandedWidth: typeof props.expandedWidth === 'number' ? props.expandedWidth : 233, // BAR_WIDE, Harmony-Inventory.md
   };
 }
 

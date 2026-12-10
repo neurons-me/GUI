@@ -122,7 +122,7 @@ function SemanticsDemo({ examples, title, subtitle }: { examples: string[]; titl
                   color: 'inherit',
                   cursor: 'pointer',
                   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-                  fontSize: 12,
+                  fontSize: '0.8125rem',
                   lineHeight: 1.2,
                 }}
                 title="Switch route"

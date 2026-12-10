@@ -49,6 +49,7 @@ import MeLoginStatus from './MeLoginStatus';
 import CleakerQrMenu, { type CleakerQrMenuProps } from './Corner/CleakerQrMenu';
 import { hideKeysInTree, isRootOwnerView } from './Keys/keyVisibility';
 import Claim from '@/gui/All.This/Cleaker/Claim/Claim';
+import { CARD_COLUMN, CARD_MARGIN, CARD_QR, CARD_QR_EXPANDED, CONTROL_HEIGHT, px } from '@/gui/Theme/harmony';
 import LinkIdentity, { linkableIdentities } from '@/gui/All.This/Cleaker/Claim/LinkIdentity';
 import RecoverAccount from '@/react/session/RecoverAccount';
 import type { CleakerRootStatus } from '@/react/session/verifiedCleakerRoot';
@@ -62,8 +63,18 @@ import {
 
 // Small by default (a badge, not something meant to be scanned from across a room); click grows it to a size worth
 // holding a camera up to.
-const QR_DIAMETER_DEFAULT = 125;
-const QR_DIAMETER_EXPANDED = 214;
+const QR_DIAMETER_DEFAULT = CARD_QR;
+const QR_DIAMETER_EXPANDED = CARD_QR_EXPANDED;
+/**
+ * The sign-in card inside a panel, on one optical rule: the same 32px margin on every side (it is also the close/gear
+ * column: 4px inset + 28px button), one column of 224px (about 1.6x the 140px QR), every control 40px tall.
+ * The panel's gutter is 44px (2.75rem), so the card reaches 12px into it on each side.
+ */
+const COMPACT_CARD_W = px(CARD_COLUMN);
+// The panel's gutter is 44px (2.75rem); the card reaches into it so its margin is CARD_MARGIN (paper border included).
+const COMPACT_GUTTER_PULL = px(-(44 - (CARD_MARGIN - 1)));
+const COMPACT_BOTTOM = '0px';
+export const COMPACT_CONTROL_H = px(CONTROL_HEIGHT);
 
 const LIVE_PROFILE_FIELDS = ['name', 'email', 'phone'] as const;
 type LiveProfileField = (typeof LIVE_PROFILE_FIELDS)[number];
@@ -647,6 +658,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
   const insets = useInsets();
   const topInset = Math.max(0, Number(insets?.top ?? 0)) + Math.max(0, Number(insets?.nav ?? 0));
 
+  const submitDisabled = pending || !secureContextOk || (!!credentialsForm && (!credentialsForm.username.trim() || !credentialsForm.password));
   const handleEnter = async () => {
     // A namespace that is still only the address is not signed in to.
     if (!namespaceReady) return;
@@ -718,6 +730,8 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
         // instead of half a bar lower.
         pb: (theme: any) => `calc(${theme.spacing(6)} + ${topInset}px)`,
         boxSizing: 'border-box',
+        // In a panel: the card's own measure (the QR card's width), tight like the signed-in card, not a page.
+        ...(compact ? { flex: 'none', width: COMPACT_CARD_W, minWidth: COMPACT_CARD_W, maxWidth: COMPACT_CARD_W, mx: COMPACT_GUTTER_PULL, alignSelf: 'center', gap: 1.25, px: 0, py: 0.5, pb: COMPACT_BOTTOM, justifyContent: 'flex-start' } : null),
         ...sx,
       }}
     >
@@ -746,12 +760,16 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
           }}
           // A mouse click must not leave a rectangular focus box around the bubble and its label (it read as
           // something outside the QR); keyboard focus keeps a visible ring.
-          sx={{ cursor: 'pointer', display: 'inline-flex', '&:focus': { outline: 'none' }, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 4, borderRadius: 2 } }}
+          sx={{ cursor: 'pointer', display: 'inline-flex', '&:focus': { outline: 'none' }, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 4, borderRadius: 1.5 } }}
         >
           <QRme
             value={qrValue}
             username={username || undefined}
             diameter={conn.expanded ? QR_DIAMETER_EXPANDED : QR_DIAMETER_DEFAULT}
+            // In a card the QR is drawn at exactly CARD_QR (the same size as the signed-in card); on the page it may grow
+            // so every module stays scannable.
+            fitDiameter={Boolean(compact) && !conn.expanded}
+            lockSize={Boolean(compact) && !conn.expanded}
             hoverFlip={false}
             clickFlip={false}
             cursor="pointer"
@@ -760,9 +778,9 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
             perimeterLabel={perimeterLabel}
             perimeterRootLabel={namespaceRootLabel}
             perimeterHandleHref={perimeterHandleHref}
-            // Editable only pre-auth -- once a real session is open, the namespace is whatever that session actually
-            // claimed/opened, not a guess left to edit further.
-            editableRoot
+            // In a panel (compact) the namespace is chosen in the panel's settings: no pencil on the QR. On the namespace's
+            // own page the pencil stays: it is how the card selects another link, even with a session open.
+            editableRoot={!compact}
             editableRootValue={namespaceRootLabel}
             onEditableRootChange={selectNamespace}
             data-gui-node-id={`${nodeId}.qr.code`}
@@ -817,7 +835,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
               perimeterLabel,
               perimeterRootLabel: namespaceRootLabel,
               perimeterHandleHref,
-              editableRoot: true,
+              editableRoot: !compact,
               editableRootValue: namespaceRootLabel,
               onEditableRootChange: selectNamespace,
             }}
@@ -840,6 +858,8 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
         // form already answers ("who are you HERE"), just with a different
         // action attached.
         <Claim
+          compact={compact}
+          qrBorder={{ label: perimeterLabel, status: shownStatus, statusLabel: shownStatusLabel }}
           namespace={namespaceRootLabel}
           onSwitchToSignIn={() => setMode('signin')}
           onRegistered={() => setRegistrationComplete(true)}
@@ -873,7 +893,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
           {(!namespaceReady || !secureContextOk) && (
           <Box sx={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
             {!namespaceReady && (
-              <Typography variant="body2" data-gui-node-id={`${nodeId}.resolving`} sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
+              <Typography variant="body2" data-gui-node-id={`${nodeId}.resolving`} sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
                 {sharedRootStatus === 'error'
                   ? 'This service did not say which namespace it serves. Nothing is signed or claimed until it does.'
                   : 'Resolving which namespace this service serves…'}
@@ -900,7 +920,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
                 claiming stay two different actions, on purpose. */}
             {!secureContextOk && (
               <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.75, mt: 0.5 }}>
-                <Typography variant="body2" sx={{ color: 'warning.main', textAlign: 'center', fontSize: '0.8rem' }}>
+                <Typography variant="body2" sx={{ color: 'warning.main', textAlign: 'center', fontSize: '0.8125rem' }}>
                   Signing in requires a secure connection.
                 </Typography>
                 <Button
@@ -933,28 +953,35 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
           </Box>
           )}
 
-        <Box sx={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {/* One form: Enter sends from any field once it can be sent (the submit button below is its submit). */}
+        <Box
+          component="form"
+          noValidate
+          onSubmit={(e: React.FormEvent) => { e.preventDefault(); if (!submitDisabled) void handleEnter(); }}
+          sx={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: compact ? 1 : 2 }}
+        >
           {credentialsForm && (
-            <Box sx={{ width: compact ? '100%' : '66%', alignSelf: 'center', display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Box sx={{ width: compact ? '100%' : '66%', alignSelf: 'center', display: 'flex', flexDirection: 'column', gap: compact ? 1 : 2 }}>
               <TextField
-                placeholder="Username"
+                label="Username"
                 inputProps={{ 'aria-label': 'Username' }}
                 data-gui-node-id={`${nodeId}.username`}
                 value={credentialsForm.username}
                 onChange={(e) => credentialsForm.setUsername(e.target.value)}
                 disabled={pending || !secureContextOk}
                 inputRef={focusWhenShown}
+                size={compact ? 'small' : undefined}
                 fullWidth
               />
               <TextField
-                placeholder="Secret"
+                label="Secret"
                 inputProps={{ 'aria-label': 'Secret' }}
                 data-gui-node-id={`${nodeId}.secret`}
                 type="password"
                 value={credentialsForm.password}
                 onChange={(e) => credentialsForm.setPassword(e.target.value)}
                 disabled={pending || !secureContextOk}
-                onKeyDown={(e) => { if (e.key === 'Enter') handleEnter(); }}
+                size={compact ? 'small' : undefined}
                 fullWidth
               />
             </Box>
@@ -966,7 +993,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
             <Typography
               variant="caption"
               data-gui-node-id={`${nodeId}.mechanism`}
-              sx={{ color: 'text.secondary', display: 'block' }}
+              sx={{ color: 'text.secondary', display: 'block', ...(compact ? { fontSize: '0.8125rem', lineHeight: 1.35, textAlign: 'center' } : null) }}
             >
               {hasIdentityVault(splitTypedNamespace(credentialsForm.username.trim(), namespaceRootLabel).fullNamespace)
                 ? 'This browser has a saved key for this name: it will be used with your secret.'
@@ -1006,16 +1033,15 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
               component="a"
               href={`https://${remoteRoot}/`}
               data-gui-node-id={`${nodeId}.continue-remote`}
-              sx={{ alignSelf: 'center', color: 'text.secondary', fontSize: '0.8rem', textDecoration: 'underline', textUnderlineOffset: '3px', '&:hover': { color: 'text.primary' } }}
+              sx={{ alignSelf: 'center', color: 'text.secondary', fontSize: '0.8125rem', textDecoration: 'underline', textUnderlineOffset: '3px', '&:hover': { color: 'text.primary' } }}
             >
               Continue at {remoteRoot}
             </Box>
           )}
           <Box
             component="button"
-            type="button"
-            onClick={handleEnter}
-            disabled={pending || !secureContextOk || (!!credentialsForm && (!credentialsForm.username.trim() || !credentialsForm.password))}
+            type="submit"
+            disabled={submitDisabled}
             data-gui-node-id={`${nodeId}.submit`}
             sx={{
               display: 'flex',
@@ -1024,7 +1050,9 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
               gap: 1,
               width: compact ? '100%' : '66%',
               alignSelf: 'center',
-              p: 1.25,
+              p: 0.75,
+              minHeight: COMPACT_CONTROL_H,
+              boxSizing: 'border-box',
               border: '1px solid',
               borderColor: 'primary.main',
               borderRadius: 1,
@@ -1033,6 +1061,8 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
               cursor: pending ? 'wait' : 'pointer',
               fontWeight: 600,
               '&:hover': { bgcolor: 'action.hover' },
+              // Not sendable yet: it looks it (no hover, faded), so a press that does nothing is not a surprise.
+              '&:disabled': { opacity: pending ? 0.7 : 0.4, cursor: pending ? 'wait' : 'not-allowed', bgcolor: 'transparent' },
             }}
           >
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -1054,14 +1084,15 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
                 color: 'text.secondary',
                 cursor: secureContextOk ? 'pointer' : 'not-allowed',
                 opacity: secureContextOk ? 1 : 0.5,
-                fontSize: '0.8rem',
+                fontSize: '0.8125rem',
                 textDecoration: 'underline',
-                p: 0,
+                px: 0.25,
+                minHeight: '1.5rem',
               }}
             >
               Register
             </Box>
-            <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
+            <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
               ·
             </Typography>
             <Box
@@ -1076,9 +1107,10 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
                 color: 'text.secondary',
                 cursor: secureContextOk ? 'pointer' : 'not-allowed',
                 opacity: secureContextOk ? 1 : 0.5,
-                fontSize: '0.8rem',
+                fontSize: '0.8125rem',
                 textDecoration: 'underline',
-                p: 0,
+                px: 0.25,
+                minHeight: '1.5rem',
               }}
             >
               Recover Account
@@ -1096,7 +1128,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, netgetMonadO
               sx={{
                 alignSelf: 'center', background: 'transparent', border: 0, color: 'text.secondary',
                 cursor: secureContextOk ? 'pointer' : 'not-allowed', opacity: secureContextOk ? 1 : 0.5,
-                fontSize: '0.8rem', textDecoration: 'underline', p: 0,
+                fontSize: '0.8125rem', textDecoration: 'underline', px: 0.25, minHeight: '1.5rem',
               }}
             >
               Use my identity from another link

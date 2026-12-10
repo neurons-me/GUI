@@ -815,7 +815,7 @@ export function RuntimeAdminView({
                 p: 1.5,
                 border: '1px solid',
                 borderColor: 'divider',
-                borderRadius: 2,
+                borderRadius: 1.5,
                 bgcolor: 'background.default',
               }}
             >

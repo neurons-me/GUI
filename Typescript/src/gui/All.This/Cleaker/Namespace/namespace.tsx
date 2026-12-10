@@ -1783,7 +1783,7 @@ export default function NamespaceInspector({
           ? {
               border: '1px solid',
               borderColor: 'divider',
-              borderRadius: 2,
+              borderRadius: 1.5,
               padding: '1.5rem',
               maxWidth: '900px',
               margin: '0 auto',
@@ -1836,7 +1836,7 @@ export default function NamespaceInspector({
             mb: 1.25,
             mr: isMobile ? 0 : 7.5,
             p: 1.25,
-            borderRadius: 2,
+            borderRadius: 1.5,
             border: '1px solid',
             borderColor: 'primary.main',
             bgcolor: 'background.default',
@@ -1881,7 +1881,7 @@ export default function NamespaceInspector({
                 p: 0,
                 border: '1px solid',
                 borderColor: connected ? 'success.main' : 'divider',
-                borderRadius: 2,
+                borderRadius: 1.5,
                 minHeight: 36,
                 bgcolor: 'background.default',
                 transition: 'border-color 120ms ease, box-shadow 120ms ease',
@@ -1899,7 +1899,7 @@ export default function NamespaceInspector({
                 sx={{
                   px: 0.75,
                   mx: 1,
-                  fontSize: '0.75rem',
+                  fontSize: '0.8125rem',
                   color: connected ? 'success.main' : 'text.secondary',
                 lineHeight: 1,
                 cursor: 'help',
@@ -1933,7 +1933,7 @@ export default function NamespaceInspector({
                   outline: 'none',
                   bgcolor: 'transparent',
                   color: 'text.primary',
-                  fontSize: '0.85rem',
+                  fontSize: '0.8125rem',
                   boxSizing: 'border-box',
                 }}
               />
@@ -1969,7 +1969,7 @@ export default function NamespaceInspector({
           </Box>
           {namespaceHistory.length > 0 && (
             <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'center', width: '100%' }}>
-              <Typography variant="caption" sx={{ color: 'text.disabled', mr: 0.5, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', fontSize: '0.68rem' }}>
+              <Typography variant="caption" sx={{ color: 'text.disabled', mr: 0.5, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', fontSize: '0.8125rem' }}>
                 History
               </Typography>
               {namespaceHistory.map((h) => (
@@ -1985,7 +1985,7 @@ export default function NamespaceInspector({
                     bgcolor: h === safeEndpoint ? 'background.nav' : 'transparent',
                     color: h === safeEndpoint ? 'primary.main' : 'text.secondary',
                     fontFamily: 'monospace',
-                    fontSize: '0.72rem',
+                    fontSize: '0.8125rem',
                     cursor: 'pointer',
                     lineHeight: 1.4,
                     '&:hover': { borderColor: 'primary.main', color: 'primary.main' },
@@ -2016,7 +2016,7 @@ export default function NamespaceInspector({
             sx={{
               color: showEndpointInput ? 'primary.main' : 'text.secondary',
               fontFamily: 'monospace',
-              fontSize: '0.85rem',
+              fontSize: '0.8125rem',
               wordBreak: 'break-all',
               transition: 'color 120ms ease',
             }}
@@ -2046,7 +2046,7 @@ export default function NamespaceInspector({
             {...nodeAttrs('tab-users', 'Namespace.TabUsers')}
             variant={activeTab === 'users' ? 'outlined' : 'text'}
             size="small"
-            sx={{ minHeight: 32, px: 1.25, fontSize: '0.8rem' }}
+            sx={{ minHeight: 32, px: 1.25, fontSize: '0.8125rem' }}
             onClick={() => setActiveTab('users')}
           >
             Users
@@ -2057,7 +2057,7 @@ export default function NamespaceInspector({
             {...nodeAttrs('tab-blocks', 'Namespace.TabBlocks')}
             variant={activeTab === 'blocks' ? 'outlined' : 'text'}
             size="small"
-            sx={{ minHeight: 32, px: 1.25, fontSize: '0.8rem' }}
+            sx={{ minHeight: 32, px: 1.25, fontSize: '0.8125rem' }}
             onClick={() => setActiveTab('blocks')}
           >
             Blockchain
@@ -2068,7 +2068,7 @@ export default function NamespaceInspector({
             {...nodeAttrs('tab-details', 'Namespace.TabDetails')}
             variant={activeTab === 'details' ? 'outlined' : 'text'}
             size="small"
-            sx={{ minHeight: 32, px: 1.25, fontSize: '0.8rem' }}
+            sx={{ minHeight: 32, px: 1.25, fontSize: '0.8125rem' }}
             onClick={() => setActiveTab('details')}
           >
             Details
@@ -2079,7 +2079,7 @@ export default function NamespaceInspector({
             {...nodeAttrs('tab-surface', 'Namespace.TabSurface')}
             variant={activeTab === 'surface' ? 'outlined' : 'text'}
             size="small"
-            sx={{ minHeight: 32, px: 1.25, fontSize: '0.8rem' }}
+            sx={{ minHeight: 32, px: 1.25, fontSize: '0.8125rem' }}
             onClick={() => setActiveTab('surface')}
           >
             Surface

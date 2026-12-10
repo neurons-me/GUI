@@ -147,7 +147,7 @@ function ThemeStrip({ nodeId }: { nodeId?: string }) {
             <Typography
               variant="caption"
               sx={{
-                fontSize: '0.65rem',
+                fontSize: '0.8125rem',
                 fontWeight: isActive ? 700 : 400,
                 color: isActive ? 'text.primary' : 'text.secondary',
                 overflow: 'hidden',
@@ -191,13 +191,13 @@ function ShadeSwatches({ group }: { group: Record<string, any> | undefined }) {
             sx={{
               width: 24,
               height: 24,
-              borderRadius: 0.75,
+              borderRadius: 1,
               bgcolor: group[shadeKey],
               border: '1px solid',
               borderColor: 'divider',
             }}
           />
-          <Typography variant="caption" sx={{ display: 'block', fontSize: '0.6rem', color: 'text.secondary', lineHeight: 1.4 }}>
+          <Typography variant="caption" sx={{ display: 'block', fontSize: '0.8125rem', color: 'text.secondary', lineHeight: 1.4 }}>
             {shadeKey === 'contrastText' ? 'text' : shadeKey[0]}
           </Typography>
         </Box>
@@ -470,7 +470,7 @@ function PaletteTab({ nodeId }: { nodeId?: string }) {
               return (
                 <Box key={label} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, width: 48 }}>
                   <Icon name="favorite" fontSize="1.3rem" style={{ color: value }} />
-                  <Typography variant="caption" sx={{ fontSize: '0.62rem', color: 'text.secondary', textAlign: 'center' }}>
+                  <Typography variant="caption" sx={{ fontSize: '0.8125rem', color: 'text.secondary', textAlign: 'center' }}>
                     {label}
                   </Typography>
                 </Box>
@@ -604,7 +604,7 @@ function QrTokenCaption({ label, hex, nodeId }: { label: string; hex: string; no
         sx={{
           width: 10,
           height: 10,
-          borderRadius: 0.25,
+          borderRadius: 1,
           bgcolor: hex,
           border: '1px solid',
           borderColor: 'divider',

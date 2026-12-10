@@ -19,7 +19,7 @@ export default function ModuleCard({
       data-gui-component={rootNodeType}
       sx={{
         p: 2,
-        borderRadius: 3,
+        borderRadius: 1.5,
         border: '1px solid',
         borderColor: 'divider',
         backgroundColor: 'background.paper',

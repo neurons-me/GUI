@@ -104,7 +104,7 @@ export function createTopbarSpec(options: TopbarSpecOptions = {}): GuiSpecNode {
       sx: (theme: any) => ({
         px: 1.1,
         py: 0.95,
-        borderRadius: 2.5,
+        borderRadius: 1.5,
         borderColor: 'divider',
         bgcolor: 'background.paper',
         backgroundImage: `linear-gradient(180deg, ${theme.palette.section?.subtle || theme.palette.background.paper} 0%, ${theme.palette.background.paper} 100%)`,

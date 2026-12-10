@@ -10,6 +10,7 @@ import Box from '@/gui/Atoms/Box/Box';
 import Typography from '@/gui/Atoms/Typography/Typography';
 import TextField from '@mui/material/TextField';
 import QRme from '@/gui/All.This/me/QR/QR.me';
+import { CARD_QR, CARD_QR_EXPANDED, CONTROL_HEIGHT, px } from '@/gui/Theme/harmony';
 import Passphrase from '@/gui/All.This/Cleaker/Passphrase/Passphrase';
 import { buildCleakerNamespaceUrl } from '@/gui/All.This/Cleaker/namespaceExpression';
 import {
@@ -28,8 +29,8 @@ import { useOptionalSeedSessionContext } from '@/react/session/SeedSessionProvid
 // component for its "register" mode. Unlike the sign-in bubble (which
 // reflects whatever's typed in the OTHER form), this one previews the
 // identity actually being created here: <username-so-far>.<namespace>.
-const QR_DIAMETER_DEFAULT = 125;
-const QR_DIAMETER_EXPANDED = 214;
+const QR_DIAMETER_DEFAULT = CARD_QR;
+const QR_DIAMETER_EXPANDED = CARD_QR_EXPANDED;
 
 export interface ClaimProps {
   /** Root namespace to register into, e.g. "local.cleaker". Omit to let
@@ -47,12 +48,19 @@ export interface ClaimProps {
    * away at that point would unmount this component mid-flow and skip both.
    */
   onRegistered?: () => void;
+  /** Inside a panel: the card's measure, small fields close together (same as the sign-in card there). */
+  compact?: boolean;
+  /**
+   * The QR's border as the sign-in card draws it (label, status): the same QR.me in both forms. Once a name is typed
+   * the border names what is being created, `<name>.<namespace>`.
+   */
+  qrBorder?: { label?: React.ComponentProps<typeof QRme>['perimeterLabel']; status?: React.ComponentProps<typeof QRme>['status']; statusLabel?: React.ComponentProps<typeof QRme>['statusLabel'] };
   sx?: any;
 }
 
 type ClaimStep = 'form' | 'backup' | 'done';
 
-export default function Claim({ namespace, onSwitchToSignIn, onRegistered, sx }: ClaimProps) {
+export default function Claim({ namespace, onSwitchToSignIn, onRegistered, compact, qrBorder, sx }: ClaimProps) {
   const session = useOptionalSeedSessionContext();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -214,7 +222,12 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, sx }:
   }
 
   return (
-    <Box sx={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: 2, ...sx }}>
+    <Box
+      component="form"
+      noValidate
+      onSubmit={(e: React.FormEvent) => { e.preventDefault(); if (canSubmit && !pending) void handleRegister(); }}
+      sx={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: compact ? 1 : 2, ...sx }}
+    >
       <Box
         role="button"
         tabIndex={0}
@@ -233,28 +246,31 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, sx }:
           value={qrValue}
           username={username.trim() || undefined}
           diameter={expanded ? QR_DIAMETER_EXPANDED : QR_DIAMETER_DEFAULT}
+          fitDiameter={Boolean(compact) && !expanded}
+          lockSize={Boolean(compact) && !expanded}
           hoverFlip={false}
           clickFlip={false}
+          // The same QR.me as signing in: the namespace the claim is made in is written around it (the name as it is typed).
+          perimeterLabel={username.trim() && namespace ? `${username.trim()}.${namespace}` : (qrBorder?.label ?? namespace ?? undefined)}
+          status={qrBorder?.status}
+          statusLabel={qrBorder?.statusLabel}
+          perimeterRootLabel={namespace || undefined}
           data-gui-node-id="Claim.qr.code"
           style={{ transition: 'width 320ms cubic-bezier(0.22, 1, 0.36, 1), height 320ms cubic-bezier(0.22, 1, 0.36, 1)' }}
         />
       </Box>
 
-      <Box sx={{ textAlign: 'center', mb: -1 }}>
-        <Typography variant="h4" data-gui-node-id="Claim.heading" sx={{ fontWeight: 700, letterSpacing: '-0.03em' }}>
-          Register
-        </Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-          {namespace ? (
-            <>Claims a new username at <strong>{namespace}</strong>.</>
-          ) : (
-            <>Claims a new username at the resolved root namespace.</>
-          )}
-        </Typography>
-      </Box>
-
+      <Typography
+        variant="body2"
+        data-gui-node-id="Claim.heading"
+        sx={{ textAlign: 'center', fontWeight: 600, fontSize: '0.8125rem', color: 'text.secondary', mt: compact ? 0.75 : 1, mb: compact ? -0.25 : -0.5 }}
+      >
+        Claim new username
+      </Typography>
       <TextField
         label="Username"
+        inputProps={{ 'aria-label': 'Username' }}
+        size={compact ? 'small' : undefined}
         data-gui-node-id="Claim.username"
         value={username}
         onChange={(e) => setUsername(e.target.value)}
@@ -264,6 +280,8 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, sx }:
       />
       <TextField
         label="Secret"
+        inputProps={{ 'aria-label': 'Secret' }}
+        size={compact ? 'small' : undefined}
         data-gui-node-id="Claim.secret"
         type="password"
         value={password}
@@ -273,13 +291,14 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, sx }:
       />
       <TextField
         label="Confirm Secret"
+        inputProps={{ 'aria-label': 'Confirm Secret' }}
+        size={compact ? 'small' : undefined}
         data-gui-node-id="Claim.confirmSecret"
         type="password"
         value={confirmPassword}
         onChange={(e) => setConfirmPassword(e.target.value)}
         disabled={pending}
         error={secretsMismatch}
-        onKeyDown={(e) => { if (e.key === 'Enter') handleRegister(); }}
         fullWidth
       />
 
@@ -291,8 +310,7 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, sx }:
 
       <Box
         component="button"
-        type="button"
-        onClick={handleRegister}
+        type="submit"
         disabled={pending || !canSubmit}
         data-gui-node-id="Claim.submit"
         sx={{
@@ -300,7 +318,9 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, sx }:
           alignItems: 'center',
           justifyContent: 'center',
           gap: 1,
-          p: 1.25,
+          p: 0.75,
+          minHeight: px(CONTROL_HEIGHT),
+          boxSizing: 'border-box',
           border: '1px solid',
           borderColor: 'primary.main',
           borderRadius: 1,
@@ -308,10 +328,12 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, sx }:
           color: 'primary.main',
           cursor: pending ? 'wait' : 'pointer',
           fontWeight: 600,
+          '&:hover': { bgcolor: 'action.hover' },
+          '&:disabled': { opacity: pending ? 0.7 : 0.4, cursor: pending ? 'wait' : 'not-allowed', bgcolor: 'transparent' },
         }}
       >
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
-          {pending ? '…' : 'Claim Username'}
+          {pending ? '…' : 'Claim'}
         </Typography>
       </Box>
 
@@ -326,9 +348,11 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, sx }:
             border: 0,
             color: 'text.secondary',
             cursor: 'pointer',
-            fontSize: '0.8rem',
+            fontSize: '0.8125rem',
             textDecoration: 'underline',
-            p: 0,
+            alignSelf: 'center',
+            px: 0.25,
+            minHeight: '1.5rem',
           }}
         >
           Already have an identity? Sign in

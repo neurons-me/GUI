@@ -51,7 +51,7 @@ export default function Gauge({
         alignItems: 'center',
         gap: 1,
         p: 2,
-        borderRadius: 3,
+        borderRadius: 1.5,
         border: '1px solid',
         borderColor: active ? 'primary.main' : 'divider',
         bgcolor: 'background.paper',

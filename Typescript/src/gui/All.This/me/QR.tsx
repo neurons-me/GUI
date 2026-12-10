@@ -553,7 +553,7 @@ const overlayD = useMemo(() => {
             padding: 0,
             lineHeight: 1,
             fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
-            fontSize: 12,
+            fontSize: '0.8125rem',
             opacity: 0.9,
             userSelect: "none",
           }}
@@ -570,10 +570,10 @@ const overlayD = useMemo(() => {
         const trimmedDebug = bitmapToDebugAscii(trimmedBmp);
         return (
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ fontSize: 11, opacity: 0.8, fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" }}>
+            <div style={{ fontSize: '0.8125rem', opacity: 0.8, fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" }}>
               embed region: {reg.regionW}×{reg.regionH} modules @ {Math.round(embedScale * 100)}%
             </div>
-            <pre style={{ margin: 0, padding: 8, borderRadius: 8, background: "rgba(0,0,0,0.06)", lineHeight: 1, fontSize: 10, userSelect: "text", overflow: "auto", maxWidth: size }}>
+            <pre style={{ margin: 0, padding: 8, borderRadius: 8, background: "rgba(0,0,0,0.06)", lineHeight: 1, fontSize: '0.8125rem', userSelect: "text", overflow: "auto", maxWidth: size }}>
               {trimmedDebug || "(empty bitmap)"}
             </pre>
           </div>
@@ -607,7 +607,7 @@ const overlayD = useMemo(() => {
       {caption ? (
         <div
           style={{
-            fontSize: 11,
+            fontSize: '0.8125rem',
             lineHeight: "14px",
             opacity: 0.8,
             maxWidth: size,

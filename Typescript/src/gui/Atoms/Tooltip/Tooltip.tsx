@@ -35,9 +35,9 @@ export type TooltipProps = Omit<MuiTooltipProps, 'slotProps'> & {
 };
 
 const SIZE_PRESETS: Record<TooltipSize, { tooltipSx: any; arrowSx: any }> = {
-  sm: { tooltipSx: { fontSize: 11, p: '4px 8px' },  arrowSx: { fontSize: 10 } },
-  md: { tooltipSx: { fontSize: 13, p: '6px 10px' }, arrowSx: { fontSize: 12 } },
-  lg: { tooltipSx: { fontSize: 15, p: '8px 12px' }, arrowSx: { fontSize: 14 } },
+  sm: { tooltipSx: { fontSize: '0.8125rem', p: '4px 8px' },  arrowSx: { fontSize: '0.8125rem' } },
+  md: { tooltipSx: { fontSize: '0.8125rem', p: '6px 10px' }, arrowSx: { fontSize: '0.8125rem' } },
+  lg: { tooltipSx: { fontSize: 15, p: '8px 12px' }, arrowSx: { fontSize: '0.8125rem' } },
   xl: { tooltipSx: { fontSize: 17, p: '10px 14px' }, arrowSx: { fontSize: 16 } },
 };
 

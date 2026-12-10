@@ -357,15 +357,13 @@ function AppShellNav({ app, navItems, footerElements, position, brand, identity:
     if (identityChanged) setQrMenuOpen(false);
     // Icons follow the brand to its new bar; their open/closed state is left as it is.
   }, [identityCorner, brandCornerProp, position]);
-  const [qrSignIn, setQrSignIn] = React.useState(false);
+  // A session here: signed in on this page, connected through the agent, or the app gave the identity's tree.
+  const signedInHere = authenticated || Boolean(connected) || Boolean(identityTree);
   // One QR, one status: the bar mark and the panel are the same identity QR.
   // On a page that is not the namespace, that mark is already connected; the
   // panel must not open a second channel just to colour it.
   const identityQrStatus = 'confirmed' as const;
   const qrValue = React.useMemo(() => readQrValue(identity), [identity]);
-  React.useEffect(() => {
-    if (!qrMenuOpen || authenticated) setQrSignIn(false);
-  }, [qrMenuOpen, authenticated]);
 
   // The app's own views unfold in the bar the brand sits on (sidebar or top bar), the same way the
   // QR's namespace routes (Monad, ...) sit in the QR's bar. Choosing one shows it and closes a namespace route over it.
@@ -470,10 +468,12 @@ function AppShellNav({ app, navItems, footerElements, position, brand, identity:
       layout={{ address: position, brand: brandLabel ? { label: brandLabel } : undefined }}
       view={qrMenuView}
       onViewChange={setQrMenuView}
-      onSignOut={qrSignIn && namespace ? undefined : signOut}
+      onSignOut={signedInHere ? signOut : undefined}
     >
-      {qrSignIn && namespace ? (
+      {/* No session and a namespace to enter: the cleaker.me way in itself (one QR, user + secret, Register, Recover). */}
+      {!signedInHere && namespace ? (
         <QRConnect
+          key={namespace}
           compact
           qrStatus={identityQrStatus}
           cleakerEndpoint={namespaceEndpoint(namespace)}
@@ -483,7 +483,7 @@ function AppShellNav({ app, navItems, footerElements, position, brand, identity:
       ) : (
         <MeLoginStatus
           nodeId="GUI.window.layout.marks.identity.menu"
-          authenticated={authenticated || Boolean(connected) || Boolean(identityTree)}
+          authenticated={signedInHere}
           tree={identityTree}
           qr={{
             value: withQrPath(qrValue || (namespace ? withAt(`https://${namespace}/`, pagePlaceUrl(window.location)) : (position || window.location.origin)), identityQrPath),
@@ -496,7 +496,6 @@ function AppShellNav({ app, navItems, footerElements, position, brand, identity:
           identityHash={connected?.identityHash ?? session?.identityHash}
           onNavigate={(to) => { setQrMenuOpen(false); goRoute(to); }}
           onLogout={signOut}
-          onSignIn={() => setQrSignIn(true)}
           signInNamespace={namespace || undefined}
         />
       )}

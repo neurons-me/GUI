@@ -158,7 +158,7 @@ export default function LinkIdentity({ namespace, onSwitchToSignIn, onLinked, sx
           type="button"
           onClick={onSwitchToSignIn}
           data-gui-node-id="LinkIdentity.switchToSignIn"
-          sx={{ background: 'transparent', border: 0, color: 'text.secondary', cursor: 'pointer', fontSize: '0.8rem', textDecoration: 'underline', p: 0 }}
+          sx={{ background: 'transparent', border: 0, color: 'text.secondary', cursor: 'pointer', fontSize: '0.8125rem', textDecoration: 'underline', p: 0 }}
         >
           Back to sign in
         </Box>

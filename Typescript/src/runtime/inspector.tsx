@@ -400,7 +400,7 @@ function NavCell({
         minWidth: 0,
         padding: '2px 8px',
         border: 'none',
-        borderRadius: 7,
+        borderRadius: 8,
         background: 'color-mix(in srgb, currentColor 9%, transparent)',
         color: 'inherit',
         fontSize: 11,
@@ -530,7 +530,7 @@ function EditableNum({
           setDraft(String(value));
           setEditing(true);
         }}
-        style={{ border: 'none', background: 'transparent', color: 'inherit', font: 'inherit', padding: '0 2px', borderRadius: 4, cursor: 'text' }}
+        style={{ border: 'none', background: 'transparent', color: 'inherit', font: 'inherit', padding: '0 2px', borderRadius: 8, cursor: 'text' }}
       >
         {value}
       </button>
@@ -561,7 +561,7 @@ function EditableNum({
           onCommit(next);
         }
       }}
-      style={{ width: `${Math.max(3, draft.length + 1)}ch`, border: '1px solid currentColor', borderRadius: 4, background: 'transparent', color: 'inherit', font: 'inherit', padding: '0 2px', textAlign: 'center', outline: 'none' }}
+      style={{ width: `${Math.max(3, draft.length + 1)}ch`, border: '1px solid currentColor', borderRadius: 8, background: 'transparent', color: 'inherit', font: 'inherit', padding: '0 2px', textAlign: 'center', outline: 'none' }}
     />
   );
 }
@@ -628,7 +628,7 @@ function BoxModel({
         style={{
           position: 'relative',
           padding: T,
-          borderRadius: 6,
+          borderRadius: 8,
           border: `1px ${dashed ? 'dashed' : 'solid'} ${tone.border}`,
           background: tone.bg,
           color: tone.fg,
@@ -653,7 +653,7 @@ function BoxModel({
         gap: 3,
         minHeight: 24,
         padding: '2px 6px',
-        borderRadius: 4,
+        borderRadius: 8,
         border: `1px solid ${ui.info.border}`,
         background: ui.info.bg,
         color: ui.info.fg,
@@ -2375,7 +2375,7 @@ export function RuntimeInspector({
     border: `1px solid ${ui.lineStrong}`,
     background: 'transparent',
     color: ui.fg,
-    borderRadius: 6,
+    borderRadius: 8,
     padding: '2px 6px',
     cursor: 'pointer',
     fontSize: 11,
@@ -2538,7 +2538,7 @@ export function RuntimeInspector({
                   border: `1px solid ${ui.lineStrong}`,
                   background: gridEnabled ? ui.fillActive : 'transparent',
                   color: ui.fg,
-                  borderRadius: 6,
+                  borderRadius: 8,
                   padding: '4px 8px',
                   cursor: 'pointer',
                   fontSize: 11,
@@ -2554,7 +2554,7 @@ export function RuntimeInspector({
                   border: `1px solid ${ui.lineStrong}`,
                   background: 'transparent',
                   color: ui.fg,
-                  borderRadius: 6,
+                  borderRadius: 8,
                   padding: '4px 8px',
                   cursor: 'pointer',
                   fontSize: 11,
@@ -2598,7 +2598,7 @@ export function RuntimeInspector({
                     border: `1px solid ${ui.lineStrong}`,
                     background: 'transparent',
                     color: ui.fg,
-                    borderRadius: 6,
+                    borderRadius: 8,
                     padding: '6px 10px',
                     cursor: 'pointer',
                     fontSize: 12,
@@ -2631,7 +2631,7 @@ export function RuntimeInspector({
                           {last ? (
                             <span
                               title={entry.id}
-                              style={{ fontSize: 14, fontWeight: 700, padding: '0 8px', borderRadius: 6, background: ui.fillActive, opacity: treeEntryState(entry) ? 0.65 : 1 }}
+                              style={{ fontSize: 14, fontWeight: 700, padding: '0 8px', borderRadius: 8, background: ui.fillActive, opacity: treeEntryState(entry) ? 0.65 : 1 }}
                             >
                               {treeEntryLabel(entry)}
                               {entry.hint && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 400, opacity: 0.65, fontStyle: entry.hintKind === 'guessed' ? 'italic' : 'normal' }}>{entry.hint}</span>}
@@ -2644,7 +2644,7 @@ export function RuntimeInspector({
                               onClick={() => selectTreeNode(entry)}
                               onMouseEnter={() => hoverTreeNode(entry)}
                               onMouseLeave={() => hoverTreeNode(null)}
-                              style={{ border: 'none', background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 13, fontWeight: 600, padding: '0 3px', borderRadius: 4, cursor: 'pointer', opacity: treeEntryState(entry) ? 0.6 : 0.9 }}
+                              style={{ border: 'none', background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 13, fontWeight: 600, padding: '0 3px', borderRadius: 8, cursor: 'pointer', opacity: treeEntryState(entry) ? 0.6 : 0.9 }}
                             >
                               {entry.label}
                             </button>
@@ -2735,7 +2735,7 @@ export function RuntimeInspector({
                           alignItems: 'center',
                           whiteSpace: 'pre',
                           cursor: 'pointer',
-                          borderRadius: 4,
+                          borderRadius: 8,
                           background: focused ? ui.fillActive : 'transparent',
                           fontWeight: focused ? 700 : 400,
                           opacity: state ? 0.55 : 1,
@@ -2776,7 +2776,7 @@ export function RuntimeInspector({
                   style={{
                     marginTop: twoColumns ? 0 : 8,
                     padding: '6px 10px 8px',
-                    borderRadius: 10,
+                    borderRadius: 12,
                     border: `1px solid ${ui.line}`,
                     background: ui.fillFaint,
                     color: ui.fg,
@@ -2824,7 +2824,7 @@ export function RuntimeInspector({
                     style={{
                       marginTop: 8,
                       padding: '6px 10px 8px',
-                      borderRadius: 10,
+                      borderRadius: 12,
                       border: `1px solid ${ui.line}`,
                       background: ui.fillFaint,
                       color: ui.fg,
@@ -2863,10 +2863,10 @@ export function RuntimeInspector({
                     </button>
                     {htmlOpen && (<>
                     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11 }}>
-                      <span style={{ padding: '1px 7px', borderRadius: 6, background: ui.fillActive, fontWeight: 700 }}>{`<${htmlInfo.tag}>`}</span>
-                      {htmlInfo.id && <span style={{ padding: '1px 7px', borderRadius: 6, background: ui.fillSoft }} title="id">#{htmlInfo.id}</span>}
+                      <span style={{ padding: '1px 7px', borderRadius: 8, background: ui.fillActive, fontWeight: 700 }}>{`<${htmlInfo.tag}>`}</span>
+                      {htmlInfo.id && <span style={{ padding: '1px 7px', borderRadius: 8, background: ui.fillSoft }} title="id">#{htmlInfo.id}</span>}
                       {htmlInfo.classes.map((c) => (
-                        <span key={c} style={{ padding: '1px 7px', borderRadius: 6, background: ui.fillSoft }} title="class">.{c}</span>
+                        <span key={c} style={{ padding: '1px 7px', borderRadius: 8, background: ui.fillSoft }} title="class">.{c}</span>
                       ))}
                       {htmlInfo.frameworkClasses.length > 0 && (
                         <button
@@ -3121,7 +3121,7 @@ export function RuntimeInspector({
                       border: `1px solid ${ui.warning.border}`,
                       background: ui.warning.bg,
                       color: ui.warning.fg,
-                      borderRadius: 10,
+                      borderRadius: 12,
                       padding: '8px 10px',
                       fontSize: 11,
                       marginBottom: 8,
@@ -3142,7 +3142,7 @@ export function RuntimeInspector({
                         border: `1px solid ${ui.error.border}`,
                         background: ui.error.bg,
                         color: ui.error.fg,
-                        borderRadius: 10,
+                        borderRadius: 12,
                         padding: '8px 10px',
                         fontSize: 11,
                       }}
@@ -3154,7 +3154,7 @@ export function RuntimeInspector({
                   <div
                     style={{
                       ...explainToneStyle,
-                      borderRadius: 10,
+                      borderRadius: 12,
                       padding: '8px 10px',
                       fontSize: 11,
                       marginBottom: 8,
@@ -3170,7 +3170,7 @@ export function RuntimeInspector({
                       border: `1px solid ${ui.info.border}`,
                       background: ui.info.bg,
                       color: ui.info.fg,
-                      borderRadius: 10,
+                      borderRadius: 12,
                       padding: '8px 10px',
                       fontSize: 11,
                       marginBottom: 8,
@@ -3209,7 +3209,7 @@ export function RuntimeInspector({
                         style={{
                           border: `1px solid ${ui.line}`,
                           background: ui.fillFaint,
-                          borderRadius: 10,
+                          borderRadius: 12,
                           padding: '8px 10px',
                         }}
                       >
@@ -3235,7 +3235,7 @@ export function RuntimeInspector({
                               dependency.masked
                                 ? ui.error.bg
                                 : ui.fillFaint,
-                            borderRadius: 10,
+                            borderRadius: 12,
                             padding: '8px 10px',
                           }}
                         >
@@ -3274,7 +3274,7 @@ export function RuntimeInspector({
                                 : entry.tone === 'redacted'
                                   ? ui.error.bg
                                   : ui.fillFaint,
-                            borderRadius: 10,
+                            borderRadius: 12,
                             padding: '8px 10px',
                           }}
                         >

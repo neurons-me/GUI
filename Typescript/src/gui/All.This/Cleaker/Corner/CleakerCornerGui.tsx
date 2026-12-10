@@ -123,13 +123,12 @@ export function CleakerIdentityMenu({
 }) {
   const session = useOptionalSeedSessionContext();
   const authenticated = Boolean(session?.authenticated);
-  const [qrSignIn, setQrSignIn] = React.useState(false);
-  React.useEffect(() => {
-    if (authenticated) setQrSignIn(false);
-  }, [authenticated]);
-  if (qrSignIn && namespace) {
+  // No session and a namespace to enter: the cleaker.me way in itself (one QR, user + secret, Register, Recover),
+  // not a QR that leads to a second one.
+  if (!authenticated && namespace) {
     return (
       <QRConnect
+        key={namespace}
         compact
         qrStatus={qrStatus}
         cleakerEndpoint={endpoint || namespaceEndpoint(namespace)}
@@ -146,7 +145,6 @@ export function CleakerIdentityMenu({
       identityHash={session?.identityHash}
       onNavigate={(to) => { onClose(); goRoute(to); }}
       onLogout={() => { session?.logout(); onClose(); }}
-      onSignIn={() => setQrSignIn(true)}
       signInNamespace={namespace}
     />
   );
@@ -305,7 +303,7 @@ function CornerApp({ options, storage }: { options: CleakerGuiOptions; storage: 
       data-cleaker-qr={value}
       data-cleaker-brand={placement.identity}
       data-gui-node-id={where === 'float' ? 'GUI.window.layout.marks.identity' : `GUI.window.layout.bars.${where}.identity`}
-      sx={where === 'left' ? undefined : { width: 48, height: 48, minWidth: 48, flex: 'none', ...(where === 'float' ? { bgcolor: 'background.paper', borderRadius: 2, boxShadow: 3 } : {}) }}
+      sx={where === 'left' ? undefined : { width: 48, height: 48, minWidth: 48, flex: 'none', ...(where === 'float' ? { bgcolor: 'background.paper', borderRadius: 1.5, boxShadow: 3 } : {}) }}
     >
       <QrBadge
         value={value}

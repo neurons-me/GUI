@@ -673,10 +673,10 @@ function renderResolvedSpecNode(
             style: {
               padding: 10,
               border: '1px dashed rgba(255,255,255,0.25)',
-              borderRadius: 10,
+              borderRadius: 12,
               opacity: 0.9,
               fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-              fontSize: 12,
+              fontSize: '0.8125rem',
             },
           },
           `Unknown type: ${type}`

@@ -421,7 +421,7 @@ export default function CleakerGroup({
     <Box
       sx={{
         p: 2,
-        borderRadius: 2,
+        borderRadius: 1.5,
         border: "1px solid",
         borderColor: "divider",
         bgcolor: "background.default",
@@ -506,7 +506,7 @@ export default function CleakerGroup({
         sx={{
           border: "1px solid",
           borderColor: "divider",
-          borderRadius: 2,
+          borderRadius: 1.5,
           padding: "1.5rem",
           maxWidth: "900px",
           margin: "0 auto",
@@ -536,7 +536,7 @@ export default function CleakerGroup({
         <Box
           sx={{
             p: 1.5,
-            borderRadius: 2,
+            borderRadius: 1.5,
             border: "1px solid",
             borderColor: "divider",
             bgcolor: "background.default",
@@ -569,7 +569,7 @@ export default function CleakerGroup({
                   href={`#/groups/${key}`}
                   sx={{
                     p: 1.25,
-                    borderRadius: 2,
+                    borderRadius: 1.5,
                     border: "1px solid",
                     borderColor: "divider",
                     color: "inherit",
@@ -610,7 +610,7 @@ export default function CleakerGroup({
         sx={{
           border: "1px solid",
           borderColor: "divider",
-          borderRadius: 2,
+          borderRadius: 1.5,
           padding: "1.5rem",
           maxWidth: "900px",
           margin: "0 auto",
@@ -648,7 +648,7 @@ export default function CleakerGroup({
       sx={{
         border: "1px solid",
         borderColor: "divider",
-        borderRadius: 2,
+        borderRadius: 1.5,
         padding: "1.5rem",
         maxWidth: "900px",
         margin: "0 auto",
@@ -705,7 +705,7 @@ export default function CleakerGroup({
         <Box
           sx={{
             p: 2.5,
-            borderRadius: 2,
+            borderRadius: 1.5,
             border: "1px solid",
             borderColor: "divider",
             bgcolor: "background.default",
@@ -722,7 +722,7 @@ export default function CleakerGroup({
           sx={{
             mb: 2,
             p: 2,
-            borderRadius: 2,
+            borderRadius: 1.5,
             border: "1px solid",
             borderColor: "error.main",
             bgcolor: "background.default",
@@ -746,7 +746,7 @@ export default function CleakerGroup({
             <Box
               sx={{
                 p: 1.5,
-                borderRadius: 2,
+                borderRadius: 1.5,
                 border: "1px solid",
                 borderColor: "divider",
                 bgcolor: "background.default",
@@ -763,7 +763,7 @@ export default function CleakerGroup({
             <Box
               sx={{
                 p: 1.5,
-                borderRadius: 2,
+                borderRadius: 1.5,
                 border: "1px solid",
                 borderColor: "divider",
                 bgcolor: "background.default",
@@ -780,7 +780,7 @@ export default function CleakerGroup({
             <Box
               sx={{
                 p: 1.5,
-                borderRadius: 2,
+                borderRadius: 1.5,
                 border: "1px solid",
                 borderColor: "divider",
                 bgcolor: "background.default",
@@ -797,7 +797,7 @@ export default function CleakerGroup({
             <Box
               sx={{
                 p: 1.5,
-                borderRadius: 2,
+                borderRadius: 1.5,
                 border: "1px solid",
                 borderColor: "divider",
                 bgcolor: "background.default",
@@ -817,7 +817,7 @@ export default function CleakerGroup({
           <Box
             sx={{
               p: 1.5,
-              borderRadius: 2,
+              borderRadius: 1.5,
               border: "1px solid",
               borderColor: "divider",
               bgcolor: "background.default",
@@ -870,7 +870,7 @@ export default function CleakerGroup({
                         alignItems: "center",
                         gap: 1.1,
                         p: 1.1,
-                        borderRadius: 2,
+                        borderRadius: 1.5,
                         border: "1px solid",
                         borderColor: "divider",
                         bgcolor: "background.paper",
@@ -935,7 +935,7 @@ export default function CleakerGroup({
           <Box
             sx={{
               p: 1.25,
-              borderRadius: 2,
+              borderRadius: 1.5,
               border: "1px dashed",
               borderColor: "divider",
               bgcolor: "background.default",

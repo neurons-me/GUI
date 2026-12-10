@@ -42,7 +42,7 @@ const Slider = React.forwardRef<HTMLDivElement, ChartSliderProps>(function Slide
           flexDirection: 'column',
           gap: 1,
           p: 2,
-          borderRadius: 3,
+          borderRadius: 1.5,
           border: '1px solid',
           borderColor: 'divider',
           bgcolor: 'background.paper',

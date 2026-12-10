@@ -39,7 +39,7 @@ function dashboardSpec() {
       <Typography variant="body2" sx={{ opacity: 0.78, mt: 0.5 }}>
         Fast route. Good baseline before navigating into async screens.
       </Typography>
-      <Paper sx={{ p: 2, borderRadius: 2, mt: 2 }}>
+      <Paper sx={{ p: 2, borderRadius: 1.5, mt: 2 }}>
         <Typography variant="body1">Current status</Typography>
         <Typography variant="body2" sx={{ opacity: 0.8 }}>
           Ready
@@ -56,7 +56,7 @@ function shopSpec(id: string) {
       <Typography variant="body2" sx={{ opacity: 0.78, mt: 0.5 }}>
         {`Async route resolved for id=${id}`}
       </Typography>
-      <Paper sx={{ p: 2, borderRadius: 2, mt: 2 }}>
+      <Paper sx={{ p: 2, borderRadius: 1.5, mt: 2 }}>
         <Typography variant="body1">{`Loaded record ${id}`}</Typography>
         <Typography variant="body2" sx={{ opacity: 0.8 }}>
           This route simulates a delayed factory before returning the final screen.
@@ -73,7 +73,7 @@ function docsSpec(section: string) {
       <Typography variant="body2" sx={{ opacity: 0.78, mt: 0.5 }}>
         {`Wildcard section=${section}`}
       </Typography>
-      <Paper sx={{ p: 2, borderRadius: 2, mt: 2 }}>
+      <Paper sx={{ p: 2, borderRadius: 1.5, mt: 2 }}>
         <Typography variant="body1">{`Showing ${section}`}</Typography>
         <Typography variant="body2" sx={{ opacity: 0.8 }}>
           Wildcards are useful for docs trees, explorers, and nested knowledge spaces.
@@ -90,7 +90,7 @@ function pendingShellSpec(nextPath: string) {
       <Typography variant="body2" sx={{ opacity: 0.78, mt: 0.5 }}>
         {`Preparing ${nextPath}`}
       </Typography>
-      <Paper sx={{ p: 2, borderRadius: 2, mt: 2, borderStyle: 'dashed', borderWidth: 1, borderColor: 'divider' }}>
+      <Paper sx={{ p: 2, borderRadius: 1.5, mt: 2, borderStyle: 'dashed', borderWidth: 1, borderColor: 'divider' }}>
         <Typography variant="body1">Pending shell</Typography>
         <Typography variant="body2" sx={{ opacity: 0.8 }}>
           Use this pattern when you want the route transition itself to communicate loading.
@@ -169,11 +169,11 @@ function RouterLoadingRecipe({ mode, title, subtitle }: { mode: RecipeMode; titl
             Transition state: {isRunning ? (showLoader ? 'showing loader' : 'waiting below threshold') : 'idle'}
           </Typography>
         </Paper>
-        <Box sx={{ position: 'relative', minHeight: 320, borderRadius: 2, overflow: 'hidden', border: '1px solid', borderColor: 'divider', backgroundColor: 'background.default' }}>
+        <Box sx={{ position: 'relative', minHeight: 320, borderRadius: 1.5, overflow: 'hidden', border: '1px solid', borderColor: 'divider', backgroundColor: 'background.default' }}>
           <Box sx={{ minHeight: 320 }}>{currentSpec}</Box>
           {showLoader && mode === 'overlay' && (
             <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', bgcolor: 'rgba(12,14,18,0.32)', backdropFilter: 'blur(6px)' }}>
-              <Paper sx={{ px: 2, py: 1.5, borderRadius: 2 }}>
+              <Paper sx={{ px: 2, py: 1.5, borderRadius: 1.5 }}>
                 <Typography sx={{ fontWeight: 700 }}>Loading next route...</Typography>
                 <Typography variant="body2" sx={{ opacity: 0.78 }}>
                   Suspense-like overlay while the previous page stays mounted.

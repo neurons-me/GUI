@@ -270,7 +270,7 @@ export default function PositionGrid({
                     : isBrand
                       ? chrome.brandBorder
                       : chrome.border,
-                  borderRadius: 0.75,
+                  borderRadius: 1,
                   bgcolor: isIdentity
                     ? 'primary.main'
                     : isBrand
@@ -312,7 +312,7 @@ export default function PositionGrid({
               top: drag!.y - 18,
               width: 36,
               height: 36,
-              borderRadius: 0.75,
+              borderRadius: 1,
               border: '2px solid',
               borderColor: isQr ? 'primary.main' : chrome.brandBorder,
               bgcolor: isQr ? 'primary.main' : chrome.brandFill,

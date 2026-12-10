@@ -36,7 +36,7 @@ function dashboardScreen() {
       <Typography variant="body2" sx={{ opacity: 0.78, mt: 0.5 }}>
         Stable home screen used as the fallback context.
       </Typography>
-      <Paper sx={{ p: 2, borderRadius: 2, mt: 2 }}>
+      <Paper sx={{ p: 2, borderRadius: 1.5, mt: 2 }}>
         <Typography variant="body1">Everything is healthy</Typography>
         <Typography variant="body2" sx={{ opacity: 0.8 }}>
           Use this screen to test failed route transitions.
@@ -53,7 +53,7 @@ function successScreen() {
       <Typography variant="body2" sx={{ opacity: 0.78, mt: 0.5 }}>
         The route resolved successfully.
       </Typography>
-      <Paper sx={{ p: 2, borderRadius: 2, mt: 2 }}>
+      <Paper sx={{ p: 2, borderRadius: 1.5, mt: 2 }}>
         <Typography variant="body1">Loaded latest report data</Typography>
         <Typography variant="body2" sx={{ opacity: 0.8 }}>
           This is the successful version of the async route.
@@ -70,7 +70,7 @@ function pendingScreen(target: string) {
       <Typography variant="body2" sx={{ opacity: 0.78, mt: 0.5 }}>
         {`Preparing ${target}`}
       </Typography>
-      <Paper sx={{ p: 2, borderRadius: 2, mt: 2, borderStyle: 'dashed', borderWidth: 1, borderColor: 'divider' }}>
+      <Paper sx={{ p: 2, borderRadius: 1.5, mt: 2, borderStyle: 'dashed', borderWidth: 1, borderColor: 'divider' }}>
         <Typography variant="body1">Pending shell</Typography>
         <Typography variant="body2" sx={{ opacity: 0.8 }}>
           The route transition is still in flight.
@@ -82,7 +82,7 @@ function pendingScreen(target: string) {
 
 function errorPanel(message: string, onRetry?: () => void) {
   return (
-    <Paper sx={{ p: 2, borderRadius: 2, mt: 2, border: '1px solid', borderColor: 'error.main' }}>
+    <Paper sx={{ p: 2, borderRadius: 1.5, mt: 2, border: '1px solid', borderColor: 'error.main' }}>
       <Typography variant="body1" sx={{ color: 'error.main', fontWeight: 700 }}>Route failed</Typography>
       <Typography variant="body2" sx={{ opacity: 0.82, mt: 0.5 }}>{message}</Typography>
       {onRetry && (
@@ -192,14 +192,14 @@ function RouterErrorRecipe({ mode, title, subtitle }: { mode: ErrorRecipeMode; t
             Transition state: {isRunning ? (showLoader ? 'showing loader' : 'waiting below threshold') : 'idle'}
           </Typography>
         </Paper>
-        <Box sx={{ position: 'relative', minHeight: 320, borderRadius: 2, overflow: 'hidden', border: '1px solid', borderColor: 'divider', backgroundColor: 'background.default' }}>
+        <Box sx={{ position: 'relative', minHeight: 320, borderRadius: 1.5, overflow: 'hidden', border: '1px solid', borderColor: 'divider', backgroundColor: 'background.default' }}>
           <Box sx={{ minHeight: 320 }}>
             {currentSpec}
             {errorMessage && mode !== 'swap' && errorPanel(errorMessage, mode === 'retry' ? () => void attemptRoute('/reports', false) : undefined)}
           </Box>
           {overlay && (
             <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', bgcolor: 'rgba(12,14,18,0.32)', backdropFilter: 'blur(6px)' }}>
-              <Paper sx={{ px: 2, py: 1.5, borderRadius: 2 }}>
+              <Paper sx={{ px: 2, py: 1.5, borderRadius: 1.5 }}>
                 <Typography sx={{ fontWeight: 700 }}>Resolving route...</Typography>
                 <Typography variant="body2" sx={{ opacity: 0.78 }}>
                   The transition is still in flight.

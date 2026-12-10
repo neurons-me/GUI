@@ -43,7 +43,7 @@ export default function SurfaceAccessTable({ rows }: SurfaceAccessTableProps) {
     <Box sx={{ width: '100%' }}>
       <Typography
         variant="caption"
-        sx={{ display: 'block', mb: 1.5, color: 'text.secondary', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', fontSize: '0.7rem' }}
+        sx={{ display: 'block', mb: 1.5, color: 'text.secondary', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', fontSize: '0.8125rem' }}
       >
         Surface Access Points
       </Typography>
@@ -51,7 +51,7 @@ export default function SurfaceAccessTable({ rows }: SurfaceAccessTableProps) {
       <Box
         sx={{
           width: '100%',
-          borderRadius: 2,
+          borderRadius: 1.5,
           border: '1px solid',
           borderColor: 'divider',
           overflow: 'hidden',
@@ -69,7 +69,7 @@ export default function SurfaceAccessTable({ rows }: SurfaceAccessTableProps) {
           }}
         >
           {['Address', 'Endpoint', 'Kind', ''].map(h => (
-            <Typography key={h} variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', fontSize: '0.68rem', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            <Typography key={h} variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', fontSize: '0.8125rem', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
               {h}
             </Typography>
           ))}
@@ -98,18 +98,18 @@ export default function SurfaceAccessTable({ rows }: SurfaceAccessTableProps) {
             {/* Address */}
             <Typography
               variant="caption"
-              sx={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.78rem', color: KIND_COLOR[row.kind] }}
+              sx={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.8125rem', color: KIND_COLOR[row.kind] }}
             >
               {row.namespace}
             </Typography>
 
             {/* Endpoint */}
-            <Typography variant="caption" sx={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'text.secondary' }}>
+            <Typography variant="caption" sx={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'text.secondary' }}>
               {row.endpoint || '—'}
             </Typography>
 
             {/* Kind */}
-            <Typography variant="caption" sx={{ fontSize: '0.75rem', fontWeight: 600, color: KIND_COLOR[row.kind] }}>
+            <Typography variant="caption" sx={{ fontSize: '0.8125rem', fontWeight: 600, color: KIND_COLOR[row.kind] }}>
               {KIND_LABEL[row.kind]}
             </Typography>
 
@@ -132,7 +132,7 @@ export default function SurfaceAccessTable({ rows }: SurfaceAccessTableProps) {
         {(Object.keys(KIND_LABEL) as SurfaceKind[]).map(kind => (
           <Box key={kind} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
             <Box sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: KIND_COLOR[kind], flexShrink: 0 }} />
-            <Typography variant="caption" sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>
+            <Typography variant="caption" sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
               {KIND_LABEL[kind]}
             </Typography>
           </Box>

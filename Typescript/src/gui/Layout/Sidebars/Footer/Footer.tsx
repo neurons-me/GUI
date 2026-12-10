@@ -205,7 +205,7 @@ export default function Footer(props: FooterProps) {
       return <Box component="img" src={brandLogo} alt={brandLabel ? `${brandLabel} logo` : 'Footer logo'} sx={{ height: 24 }} />;
     }
     const fallback = brandAvatarFallback || brandLabel?.trim().charAt(0)?.toUpperCase() || '?';
-    return <Avatar sx={{ width: 28, height: 28, fontSize: '0.875rem' }}>{fallback}</Avatar>;
+    return <Avatar sx={{ width: 28, height: 28, fontSize: '0.8125rem' }}>{fallback}</Avatar>;
   }, [brandAvatarFallback, brandLabel, brandLogo]);
 
   useEffect(() => {

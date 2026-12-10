@@ -278,7 +278,7 @@ export default function HostResources({
       sx={{
         border: '1px solid',
         borderColor: 'divider',
-        borderRadius: 2,
+        borderRadius: 1.5,
         p: 2,
         bgcolor: 'background.default',
         ...sx,
@@ -299,7 +299,7 @@ export default function HostResources({
           minWidth: 0,
         }}
       >
-        <Box sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', minWidth: 0 }}>
+        <Box sx={{ p: 1.5, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', minWidth: 0 }}>
           <Typography variant="subtitle2" sx={{ mb: 1 }}>Identity</Typography>
           {surfaceMetaRows.map((row, index) => (
             <Box
@@ -319,7 +319,7 @@ export default function HostResources({
           ))}
         </Box>
 
-        <Box sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', minWidth: 0 }}>
+        <Box sx={{ p: 1.5, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', minWidth: 0 }}>
           <Typography variant="subtitle2" sx={{ mb: 1 }}>Access</Typography>
           {surfaceAccessRows.map((row, index) => (
             <Box
@@ -333,7 +333,7 @@ export default function HostResources({
           ))}
         </Box>
 
-        <Box sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', minWidth: 0 }}>
+        <Box sx={{ p: 1.5, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', minWidth: 0 }}>
           <Typography variant="subtitle2" sx={{ mb: 1 }}>Resources</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
             {surfaceResourceItems.length ? (
@@ -352,7 +352,7 @@ export default function HostResources({
           </Box>
         </Box>
 
-        <Box sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', gridColumn: isMobile ? 'auto' : '1 / -1', minWidth: 0 }}>
+        <Box sx={{ p: 1.5, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', gridColumn: isMobile ? 'auto' : '1 / -1', minWidth: 0 }}>
           <Typography variant="subtitle2" sx={{ mb: 1 }}>Capacity</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
             {capacityGauges.map((gauge) => (
@@ -366,7 +366,7 @@ export default function HostResources({
           ) : null}
         </Box>
 
-        <Box sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', gridColumn: isMobile ? 'auto' : '1 / -1', minWidth: 0 }}>
+        <Box sx={{ p: 1.5, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', gridColumn: isMobile ? 'auto' : '1 / -1', minWidth: 0 }}>
           <Typography variant="subtitle2" sx={{ mb: 1 }}>Status</Typography>
           <Box sx={{ display: 'grid', gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
             {surfaceStatusRows.map((row, index) => (
@@ -382,7 +382,7 @@ export default function HostResources({
           </Box>
         </Box>
 
-        <Box sx={{ p: 1.5, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', gridColumn: isMobile ? 'auto' : '1 / -1' }}>
+        <Box sx={{ p: 1.5, borderRadius: 1.5, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', gridColumn: isMobile ? 'auto' : '1 / -1' }}>
           <Typography variant="subtitle2" sx={{ mb: 1 }}>Active Requests</Typography>
           {surfaceRequestEvents.length === 0 ? (
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>Waiting for request traffic...</Typography>
@@ -401,7 +401,7 @@ export default function HostResources({
                 overflowY: 'auto',
                 overflowX: 'hidden',
                 fontFamily: 'monospace',
-                fontSize: '0.76rem',
+                fontSize: '0.8125rem',
                 lineHeight: 1.45,
                 fontVariantNumeric: 'tabular-nums',
               }}

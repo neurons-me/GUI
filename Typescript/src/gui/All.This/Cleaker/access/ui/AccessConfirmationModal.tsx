@@ -51,7 +51,7 @@ export default function AccessConfirmationModal(props: AccessConfirmationModalPr
         </Typography>
 
         {reason ? (
-          <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+          <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 1.5 }}>
             <Typography variant="caption" sx={{ display: 'block', mb: 0.5, opacity: 0.72 }}>
               Reason
             </Typography>
@@ -79,7 +79,7 @@ export default function AccessConfirmationModal(props: AccessConfirmationModalPr
                 sx={{
                   px: 1.25,
                   py: 0.95,
-                  borderRadius: 2,
+                  borderRadius: 1.5,
                   bgcolor: 'background.default',
                 }}
               >

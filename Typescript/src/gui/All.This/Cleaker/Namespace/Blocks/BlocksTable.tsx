@@ -750,7 +750,7 @@ export function BlocksTable({
     <Box
       {...nodeAttrs('', `${parentNodeType}.Content`)}
       sx={{
-        borderRadius: 2,
+        borderRadius: 1.5,
         border: '1px solid',
         borderColor: 'divider',
         background: 'background.nav',
@@ -783,7 +783,7 @@ export function BlocksTable({
       {error && (
         <Box
           {...nodeAttrs('error', `${parentNodeType}.ErrorState`)}
-          sx={{ m: 1.5, borderRadius: 2, p: 2, bgcolor: 'background.paper', border: '1px solid', borderColor: 'error.main' }}
+          sx={{ m: 1.5, borderRadius: 1.5, p: 2, bgcolor: 'background.paper', border: '1px solid', borderColor: 'error.main' }}
         >
           <Typography variant="body2" sx={{ color: 'error.main' }}>
             {error}
@@ -871,7 +871,7 @@ export function BlocksTable({
                                 gap: 1,
                                 alignItems: 'center',
                                 p: 1.25,
-                                borderRadius: 2,
+                                borderRadius: 1.5,
                                 bgcolor: 'background.default',
                                 border: '1px solid',
                                 borderColor: 'divider',
@@ -882,7 +882,7 @@ export function BlocksTable({
                                 sx={{
                                   color: 'primary.main',
                                   p: 1,
-                                  borderRadius: 2,
+                                  borderRadius: 1.5,
                                   bgcolor: 'background.paper',
                                   border: '1px solid',
                                   borderColor: 'divider',
@@ -898,7 +898,7 @@ export function BlocksTable({
                                   sx={{
                                     width: 96,
                                     height: 96,
-                                    borderRadius: 2,
+                                    borderRadius: 1.5,
                                     overflow: 'hidden',
                                     border: '1px solid',
                                     borderColor: 'divider',
@@ -934,7 +934,7 @@ export function BlocksTable({
                                     maxWidth: 180,
                                     color: 'text.secondary',
                                     fontFamily: 'monospace',
-                                    fontSize: '0.62rem',
+                                    fontSize: '0.8125rem',
                                     lineHeight: 1.3,
                                     textAlign: 'center',
                                     wordBreak: 'break-all',
@@ -951,7 +951,7 @@ export function BlocksTable({
                             sx={{
                               width: 36,
                               height: 36,
-                              borderRadius: 2,
+                              borderRadius: 1.5,
                               overflow: 'hidden',
                               border: '1px solid',
                               borderColor: 'divider',
@@ -980,7 +980,7 @@ export function BlocksTable({
                           sx={{
                             width: 36,
                             height: 36,
-                            borderRadius: 2,
+                            borderRadius: 1.5,
                             overflow: 'hidden',
                             border: '1px solid',
                             borderColor: 'divider',
@@ -998,7 +998,7 @@ export function BlocksTable({
                         sx={{
                           width: 28,
                           height: 28,
-                          fontSize: 12,
+                          fontSize: '0.8125rem',
                           fontWeight: 700,
                           bgcolor: 'background.paper',
                           color: 'text.primary',
@@ -1230,7 +1230,7 @@ export function BlocksTable({
                       sx={{
                         border: '1px solid',
                         borderColor: 'divider',
-                        borderRadius: 2,
+                        borderRadius: 1.5,
                         bgcolor: 'background.paper',
                         width: 28,
                         height: 28,

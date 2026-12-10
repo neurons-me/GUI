@@ -244,7 +244,7 @@ export default function RecoverAccount({ namespace, onSwitchToSignIn, onRecovere
             border: 0,
             color: 'text.secondary',
             cursor: 'pointer',
-            fontSize: '0.8rem',
+            fontSize: '0.8125rem',
             textDecoration: 'underline',
             p: 0,
           }}

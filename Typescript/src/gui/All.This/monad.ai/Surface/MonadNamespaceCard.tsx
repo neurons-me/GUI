@@ -64,7 +64,7 @@ function statusText(healthy: boolean | null): string {
 const cardSx = {
   position: 'relative' as const,
   width: '100%',
-  borderRadius: 3,
+  borderRadius: 1.5,
   border: '1px solid',
   borderColor: 'divider',
   background: 'background.paper',

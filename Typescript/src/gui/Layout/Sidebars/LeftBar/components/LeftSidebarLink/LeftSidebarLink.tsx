@@ -123,7 +123,7 @@ const LeftSidebarLink: React.FC<LeftSidebarItemProps> = ({
             },
             tooltip: {
               sx: {
-                fontSize: '0.9rem',
+                fontSize: '0.8125rem',
                 py: 0.5,
                 px: 1,
                 bgcolor: 'var(--gui-bg-nav)',

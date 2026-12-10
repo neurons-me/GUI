@@ -176,7 +176,7 @@ function OrbLabel({ anchor, text, dark }: { anchor: DOMRect; text: string; dark:
         whiteSpace: "nowrap",
         zIndex: 1600,
         pointerEvents: "none",
-        fontSize: 11,
+        fontSize: '0.8125rem',
         fontWeight: 700,
         letterSpacing: "0.06em",
         color: dark ? "#baf3ff" : "#005a7a",
@@ -510,8 +510,8 @@ export default function Monad({ variant = "bubble", mode = "float", kind, seed, 
               sx={{
                 position: "absolute",
                 ...(mode === "contained"
-                  ? { inset: 0, width: "100%", height: "100%", borderRadius: "16px" }
-                  : { top: -10, ...badgeStyle, width: 332, borderRadius: "16px" }),
+                  ? { inset: 0, width: "100%", height: "100%", borderRadius: "12px" }
+                  : { top: -10, ...badgeStyle, width: 332, borderRadius: "12px" }),
                 border: "1px solid rgba(255,255,255,0.18)",
                 background: theme.palette?.mode === "light" ? "rgba(255,255,255,0.96)" : "rgba(6,8,12,0.96)",
                 backdropFilter: "blur(6px) saturate(120%)",
@@ -534,7 +534,7 @@ export default function Monad({ variant = "bubble", mode = "float", kind, seed, 
               >
                 <Box
                   sx={{
-                    fontSize: 12,
+                    fontSize: '0.8125rem',
                     fontWeight: 800,
                     letterSpacing: 0.6,
                     textTransform: "uppercase",
@@ -549,7 +549,7 @@ export default function Monad({ variant = "bubble", mode = "float", kind, seed, 
                   sx={{
                     width: 26,
                     height: 26,
-                    borderRadius: "10px",
+                    borderRadius: "12px",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -807,7 +807,7 @@ export default function Monad({ variant = "bubble", mode = "float", kind, seed, 
                 {qrExpanded ? (
                   <Box
                     sx={{
-                      fontSize: 10,
+                      fontSize: '0.8125rem',
                       fontWeight: 700,
                       letterSpacing: "0.04em",
                       whiteSpace: "nowrap",

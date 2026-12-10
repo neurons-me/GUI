@@ -84,10 +84,10 @@ const VectorsOrbit: React.FC<VectorsOrbitProps> = ({
               padding: "4px 10px",
               background: "rgba(0,150,255,0.2)",
               border: "1px solid rgba(0,150,255,0.4)",
-              borderRadius: 6,
+              borderRadius: 8,
               cursor: "pointer",
               color: "white",
-              fontSize: 12,
+              fontSize: '0.8125rem',
               display: "block",
               width: "100%"
             }}
@@ -201,7 +201,7 @@ const VectorsOrbit: React.FC<VectorsOrbitProps> = ({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    fontSize: 11,
+                    fontSize: '0.8125rem',
                     color: "#9ff6ff",
                     cursor: "pointer",
                     animation: "pulse 2.5s ease-in-out infinite",

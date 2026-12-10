@@ -428,7 +428,7 @@ export default function SearchBar(props: SearchBarProps) {
           color: colors.text,
         }}
       >
-        <span aria-hidden style={{ fontSize: 14, opacity: 0.7 }}>🔍</span>
+        <span aria-hidden style={{ fontSize: '0.8125rem', opacity: 0.7 }}>🔍</span>
         <input
           ref={inputRef}
           type="text"
@@ -446,7 +446,7 @@ export default function SearchBar(props: SearchBarProps) {
             outline: 'none',
             background: 'transparent',
             color: colors.text,
-            fontSize: 14,
+            fontSize: '0.8125rem',
             fontFamily: 'inherit',
           }}
         />
@@ -454,10 +454,10 @@ export default function SearchBar(props: SearchBarProps) {
           <span
             aria-hidden
             style={{
-              fontSize: 11,
+              fontSize: '0.8125rem',
               fontWeight: 600,
               padding: '2px 6px',
-              borderRadius: 6,
+              borderRadius: 8,
               background: colors.kbdBg,
               color: colors.sub,
             }}
@@ -468,7 +468,7 @@ export default function SearchBar(props: SearchBarProps) {
       </div>
 
       {error ? (
-        <div style={{ marginTop: 6, fontSize: 12, color: '#e05c5c' }}>{error}</div>
+        <div style={{ marginTop: 6, fontSize: '0.8125rem', color: '#e05c5c' }}>{error}</div>
       ) : null}
 
       {showSuggestions ? (
@@ -576,7 +576,7 @@ export default function SearchBar(props: SearchBarProps) {
           }}
         >
           {results.length === 0 ? (
-            <div style={{ padding: '14px 16px', fontSize: 13, color: colors.sub }}>
+            <div style={{ padding: '14px 16px', fontSize: '0.8125rem', color: colors.sub }}>
               No results for &ldquo;{query}&rdquo;
             </div>
           ) : (
@@ -606,12 +606,12 @@ export default function SearchBar(props: SearchBarProps) {
               >
                 <Icon icon={item.icon} size={20} isLight={isLight} plate={item.iconPlate} />
                 <span style={{ minWidth: 0, flex: 1 }}>
-                  <span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>{item.title}</span>
+                  <span style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700 }}>{item.title}</span>
                   {item.desc ? (
                     <span
                       style={{
                         display: 'block',
-                        fontSize: 12,
+                        fontSize: '0.8125rem',
                         color: colors.sub,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -626,7 +626,7 @@ export default function SearchBar(props: SearchBarProps) {
                   <span
                     aria-hidden
                     style={{
-                      fontSize: 10,
+                      fontSize: '0.8125rem',
                       fontWeight: 700,
                       letterSpacing: '0.04em',
                       textTransform: 'uppercase',

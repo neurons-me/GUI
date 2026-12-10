@@ -9,6 +9,7 @@ import MeLoginStatus from '@/gui/All.This/Cleaker/MeLoginStatus';
 import CleakerQrMenu from '@/gui/All.This/Cleaker/Corner/CleakerQrMenu';
 import { QrBadge } from '@/gui/Layout/Position/Position';
 import QRme from './QR.me';
+import { CARD_QR } from '@/gui/Theme/harmony';
 import AppChallengeDemo from '@/gui/All.This/Cleaker/Keys/AppChallengeDemo';
 import { linkTo } from '@storybook/addon-links';
 
@@ -111,7 +112,7 @@ export const SignedIn: Story = {
   args: {
     value: 'https://jabellae.cleaker.me',
     username: 'jabellae',
-    diameter: 125,
+    diameter: CARD_QR,
     hoverFlip: false,
     clickFlip: false,
     status: 'confirmed',
@@ -157,7 +158,7 @@ export const RailMenu: Story = {
   args: {
     value: 'https://jabellae.cleaker.me',
     username: 'jabellae',
-    diameter: 125,
+    diameter: CARD_QR,
     hoverFlip: false,
     clickFlip: false,
     status: 'confirmed',
@@ -190,7 +191,7 @@ export const RailMenu: Story = {
               statusLabel: args.statusLabel,
               perimeterLabel: args.perimeterLabel,
               perimeterRootLabel: 'cleaker.me',
-              diameter: 125,
+              diameter: CARD_QR,
             }}
             identityHash="7f3a…c91e"
             onNavigate={() => {}}

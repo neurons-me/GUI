@@ -144,7 +144,7 @@ function HardwareGauge({
         alignItems: 'center',
         gap: 1,
         p: 2,
-        borderRadius: 3,
+        borderRadius: 1.5,
         border: '1px solid',
         borderColor: expanded ? 'primary.main' : 'divider',
         bgcolor: 'background.paper',
@@ -237,7 +237,7 @@ function MemoryBreakdown({ detail }: { detail: MemoryBreakdownData }) {
     <Box
       sx={{
         p: 1.5,
-        borderRadius: 2,
+        borderRadius: 1.5,
         border: '1px solid',
         borderColor: 'divider',
         bgcolor: 'background.paper',
@@ -390,7 +390,7 @@ export default function HostSurface({ endpoint, pollIntervalMs = 5000, sx }: Hos
       <Box
         sx={{
           p: 1.5,
-          borderRadius: 2,
+          borderRadius: 1.5,
           border: '1px solid',
           borderColor: 'divider',
           bgcolor: 'background.paper',
@@ -414,7 +414,7 @@ export default function HostSurface({ endpoint, pollIntervalMs = 5000, sx }: Hos
               height: 200,
               overflowY: 'auto',
               fontFamily: 'monospace',
-              fontSize: '0.76rem',
+              fontSize: '0.8125rem',
               lineHeight: 1.5,
             }}
           >

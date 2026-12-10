@@ -194,7 +194,7 @@ export default function SearchField({
               '& .MuiOutlinedInput-root': {
                 height: '2.25rem',
                 typography: 'body2',
-                fontSize: '0.875rem',
+                fontSize: '0.8125rem',
                 borderRadius: '999px',
                 bgcolor: 'transparent',
                 pl: '0.75rem',
@@ -218,7 +218,7 @@ export default function SearchField({
                   py: 0,
                   height: '2.25rem',
                   boxSizing: 'border-box',
-                  fontSize: '0.875rem',
+                  fontSize: '0.8125rem',
                   lineHeight: '2.25rem',
                 },
               },
@@ -233,7 +233,7 @@ export default function SearchField({
                 left: 0,
                 right: 0,
                 zIndex: 10,
-                borderRadius: 2,
+                borderRadius: 1.5,
                 border: '1px solid',
                 borderColor: 'divider',
                 bgcolor: 'background.paper',
@@ -270,7 +270,7 @@ export default function SearchField({
                       <Avatar
                         src={result.avatarSrc || undefined}
                         alt={result.label}
-                        sx={{ width: '1.5rem', height: '1.5rem', fontSize: '0.75rem', fontWeight: 700 }}
+                        sx={{ width: '1.5rem', height: '1.5rem', fontSize: '0.8125rem', fontWeight: 700 }}
                       >
                         {(result.avatarFallback || result.label).slice(0, 1).toUpperCase()}
                       </Avatar>

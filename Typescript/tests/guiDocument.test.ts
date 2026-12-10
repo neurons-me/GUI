@@ -110,7 +110,7 @@ assert.equal(barDeclaredOn('left'), true);
 assert.equal(barDeclaredOn('right'), false);
 assert.equal(barDeclaredOn('bottom'), false);
 assert.equal(barDeclaredOn('sticky'), false);
-assert.deepEqual(leftBarLayoutProps(), { on: true, view: 'rail', railWidth: 72, expandedWidth: 220 });
+assert.deepEqual(leftBarLayoutProps(), { on: true, view: 'rail', railWidth: 72, expandedWidth: 233 });
 assert.ok(!ids.includes('GUI.window.layout.qr.me'), 'qr has no .me child');
 assert.equal(barId('left'), 'GUI.window.layout.bars.left');
 assert.equal(contentId('users'), 'GUI.window.layout.content.users');

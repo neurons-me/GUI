@@ -125,7 +125,7 @@ function OpenStreetMapChip({
         padding: '0 8px',
         background: o.background,
         border: `1px ${adapter ? 'dashed' : 'solid'} ${borderColor}`,
-        borderRadius: 4,
+        borderRadius: 8,
         color: o.text,
         font: mono ? `10px/1 ${OSM_MONO_FONT}` : '11px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
         whiteSpace: 'nowrap',
@@ -157,7 +157,7 @@ function OpenStreetMapChip({
         <span
           className="gui-osm-chip__fx"
           aria-hidden="true"
-          style={{ marginLeft: 2, padding: '0 3px', border: `1px solid ${active ? o.accent : o.border}`, borderRadius: 2, color: active ? o.accent : o.muted, fontSize: '0.9em', lineHeight: '11px', fontStyle: 'italic' }}
+          style={{ marginLeft: 2, padding: '0 3px', border: `1px solid ${active ? o.accent : o.border}`, borderRadius: 8, color: active ? o.accent : o.muted, fontSize: '0.9em', lineHeight: '11px', fontStyle: 'italic' }}
         >
           ƒ
         </span>

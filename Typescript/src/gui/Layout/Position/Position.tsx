@@ -67,7 +67,7 @@ const TOP_POSITION_SX: SxProps<Theme> = {
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
   fontFamily: 'monospace',
-  fontSize: '0.82rem',
+  fontSize: '0.8125rem',
   fontWeight: 600,
   letterSpacing: '0.02em',
   color: 'text.primary',
@@ -95,7 +95,7 @@ const LEFT_POSITION_SX: SxProps<Theme> = {
   display: 'block',
   ...BESIDE_RAIL_MARK_SX,
   fontFamily: 'monospace',
-  fontSize: '0.74rem',
+  fontSize: '0.8125rem',
   fontWeight: 600,
   lineHeight: 1.25,
   color: 'text.primary',
@@ -273,9 +273,9 @@ export function IdentityStatus({ status }: { status: IdentityStatusInfo }) {
 export function IdentityText({ primary, secondary, extra, status, title }: { primary: string; secondary?: string | null; extra?: string | null; status?: IdentityStatusInfo | null; title?: string }) {
   return (
     <Box title={title} data-gui-node-id="GUI.window.layout.marks.identity.text" sx={{ display: 'flex', flexDirection: 'column', minWidth: 0, maxWidth: '100%', width: '100%', overflow: 'hidden', lineHeight: 1.15 }}>
-      <Box component="span" sx={{ fontWeight: 700, fontSize: '0.86rem', color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{primary}</Box>
-      {secondary ? <Box component="span" sx={(t: any) => ({ ...t.typography.subtitle2, fontSize: '0.72rem', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })}>{secondary}</Box> : null}
-      {extra ? <Box component="span" sx={{ fontFamily: 'monospace', fontSize: '0.68rem', color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{extra}</Box> : null}
+      <Box component="span" sx={{ fontWeight: 700, fontSize: '0.8125rem', color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{primary}</Box>
+      {secondary ? <Box component="span" sx={(t: any) => ({ ...t.typography.subtitle2, fontSize: '0.8125rem', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })}>{secondary}</Box> : null}
+      {extra ? <Box component="span" sx={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{extra}</Box> : null}
       {status ? <IdentityStatus status={status} /> : null}
     </Box>
   );
@@ -320,7 +320,7 @@ export const IdentityButton = React.forwardRef<HTMLElement, { mark: React.ReactE
 /** The place's half beside the site's brand: `@localhost:5176`. */
 export function WhereText({ where, title }: { where: string; title?: string }) {
   return (
-    <Box component="span" title={title} data-gui-node-id="GUI.window.layout.marks.brand.where" sx={{ fontFamily: 'monospace', fontSize: '0.8rem', fontWeight: 600, color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, maxWidth: '100%', display: 'block' }}>
+    <Box component="span" title={title} data-gui-node-id="GUI.window.layout.marks.brand.where" sx={{ fontFamily: 'monospace', fontSize: '0.8125rem', fontWeight: 600, color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, maxWidth: '100%', display: 'block' }}>
       {where}
     </Box>
   );
@@ -616,7 +616,7 @@ export const SiteBrand = React.forwardRef<HTMLElement, SiteBrandProps>(function 
           data-gui-node-id="GUI.window.layout.bars.brand.label"
           sx={{
             fontWeight: 700,
-            fontSize: '0.95rem',
+            fontSize: '1rem',
             lineHeight: 1,
             color: 'text.primary',
             whiteSpace: 'nowrap',

@@ -125,7 +125,7 @@ export default function Passphrase({
                 py: mode === 'input' ? 0 : 0.75,
                 border: mode === 'input' ? '1px solid' : 'none',
                 borderColor: 'divider',
-                borderRadius: 0.5,
+                borderRadius: 1,
               }}
             >
               <Typography
@@ -143,7 +143,7 @@ export default function Passphrase({
                   disabled={disabled}
                   data-gui-node-id={`Passphrase.word.${i + 1}`}
                   InputProps={{ disableUnderline: true }}
-                  sx={{ '& input': { fontFamily: 'monospace', fontSize: '0.85rem', p: '2px 0' } }}
+                  sx={{ '& input': { fontFamily: 'monospace', fontSize: '0.8125rem', p: '2px 0' } }}
                 />
               ) : (
                 <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>

@@ -578,7 +578,7 @@ const CleakerUrlView: React.FC<DocumentPageProps> = ({ sx, cleakerEndpoint, 'dat
       {/* The NRP `@` overlay (<namespace> @ "<url>") over the monad's /nrp socket. Folded away: the server does not
           resolve `@` yet (handleNrpOpen ignores the ast), so it can only sit at 'resolving' or fail to connect; and the
           other page has no cleaker of its own to stand on. The graph above is what reads a page today. */}
-      <Box component="details" data-gui-node-id={`${nodeId}.nrp`} sx={{ color: 'text.secondary', '& > summary': { cursor: 'pointer', fontSize: '0.8rem', mb: 1 } }}>
+      <Box component="details" data-gui-node-id={`${nodeId}.nrp`} sx={{ color: 'text.secondary', '& > summary': { cursor: 'pointer', fontSize: '0.8125rem', mb: 1 } }}>
         <summary>NRP @ (experimental: the server does not resolve @ yet)</summary>
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
           {namespaceRootLabel} @ this URL — opens a real NRP channel, not a page fetch.
@@ -2048,7 +2048,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
             borderRadius: '50%',
             backgroundColor: 'primary.main',
             color: 'primary.contrastText',
-            fontSize: 9,
+            fontSize: '0.8125rem',
             fontWeight: 700,
             lineHeight: '14px',
             textAlign: 'center',
@@ -2312,7 +2312,7 @@ const WelcomePage: React.FC<DocumentPageProps & { welcome?: { where: string } }>
   <Box
     data-gui-node-id={nodeId}
     data-gui-component={nodeComponent}
-    sx={{ px: { xs: 3, sm: 6 }, py: { xs: 5, sm: 8 }, maxWidth: 720, mx: 'auto', boxSizing: 'border-box' }}
+    sx={{ px: { xs: 3, sm: 6 }, py: { xs: 5, sm: 8 }, maxWidth: 706 /* READING_COLUMN (610) + the 48px padding on each side */, mx: 'auto', boxSizing: 'border-box' }}
   >
     <Typography variant="overline" sx={{ opacity: 0.55, letterSpacing: '0.12em', display: 'block' }}>
       Home

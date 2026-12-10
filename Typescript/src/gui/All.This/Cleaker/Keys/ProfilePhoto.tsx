@@ -26,7 +26,7 @@ export default function ProfilePhoto({ src, size = 26, fallback = 'account_circl
       component="img" src={safe} alt={label ?? ''} aria-hidden={label ? undefined : true} data-profile-photo
       referrerPolicy="no-referrer" loading="lazy" decoding="async" draggable={false}
       onError={() => setFailed(true)}
-      sx={{ width: size, height: size, display: 'block', objectFit: 'cover', borderRadius: 0.5, flex: 'none' }}
+      sx={{ width: size, height: size, display: 'block', objectFit: 'cover', borderRadius: 1, flex: 'none' }}
     />
   );
 }

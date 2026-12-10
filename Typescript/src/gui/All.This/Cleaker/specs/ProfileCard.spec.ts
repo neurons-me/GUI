@@ -92,7 +92,7 @@ export function createProfileCardSpec(options: ProfileCardSpecOptions = {}): Gui
       'data-gui-component': 'Cleaker.ProfileCardSpec',
       sx: (theme: any) => ({
         width: '100%',
-        borderRadius: 3,
+        borderRadius: 1.5,
         borderColor: 'divider',
         bgcolor: 'background.paper',
         color: 'text.primary',

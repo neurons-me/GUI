@@ -53,11 +53,11 @@ type Run = {
 const kernel = ME as any;
 const inputSx = {
   px: 1, py: 0.6, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'transparent', color: 'text.primary',
-  fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 13, '&:focus': { outline: 'none', borderColor: 'primary.main' },
+  fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.8125rem', '&:focus': { outline: 'none', borderColor: 'primary.main' },
 };
 const buttonSx = (primary?: boolean) => ({
   px: 1.5, py: 0.6, borderRadius: 1, border: '1px solid', borderColor: primary ? 'primary.main' : 'divider', bgcolor: 'transparent',
-  color: primary ? 'primary.main' : 'text.primary', fontSize: 13, fontWeight: primary ? 700 : 500, cursor: 'pointer', fontFamily: 'inherit',
+  color: primary ? 'primary.main' : 'text.primary', fontSize: '0.8125rem', fontWeight: primary ? 700 : 500, cursor: 'pointer', fontFamily: 'inherit',
   '&:hover:not(:disabled)': { bgcolor: 'action.hover' }, '&:disabled': { opacity: 0.45, cursor: 'default' },
 });
 
@@ -235,13 +235,13 @@ export default function AudienceLab({
   return (
     <Box sx={{ maxWidth: 980, mx: 'auto', p: { xs: 2, md: 4 } }} data-gui-node-id="AudienceLab">
       <Typography variant="h4" sx={{ fontWeight: 700, letterSpacing: '-0.02em', mb: 0.5 }}>Audience Lab</Typography>
-      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 3, maxWidth: 720 }}>
+      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 3, maxWidth: 610 }}>
         Several <code>.me</code>, local ledgers, an audience written through each link. Everything here is run, not drawn:
         the circles are what really opens when every combination of keys is tried against the envelope the ledger returns.
       </Typography>
 
       {!algebraOk && (
-        <Box sx={{ p: 1.5, mb: 2, border: '1px solid', borderColor: 'warning.main', borderRadius: 1, fontSize: 13 }}>
+        <Box sx={{ p: 1.5, mb: 2, border: '1px solid', borderColor: 'warning.main', borderRadius: 1, fontSize: '0.8125rem' }}>
           This <code>this.me</code> does not expose the audience algebra. Start Storybook with
           {' '}<code>THIS_ME_SRC=../../me-export-audience/Typescript/index.ts</code>.
         </Box>
@@ -250,7 +250,7 @@ export default function AudienceLab({
       <Section title="1 · Ledgers" hint="Real monads on this machine: npm run lab:ledgers">
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
           {ledgers.map((l) => (
-            <Box key={l.id} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.8, fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 13 }}>
+            <Box key={l.id} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.8, fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.8125rem' }}>
               <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: up[l.id] ? 'success.main' : up[l.id] === false ? 'error.main' : 'warning.main' }} />
               {l.id} · {l.root} {up[l.id] === false ? '(not running)' : ''}
             </Box>
@@ -313,7 +313,7 @@ export default function AudienceLab({
             {busy === 'writing' ? 'writing…' : 'seal & write'}
           </Box>
         </Box>
-        {error ? <Typography variant="body2" sx={{ color: 'error.main', fontSize: 13 }} data-gui-node-id="AudienceLab.error">{error}</Typography> : null}
+        {error ? <Typography variant="body2" sx={{ color: 'error.main', fontSize: '0.8125rem' }} data-gui-node-id="AudienceLab.error">{error}</Typography> : null}
       </Section>
 
       <Section title="4 · What opens" hint="Every combination of keys, tried against the envelope as the ledger returned it.">
@@ -336,14 +336,14 @@ export default function AudienceLab({
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center' }}>
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>Try opening as:</Typography>
             {names.map((n) => (
-              <Box key={n} component="label" sx={{ display: 'inline-flex', gap: 0.5, alignItems: 'center', fontSize: 13, fontFamily: 'ui-monospace, Menlo, monospace' }}>
+              <Box key={n} component="label" sx={{ display: 'inline-flex', gap: 0.5, alignItems: 'center', fontSize: '0.8125rem', fontFamily: 'ui-monospace, Menlo, monospace' }}>
                 <input type="checkbox" checked={openAs.includes(n)}
                   onChange={(e) => setOpenAs((cur) => (e.target.checked ? [...cur, n] : cur.filter((x) => x !== n)))} />
                 {n}
               </Box>
             ))}
             <Box component="button" type="button" sx={buttonSx()} onClick={tryOpen}>open</Box>
-            <Typography variant="body2" sx={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 13 }} data-gui-node-id="AudienceLab.open">{openResult}</Typography>
+            <Typography variant="body2" sx={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.8125rem' }} data-gui-node-id="AudienceLab.open">{openResult}</Typography>
           </Box>
         ) : null}
         {shown ? (
@@ -364,7 +364,7 @@ export default function AudienceLab({
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
             {runs.map((r, i) => (
               <Box key={r.at} component="button" type="button" onClick={() => setShownRun(i)}
-                sx={{ ...buttonSx(i === shownRun), textAlign: 'left', fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12 }}>
+                sx={{ ...buttonSx(i === shownRun), textAlign: 'left', fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '0.8125rem' }}>
                 #{i + 1} · {r.writer} → {r.ledger}:{r.path} · {r.audience} · epoch {r.epoch} · opens {r.coalitions.map((c) => c.join('+')).join(' | ') || 'no one'}
               </Box>
             ))}

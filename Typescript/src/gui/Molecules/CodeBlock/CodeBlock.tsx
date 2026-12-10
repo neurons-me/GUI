@@ -92,7 +92,7 @@ export default function CodeBlock(props: CodeBlockProps) {
       style={{
         width: '100%',
         boxSizing: 'border-box',
-        borderRadius: 14,
+        borderRadius: 12,
         overflow: 'hidden',
         border:
           isLight
@@ -108,7 +108,7 @@ export default function CodeBlock(props: CodeBlockProps) {
         <div
           style={{
             padding: '10px 14px',
-            fontSize: 12,
+            fontSize: '0.8125rem',
             fontWeight: 700,
             letterSpacing: '0.2px',
             borderBottom:
@@ -136,11 +136,11 @@ export default function CodeBlock(props: CodeBlockProps) {
               aria-label="Copy code"
               title="Copy"
               style={{
-                fontSize: 11,
+                fontSize: '0.8125rem',
                 padding: '4px 10px',
                 cursor: 'pointer',
                 border: 'none',
-                borderRadius: 10,
+                borderRadius: 12,
                 background: isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.10)',
                 color: isLight ? 'rgba(15,23,42,0.75)' : 'rgba(241,245,249,0.88)',
               }}
@@ -160,7 +160,7 @@ export default function CodeBlock(props: CodeBlockProps) {
           margin: 0,
           padding: '14px',
           background: 'transparent',
-          fontSize: 13,
+          fontSize: '0.8125rem',
           lineHeight: 1.55,
           maxHeight,
           overflow: maxHeight ? 'auto' : undefined,

@@ -67,7 +67,7 @@ function QuietLink({ label, onClick }: { label: string; onClick: () => void }) {
       onClick={onClick}
       sx={{
         alignSelf: 'center', mt: 0.5, p: 0, border: 0, bgcolor: 'transparent', color: 'text.secondary', fontFamily: 'inherit',
-        fontSize: '0.78rem', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: '3px',
+        fontSize: '0.8125rem', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: '3px',
         '&:hover': { color: 'text.primary' }, '&:focus': { outline: 'none' }, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
       }}
     >
@@ -92,7 +92,7 @@ export default function ConnectFailure({ expression, layers, trace = [], locatio
       <Box sx={{ position: 'relative', width: '100%', mb: 0.75 }}>
         <Typography
           component="div"
-          sx={{ fontSize: '0.95rem', fontWeight: 600, letterSpacing: '-0.01em', lineHeight: 1.3, textAlign: 'center', width: '100%', color: 'text.primary', px: 3.5, boxSizing: 'border-box' }}
+          sx={{ fontSize: '1rem', fontWeight: 600, letterSpacing: '-0.01em', lineHeight: 1.3, textAlign: 'center', width: '100%', color: 'text.primary', px: 3.5, boxSizing: 'border-box' }}
         >
           Unable to connect
         </Typography>
@@ -132,7 +132,7 @@ export default function ConnectFailure({ expression, layers, trace = [], locatio
             </Typography>
           )}
           {trace.length > 0 && (
-            <Box component="pre" sx={{ m: 0, p: 1, borderRadius: 1, bgcolor: 'action.hover', fontFamily: 'monospace', fontSize: 11.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 160, overflow: 'auto' }}>
+            <Box component="pre" sx={{ m: 0, p: 1, borderRadius: 1, bgcolor: 'action.hover', fontFamily: 'monospace', fontSize: '0.8125rem', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 160, overflow: 'auto' }}>
               {trace.map((entry) => `${new Date(entry.at).toLocaleTimeString()} ${entry.step} ${entry.outcome}${entry.detail ? ` — ${entry.detail}` : ''}`).join('\n')}
             </Box>
           )}

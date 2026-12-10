@@ -20,7 +20,9 @@ const root = path.resolve(here, '../..');
 const PAGE_TOP_PX = 13; // the glyph box (addressAxis.ts ADDRESS_PAGE_TOP_PX)
 // The ink of the heading (`GUI / Themes`: the title's capitals) sits 2px under its glyph box: the air the eye sees is
 // 15px. Kept as measured when the spacing was approved (2026-11-05); a font or size change moves it, and this says so.
-const PAGE_TOP_INK_PX = 15;
+// 2026-12-09, the type scale (Harmony-Inventory.md): h4 21 -> 20px, so the capitals start 1px higher: 14px of air over
+// the same 13px box.
+const PAGE_TOP_INK_PX = 14;
 const ALIGN_TOLERANCE_PX = 0.5;
 // The face the ink values below were approved in (what macOS draws for the theme's `Roboto, sans-serif`: no Roboto is
 // loaded). GuiPages.tsx's optical compensation for the trail was measured in it too.
@@ -35,7 +37,8 @@ const INK_APPROVED_FACE = {
   fontAscent: 19,
   fontDescent: 5,
 };
-const TRAIL_INK_SHIFT_PX = 1;
+// 2026-12-09: 0.25 since the overline (the trail) is 13px, not 12: its larger `G` bearing lands on the address's ink.
+const TRAIL_INK_SHIFT_PX = 0.25;
 const TOP_TOLERANCE_PX = 0.5;
 const MEASURE_ONLY = process.argv.includes('--measure');
 

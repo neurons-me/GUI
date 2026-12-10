@@ -23,7 +23,7 @@ export default function ArrivedAt({ place: initial, nodeId = 'Cleaker.arrivedAt'
       sx={{
         position: 'fixed', zIndex: 1400, left: '50%', top: 72, transform: 'translateX(-50%)',
         width: 'min(560px, calc(100vw - 32px))', boxSizing: 'border-box',
-        p: 2, borderRadius: 3, border: 1, borderColor: 'divider',
+        p: 2, borderRadius: 1.5, border: 1, borderColor: 'divider',
         bgcolor: 'background.paper', color: 'text.primary', boxShadow: 8,
         display: 'flex', flexDirection: 'column', gap: 1.25,
       }}
@@ -40,7 +40,7 @@ export default function ArrivedAt({ place: initial, nodeId = 'Cleaker.arrivedAt'
         It is on <Box component="strong" sx={{ color: 'text.primary' }}>{place.host}</Box>. Check it before you go:
       </Typography>
       <Box component="code" title={place.url} data-gui-node-id={`${nodeId}.place`}
-        sx={{ display: 'block', p: 1, borderRadius: 1.5, bgcolor: 'action.hover', fontSize: '0.8rem', wordBreak: 'break-all', fontFamily: 'ui-monospace, Menlo, monospace' }}>
+        sx={{ display: 'block', p: 1, borderRadius: 1.5, bgcolor: 'action.hover', fontSize: '0.8125rem', wordBreak: 'break-all', fontFamily: 'ui-monospace, Menlo, monospace' }}>
         {place.label}
       </Box>
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', alignItems: 'center' }}>

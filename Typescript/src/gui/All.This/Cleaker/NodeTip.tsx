@@ -11,7 +11,7 @@ const NODE_TIP_POPPER = { modifiers: [{ name: 'offset', options: { offset: [0, 1
 const NODE_TIP_SX = {
   m: '0 !important', px: 0.75, py: 0, typography: 'caption', lineHeight: 1.2, fontWeight: 500,
   fontFamily: 'monospace', whiteSpace: 'nowrap', maxWidth: '16rem', overflow: 'hidden', textOverflow: 'ellipsis',
-  borderRadius: 0.5, pointerEvents: 'none',
+  borderRadius: 1, pointerEvents: 'none',
 };
 
 /**

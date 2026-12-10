@@ -251,7 +251,7 @@ function PageView({ pages, edges, current, trail = [], onOpen }: URLGraphProps) 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, pb: 0.5, minWidth: 0 }}>
         <TextField size="small" value={filter} onChange={(e: any) => { setFilter(e.target.value); setHover(null); setScrollTop(0); if (listRef.current) listRef.current.scrollTop = 0; }}
           placeholder={`Filter ${out.length} links`} inputProps={{ 'data-testid': 'url-graph-filter', spellCheck: false }}
-          sx={{ flex: '0 1 280px', '& input': { py: 0.5, fontSize: '0.85rem' } }} />
+          sx={{ flex: '0 1 280px', '& input': { py: 0.5, fontSize: '0.8125rem' } }} />
         <Typography variant="caption" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }} data-testid="url-graph-count">
           {q ? `${matching.length} of ${out.length}` : `${out.length} links`}
         </Typography>
@@ -297,7 +297,7 @@ function PageView({ pages, edges, current, trail = [], onOpen }: URLGraphProps) 
                     position: 'absolute', top: PV.pad + i * ROW + 3, left: 0, right: 8, height: ROW - 6,
                     display: 'flex', alignItems: 'center', gap: 1, px: 1, borderRadius: 1, cursor: 'pointer', boxSizing: 'border-box',
                     bgcolor: hot ? alpha(accent, 0.12) : 'transparent', outline: hot ? `1px solid ${accent}` : 'none',
-                    fontSize: 12, fontFamily: font, color: 'text.primary', whiteSpace: 'nowrap', overflow: 'hidden',
+                    fontSize: '0.8125rem', fontFamily: font, color: 'text.primary', whiteSpace: 'nowrap', overflow: 'hidden',
                   }}>
                   <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', flex: '0 0 7px', bgcolor: statusColor(n) }} />
                   <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label(n, e.to, e.text)}</Box>

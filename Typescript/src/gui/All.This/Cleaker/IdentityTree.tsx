@@ -1331,7 +1331,7 @@ export function TreeLevel({ anchor, arm, tall = false, nodeId, leaf = false, car
           data-tree-arm
           sx={{
             position: 'absolute', left: armAt.x + 5, top: armAt.y, transform: 'translateY(-50%)', px: 0.4,
-            bgcolor: 'background.default', borderRadius: 0.5, whiteSpace: 'nowrap', pointerEvents: 'none',
+            bgcolor: 'background.default', borderRadius: 1, whiteSpace: 'nowrap', pointerEvents: 'none',
             typography: 'caption', fontFamily: 'monospace',
             color: card || activeNodeId ? 'primary.main' : 'text.secondary',
             lineHeight: 1.3, zIndex: 2,

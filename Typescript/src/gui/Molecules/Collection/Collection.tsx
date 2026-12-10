@@ -81,7 +81,7 @@ export default function Collection({
         {collection.label && (
           <Typography
             variant="caption"
-            sx={{ display: 'block', mb: 1, color: 'text.secondary', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', fontSize: '0.7rem' }}
+            sx={{ display: 'block', mb: 1, color: 'text.secondary', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', fontSize: '0.8125rem' }}
           >
             {collection.label}
           </Typography>
@@ -146,7 +146,7 @@ export default function Collection({
               textAlign: 'center',
               color: 'text.secondary',
               cursor: 'pointer',
-              fontSize: '0.7rem',
+              fontSize: '0.8125rem',
               '&:hover': { color: 'text.primary' },
             }}
           >
@@ -162,7 +162,7 @@ export default function Collection({
               position: 'absolute',
               inset: 0,
               bgcolor: 'background.paper',
-              borderRadius: 2,
+              borderRadius: 1.5,
               border: '1px solid',
               borderColor: 'divider',
               p: 2,
@@ -205,7 +205,7 @@ export default function Collection({
             </Box>
             <Typography
               variant="caption"
-              sx={{ textAlign: 'center', color: 'text.secondary', cursor: 'pointer', fontSize: '0.7rem' }}
+              sx={{ textAlign: 'center', color: 'text.secondary', cursor: 'pointer', fontSize: '0.8125rem' }}
             >
               tap outside to close
             </Typography>

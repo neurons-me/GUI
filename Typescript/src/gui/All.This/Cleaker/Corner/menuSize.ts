@@ -374,7 +374,10 @@ export function measureMenuClone(body: HTMLElement, paper: HTMLElement, maxWidth
   clone.style.setProperty('--qr-menu-max-width', `${cap}px`);
   clone.style.setProperty('--qr-menu-content-max', contentMax.trim() || `${cap}px`);
   host.appendChild(clone);
-  document.body.appendChild(host);
+  // Measured where the card lives: inside a shadow root (Cleaker on someone else's page) the styles are there, not in
+  // the document, and a clone measured in document.body comes out unstyled and far too narrow.
+  const root = paper.getRootNode();
+  (typeof ShadowRoot !== 'undefined' && root instanceof ShadowRoot ? root : document.body).appendChild(host);
   const r = clone.getBoundingClientRect();
   // Width 100% children (the tree, the login column) do not expand a
   // max-content clone, so the action row can overflow and get clipped

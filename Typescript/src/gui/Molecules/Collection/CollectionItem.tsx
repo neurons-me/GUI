@@ -48,7 +48,7 @@ export default function CollectionItem({
         animation: isWiggle && !isDragSource ? 'col-wiggle 0.22s ease-in-out infinite alternate' : 'none',
         outline: isDropTarget ? '2px solid' : 'none',
         outlineColor: 'primary.main',
-        borderRadius: 2,
+        borderRadius: 1.5,
         p: 0.5,
       }}
     >
@@ -56,7 +56,7 @@ export default function CollectionItem({
       <Box
         sx={{
           width: 52, height: 52,
-          borderRadius: 2.5,
+          borderRadius: 1.5,
           bgcolor: item.color ?? 'action.selected',
           border: '1px solid',
           borderColor: 'divider',
@@ -81,7 +81,7 @@ export default function CollectionItem({
       <Typography
         variant="caption"
         sx={{
-          fontSize: '0.7rem',
+          fontSize: '0.8125rem',
           fontWeight: 500,
           textAlign: 'center',
           lineHeight: 1.2,
