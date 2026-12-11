@@ -1038,7 +1038,8 @@ export default function NamespaceInspector({
       return;
     }
     try {
-      const res = await fetch(`${base}/`, { method: 'GET' });
+      // a reachability check: ?limit=1 keeps / from sending its newest blocks (up to 5000 by default)
+      const res = await fetch(`${base}/?limit=1`, { method: 'GET' });
       if (!res.ok) throw new Error('Failed');
       setConnected(true);
       // Save to history

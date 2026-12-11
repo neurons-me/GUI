@@ -45,7 +45,8 @@ function useEndpointPresence(origin: string, debounceMs: number) {
     setStatus('connecting');
 
     const handle = window.setTimeout(() => {
-      fetch(`${baseUrl}/`)
+      // a reachability check: ?limit=1 keeps / from sending its newest blocks (up to 5000 by default)
+      fetch(`${baseUrl}/?limit=1`)
         .then((response) => {
           if (cancelled) return;
           setStatus(response.ok ? 'online' : 'offline');

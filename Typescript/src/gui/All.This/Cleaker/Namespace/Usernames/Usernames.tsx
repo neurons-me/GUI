@@ -132,7 +132,8 @@ export default function UsersTable({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchImpl(`${endpoint}/`);
+      // ?limit=1: / also answers the newest blocks (up to 5000 by default); this table reads users only.
+      const res = await fetchImpl(`${endpoint}/?limit=1`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       setRows(json.users ?? []);

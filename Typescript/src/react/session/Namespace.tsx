@@ -344,7 +344,9 @@ const CleakerTopSearch: React.FC<{ cleakerEndpoint?: string; netgetMonadOrigin?:
     // The story's simulated door (and any other ConnectionSeams fetch) must
     // answer this read; window.fetch would hit the page itself and get no users.
     const load = connectionSeams.fetchImpl ?? fetch;
-    load(`${getNetgetMonadOrigin(netgetMonadOrigin)}/`)
+    // ?limit=1: a read of / answers the directory AND the newest blocks (up to 5000 by default, ~3 MB on cleaker.me);
+    // this reads users only.
+    load(`${getNetgetMonadOrigin(netgetMonadOrigin)}/?limit=1`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((data) => { if (!cancelled) setDirectoryUsers(Array.isArray(data?.users) ? data.users : []); })
       .catch(() => { if (!cancelled) setDirectoryUsers([]); });
