@@ -1,0 +1,107 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import {
+  FibonacciScale, TypeScale, ControlsAndRadii, CardAnatomy, ReadingColumn, HeroRhythm, AddressDemo, FormErgonomics,
+} from './Sections/Proportions';
+
+<Meta title="Getting Started/Proportions & Ergonomics" />
+
+# Proportions & Ergonomics
+
+One scale for every measure of the interface, and the rules for where things go. Every specimen on this page is drawn
+with the constants it describes, imported from `src/gui/Theme/harmony.ts`; type sizes are read back from the browser.
+The study behind it, with what was measured before and after, is `Harmony-Inventory.md`.
+
+```ts
+// inside this.gui (not a public export yet)
+import { CARD_MARGIN, CARD_QR, CARD_COLUMN, CONTROL_HEIGHT, READING_COLUMN, RADIUS, TYPE, px } from '@/gui/Theme/harmony';
+// constants, never literals: px(CARD_MARGIN) → "2.125rem"
+```
+
+---
+
+## Two kinds of measure
+
+**Macro: proportions, on the Fibonacci series**, whose neighbours tend to φ (1.618…). Widths, margins around a card,
+the QR, the reading column, gaps between sections.
+
+<FibonacciScale />
+
+**Micro: detail, on a 4px grid.** Paddings, gaps between icons, borders. One control height for every field and
+button; navigation rows in the bars keep 44, a touch target, decided once. Three radii, nothing else.
+
+<ControlsAndRadii />
+
+---
+
+## Type: 16 × √φⁿ
+
+Six sizes: **42 · 33 · 26 · 20 · 16 · 13**. One body line height (1.6), one code size (13). Always through the theme's
+`variant`, never a size written by hand: the eye reads every difference as meaning.
+
+<TypeScale />
+
+---
+
+## A card
+
+Margin the same on all four sides (concentric; a bottom smaller than the top makes the block look sunk). The QR is
+one size for the same object in every card, sign in, register or signed in, and grows to 233 to be scanned. The
+column of fields and buttons is ≈ φ × the QR.
+
+<CardAnatomy />
+
+---
+
+## Reading
+
+Running text sits in a 610 column; the readable measure is 60–75 characters a line. Figures, tables and card grids
+may keep 860 on the same axis. The count below is measured in the browser with the theme's own font, so it shows
+what a reader actually gets at 16px (the inventory's ≈ 68 assumed an average glyph of half the size).
+
+<ReadingColumn />
+
+---
+
+## Where you are: GUI.Address
+
+The root and the path are one address, `host / .me / Docs / Syntax # pointers`. A ▾ lists a level's siblings. When it
+does not fit it collapses to "…"; on small screens the root can hide.
+
+<AddressDemo />
+
+---
+
+## A first screen: the .me hero
+
+Cause before effect: the name and the secret you type come first, the hash they produce after, and the tagline is
+the hash's caption. The vertical rhythm is on the scale, **21 · 13 · 21 · 8 · 34**.
+
+The hero fills exactly the first screen (`100svh` minus where it starts, measured in the browser) and scales by
+height with `clamp(min, svh, max)` inside the scale: the orb from 89 to 233, card padding 8–21, glyphs 21–34, with
+room kept for the Privacy · Cookies chip. Verified at eight sizes from 1440×900 to 360×640, no horizontal scroll.
+Resize this window to see the orb's value move.
+
+<HeroRhythm />
+
+---
+
+## Forms
+
+- **Back** goes top left, where it is looked for (navigation bars put it there): an icon and a word, on its own row
+  so it never covers the QR on a narrow screen. One component, `BackToSignIn`, for register, use my identity and
+  recover.
+- **A form shows only the errors of its own submit**, never one left behind by another form.
+- **Slow is said.** After about 3 s a pending request tells you, instead of a silent spinner.
+- **Plain words, not codes.** "CLAIM TIMEOUT" is for logs. A lost answer is an unknown outcome: it is confirmed
+  (the same identity asks the server) before anything is reported as failed.
+
+<FormErgonomics />
+
+---
+
+## Working rules
+
+1. Measure before and after, in the browser, at several sizes, a phone included.
+2. No new size outside the scale. If something does not fit, decide macro (Fibonacci) or micro (4px), and write the
+   decision in `Harmony-Inventory.md`.
+3. Not on the scale on purpose: the dev inspector overlay, QR.me's own geometry, icon sizes, SVG text.
