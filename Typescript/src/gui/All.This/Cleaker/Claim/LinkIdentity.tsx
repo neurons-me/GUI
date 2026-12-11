@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Box from '@/gui/Atoms/Box/Box';
 import Typography from '@/gui/Atoms/Typography/Typography';
+import BackToSignIn from '@/gui/All.This/Cleaker/BackToSignIn';
 import TextField from '@mui/material/TextField';
 import { useOptionalSeedSessionContext } from '@/react/session/SeedSessionProvider';
 import type { HeldIdentity } from '@/core/session/heldIdentities';
@@ -49,12 +50,16 @@ export default function LinkIdentity({ namespace, onSwitchToSignIn, onLinked, sx
     if (!touched) setUsername(selected?.handles[0]?.split('.')[0] || '');
   }, [selected, touched]);
 
+  // The session's error is shared with the other forms (a failed Sign in before switching here leaves its message
+  // behind): this form shows it only once it has submitted itself.
+  const [attempted, setAttempted] = useState(false);
   if (!session) return null;
   const { pending, error, linkExistingIdentity } = session;
   const canSubmit = Boolean(selected) && Boolean(username.trim());
 
   const submit = async () => {
     if (!canSubmit || !selected) return;
+    setAttempted(true);
     try {
       await linkExistingIdentity({ identityHash: selected.identityHash, username: username.trim(), namespace, password: password || undefined });
     } catch {
@@ -66,6 +71,7 @@ export default function LinkIdentity({ namespace, onSwitchToSignIn, onLinked, sx
 
   return (
     <Box data-gui-node-id="LinkIdentity" sx={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: 2, ...sx }}>
+      {onSwitchToSignIn && <BackToSignIn onClick={onSwitchToSignIn} disabled={pending} nodeId="LinkIdentity.switchToSignIn" />}
       <Box sx={{ textAlign: 'center' }}>
         <Typography variant="h4" data-gui-node-id="LinkIdentity.heading" sx={{ fontWeight: 700, letterSpacing: '-0.03em' }}>
           Use my identity here
@@ -133,7 +139,7 @@ export default function LinkIdentity({ namespace, onSwitchToSignIn, onLinked, sx
         fullWidth
       />
 
-      {error && (
+      {attempted && error && (
         <Typography variant="body2" sx={{ color: 'error.main' }}>{error.message}</Typography>
       )}
 
@@ -152,17 +158,6 @@ export default function LinkIdentity({ namespace, onSwitchToSignIn, onLinked, sx
         <Typography variant="body2" sx={{ fontWeight: 600 }}>{pending ? '…' : 'Use this identity'}</Typography>
       </Box>
 
-      {onSwitchToSignIn && (
-        <Box
-          component="button"
-          type="button"
-          onClick={onSwitchToSignIn}
-          data-gui-node-id="LinkIdentity.switchToSignIn"
-          sx={{ background: 'transparent', border: 0, color: 'text.secondary', cursor: 'pointer', fontSize: '0.8125rem', textDecoration: 'underline', p: 0 }}
-        >
-          Back to sign in
-        </Box>
-      )}
     </Box>
   );
 }

@@ -9,6 +9,7 @@
 import React, { useState } from 'react';
 import Box from '@/gui/Atoms/Box/Box';
 import Typography from '@/gui/Atoms/Typography/Typography';
+import BackToSignIn from '@/gui/All.This/Cleaker/BackToSignIn';
 import TextField from '@mui/material/TextField';
 import Passphrase from '@/gui/All.This/Cleaker/Passphrase/Passphrase';
 import { deriveIdentityRootBytesFromPhrase } from '@/core/identity/recoveryPhrase';
@@ -44,6 +45,9 @@ export default function RecoverAccount({ namespace, onSwitchToSignIn, onRecovere
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [vaultPending, setVaultPending] = useState(false);
   const [vaultError, setVaultError] = useState<Error | null>(null);
+  // The session's error is shared with the other forms (a failed Sign in before switching here leaves its message
+  // behind): this form shows it only once it has submitted itself.
+  const [attempted, setAttempted] = useState(false);
 
   if (!session) return null;
 
@@ -54,6 +58,7 @@ export default function RecoverAccount({ namespace, onSwitchToSignIn, onRecovere
 
   const handleRecover = async () => {
     if (!canSubmit) return;
+    setAttempted(true);
     // Left unguarded (matches Claim's claim-attempt convention): the
     // session provider records the failure as session.error — including
     // INVALID_RECOVERY_PHRASE for a malformed phrase, or the generic
@@ -176,6 +181,7 @@ export default function RecoverAccount({ namespace, onSwitchToSignIn, onRecovere
 
   return (
     <Box sx={{ width: '100%', maxWidth: 420, display: 'flex', flexDirection: 'column', gap: 2, ...sx }}>
+      {onSwitchToSignIn && <BackToSignIn onClick={onSwitchToSignIn} disabled={pending} nodeId="RecoverAccount.switchToSignIn" />}
       <Box sx={{ textAlign: 'center', mb: -1 }}>
         <Typography variant="h4" data-gui-node-id="RecoverAccount.heading" sx={{ fontWeight: 700, letterSpacing: '-0.03em' }}>
           Recover Account
@@ -201,7 +207,7 @@ export default function RecoverAccount({ namespace, onSwitchToSignIn, onRecovere
 
       <Passphrase mode="input" value={words} onChange={setWords} disabled={pending} />
 
-      {error && (
+      {attempted && error && (
         <Typography variant="body2" sx={{ color: 'error.main' }}>
           {error.message}
         </Typography>
@@ -233,25 +239,6 @@ export default function RecoverAccount({ namespace, onSwitchToSignIn, onRecovere
         </Typography>
       </Box>
 
-      {onSwitchToSignIn && (
-        <Box
-          component="button"
-          type="button"
-          onClick={onSwitchToSignIn}
-          data-gui-node-id="RecoverAccount.switchToSignIn"
-          sx={{
-            background: 'transparent',
-            border: 0,
-            color: 'text.secondary',
-            cursor: 'pointer',
-            fontSize: '0.8125rem',
-            textDecoration: 'underline',
-            p: 0,
-          }}
-        >
-          Remember your secret? Sign in
-        </Box>
-      )}
     </Box>
   );
 }

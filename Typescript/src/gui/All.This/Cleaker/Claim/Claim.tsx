@@ -8,6 +8,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Box from '@/gui/Atoms/Box/Box';
 import Typography from '@/gui/Atoms/Typography/Typography';
+import BackToSignIn from '@/gui/All.This/Cleaker/BackToSignIn';
 import TextField from '@mui/material/TextField';
 import QRme from '@/gui/All.This/me/QR/QR.me';
 import { CARD_QR, CARD_QR_EXPANDED, CONTROL_HEIGHT, px } from '@/gui/Theme/harmony';
@@ -259,47 +260,7 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, compa
       onSubmit={(e: React.FormEvent) => { e.preventDefault(); if (canSubmit && !pending) void handleRegister(); }}
       sx={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: compact ? 1 : 2, ...sx }}
     >
-      {onSwitchToSignIn && (
-        // Back to Sign in: top-left, where a "back" is looked for (navigation bars put it there), on its own row so
-        // it never covers the QR on a narrow screen; icon + word, so it reads without guessing.
-        <Box
-          component="button"
-          type="button"
-          onClick={onSwitchToSignIn}
-          disabled={pending}
-          aria-label="Back to Sign in"
-          data-gui-node-id="Claim.switchToSignIn"
-          sx={{
-            alignSelf: 'flex-start',
-            ml: -0.5,
-            mb: compact ? -0.5 : -1,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 0.5,
-            minHeight: 32,
-            pl: 0.5,
-            pr: 1,
-            border: 0,
-            borderRadius: 999,
-            background: 'transparent',
-            color: 'text.secondary',
-            fontSize: '0.8125rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            transition: 'color 120ms, background-color 120ms',
-            '&:hover': { color: 'text.primary', bgcolor: 'action.hover' },
-            '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
-            '&:disabled': { opacity: 0.4, cursor: 'default' },
-          }}
-        >
-          {/* inline, not a lazily loaded icon: it has to be there on the first paint, in every bundle */}
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M19 12H5" />
-            <path d="M12 19l-7-7 7-7" />
-          </svg>
-          Sign in
-        </Box>
-      )}
+      {onSwitchToSignIn && <BackToSignIn onClick={onSwitchToSignIn} disabled={pending} compact={compact} nodeId="Claim.switchToSignIn" />}
       <Box
         role="button"
         tabIndex={0}
