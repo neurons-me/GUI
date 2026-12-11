@@ -45,6 +45,7 @@ import {
   type CreateSessionRuntime,
 } from './createSeedSession';
 import { buildGuessedFullNamespace } from '@/gui/All.This/Cleaker/signedRequest';
+import { claimWithReconcile } from './claimOutcome';
 
 export type CleakerSessionOptions = MonadClientOptions & {
   /**
@@ -117,6 +118,9 @@ export type CleakerSessionOptions = MonadClientOptions & {
 // catch block (already handles IDENTITY_MISMATCH/CLAIM_VERIFICATION_FAILED
 // → a clean "Invalid Claim" message) keeps working unmodified regardless of
 // which session backend produced the error — no parallel error-code enum.
+/** How long one claim (or the signIn that confirms it) waits for an answer before its outcome counts as unknown. */
+const CLAIM_WAIT_MS = 15000;
+
 function toMonadClientError(
   cause: unknown,
   operation: 'claim' | 'open',
@@ -374,9 +378,17 @@ export function createCleakerSession(options: CleakerSessionOptions): SeedSessio
       // node.claim() builds its own real proof internally (proveKernelNamespace,
       // cleaker's binder.ts) -- no secret to pass on this path at all anymore.
       const linkSource = identityLinkSource();
-      const result = await node.claim({
+      // A lost answer (TIMEOUT / NETWORK_ERROR) is an unknown outcome, not a failure: claimWithReconcile asks the
+      // server with this same identity (signIn) whether the claim landed before anything is reported (claimOutcome.ts).
+      // timeoutMs: a claim verifies and persists, a slow server takes seconds (cleaker >= the release that reads it).
+      const claimInput = {
         namespace: semanticNamespace,
+        timeoutMs: CLAIM_WAIT_MS,
         ...(linkSource ? { link: (target: IdentityLinkTarget) => signIdentityLink(linkSource, target) } : {}),
+      };
+      const result = await claimWithReconcile({
+        claim: () => node.claim(claimInput),
+        signIn: () => node.signIn({ namespace: semanticNamespace, timeoutMs: CLAIM_WAIT_MS } as Parameters<typeof node.signIn>[0]),
       });
       activeNamespace = result.namespace;
       identityHash = result.identityHash;

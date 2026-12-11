@@ -5,7 +5,7 @@
 // openExistingNamespace — the auto-claim-on-CLAIM_NOT_FOUND fallback was
 // removed for exactly this reason). This form is the only place that calls
 // registerWithCredentials(), which always claims.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Box from '@/gui/Atoms/Box/Box';
 import Typography from '@/gui/Atoms/Typography/Typography';
 import TextField from '@mui/material/TextField';
@@ -60,6 +60,32 @@ export interface ClaimProps {
 
 type ClaimStep = 'form' | 'backup' | 'done';
 
+// What a claim's error means, said plainly (the raw code, e.g. "CLAIM TIMEOUT", is for logs). A lost answer is never
+// shown as a failure: the session has already asked the server, with this identity, whether the claim landed
+// (core/session/claimOutcome.ts); what is left is "taken", "not confirmed" or "no answer at all".
+export function claimErrorText(error: unknown): string {
+  const e = error as { code?: unknown; message?: unknown } | null;
+  const code = String(e?.code ?? '') || String(e?.message ?? '').replace(/^(CLAIM|OPEN)\s+/, '');
+  switch (code) {
+    case 'NAMESPACE_TAKEN': return 'That username is already taken.';
+    case 'CLAIM_UNCONFIRMED': return 'The server is slow and we could not confirm your claim yet. It may already be yours: try "Sign in" with the same username and secret in a moment.';
+    case 'TIMEOUT':
+    case 'NETWORK_ERROR': return 'No answer from the server. Check your connection and try again.';
+    default: return String(e?.message ?? error ?? 'Something went wrong.');
+  }
+}
+
+/** While a claim is pending: true once it has taken longer than `afterMs` (a slow server, said, not left silent). */
+function useSlow(pending: boolean, afterMs = 3000): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!pending) { setSlow(false); return undefined; }
+    const t = setTimeout(() => setSlow(true), afterMs);
+    return () => clearTimeout(t);
+  }, [pending, afterMs]);
+  return slow;
+}
+
 export default function Claim({ namespace, onSwitchToSignIn, onRegistered, compact, qrBorder, sx }: ClaimProps) {
   const session = useOptionalSeedSessionContext();
   const [username, setUsername] = useState('');
@@ -89,6 +115,10 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, compa
     }
   }, [namespace, username]);
 
+  const slow = useSlow(Boolean(session?.pending));
+  // The session's error is shared with the other forms (a failed Sign in before switching here leaves its message
+  // behind): this form shows it only once it has submitted itself.
+  const [attempted, setAttempted] = useState(false);
   if (!session) return null;
 
   const { pending, error, registerWithCredentials, semanticNamespace } = session;
@@ -98,6 +128,7 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, compa
 
   const handleRegister = async () => {
     if (!canSubmit) return;
+    setAttempted(true);
     setDerivationError(null);
     // Keys exist BEFORE the claim is requested, and the claim is bound to
     // their public half via a real signed proof (createCleakerSession's
@@ -228,6 +259,47 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, compa
       onSubmit={(e: React.FormEvent) => { e.preventDefault(); if (canSubmit && !pending) void handleRegister(); }}
       sx={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: compact ? 1 : 2, ...sx }}
     >
+      {onSwitchToSignIn && (
+        // Back to Sign in: top-left, where a "back" is looked for (navigation bars put it there), on its own row so
+        // it never covers the QR on a narrow screen; icon + word, so it reads without guessing.
+        <Box
+          component="button"
+          type="button"
+          onClick={onSwitchToSignIn}
+          disabled={pending}
+          aria-label="Back to Sign in"
+          data-gui-node-id="Claim.switchToSignIn"
+          sx={{
+            alignSelf: 'flex-start',
+            ml: -0.5,
+            mb: compact ? -0.5 : -1,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 0.5,
+            minHeight: 32,
+            pl: 0.5,
+            pr: 1,
+            border: 0,
+            borderRadius: 999,
+            background: 'transparent',
+            color: 'text.secondary',
+            fontSize: '0.8125rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            transition: 'color 120ms, background-color 120ms',
+            '&:hover': { color: 'text.primary', bgcolor: 'action.hover' },
+            '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
+            '&:disabled': { opacity: 0.4, cursor: 'default' },
+          }}
+        >
+          {/* inline, not a lazily loaded icon: it has to be there on the first paint, in every bundle */}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M19 12H5" />
+            <path d="M12 19l-7-7 7-7" />
+          </svg>
+          Sign in
+        </Box>
+      )}
       <Box
         role="button"
         tabIndex={0}
@@ -302,9 +374,14 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, compa
         fullWidth
       />
 
-      {(secretsMismatch || error || derivationError) && (
-        <Typography variant="body2" sx={{ color: 'error.main' }}>
-          {secretsMismatch ? 'Secrets do not match.' : (error || derivationError)!.message}
+      {(secretsMismatch || (attempted && error) || derivationError) && !pending && (
+        <Typography variant="body2" role="alert" data-gui-node-id="Claim.error" sx={{ color: 'error.main' }}>
+          {secretsMismatch ? 'Secrets do not match.' : attempted && error ? claimErrorText(error) : derivationError!.message}
+        </Typography>
+      )}
+      {pending && slow && (
+        <Typography variant="body2" role="status" aria-live="polite" data-gui-node-id="Claim.slow" sx={{ color: 'text.secondary' }}>
+          Still working: the server is slow. Keep this open, your name is confirmed before anything is shown.
         </Typography>
       )}
 
@@ -337,27 +414,6 @@ export default function Claim({ namespace, onSwitchToSignIn, onRegistered, compa
         </Typography>
       </Box>
 
-      {onSwitchToSignIn && (
-        <Box
-          component="button"
-          type="button"
-          onClick={onSwitchToSignIn}
-          data-gui-node-id="Claim.switchToSignIn"
-          sx={{
-            background: 'transparent',
-            border: 0,
-            color: 'text.secondary',
-            cursor: 'pointer',
-            fontSize: '0.8125rem',
-            textDecoration: 'underline',
-            alignSelf: 'center',
-            px: 0.25,
-            minHeight: '1.5rem',
-          }}
-        >
-          Already have an identity? Sign in
-        </Box>
-      )}
     </Box>
   );
 }
