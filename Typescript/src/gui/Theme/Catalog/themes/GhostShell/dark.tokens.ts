@@ -1,6 +1,6 @@
 // src/themes/catalog/GhostShell/dark.tokens.ts
 const darkTokens = {
-  "id": "LunaHex-dark",
+  "id": "GhostShell-dark",
   "$description": "LunaHex Cyberpunk Dark — matrix-inspired neon aesthetic with ghostly green glows and deep cyber shadows.",
   "color": {
     "primary": { "$type": "color", "$value": "#00ff9f" },

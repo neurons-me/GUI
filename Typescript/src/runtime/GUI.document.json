@@ -254,6 +254,24 @@
                     "needs": "monad",
                     "note": "The signing keys of the signed-in identity."
                   },
+                  "wallet": {
+                    "label": "Wallet",
+                    "component": "PersonalEntry",
+                    "route": "/wallet",
+                    "requires": "session"
+                  },
+                  "profile": {
+                    "label": "Profile",
+                    "component": "PersonalEntry",
+                    "route": "/profile",
+                    "requires": "session"
+                  },
+                  "contacts": {
+                    "label": "Contacts",
+                    "component": "PersonalEntry",
+                    "route": "/contacts",
+                    "requires": "session"
+                  },
                   "netget": {
                     "label": "Netget",
                     "component": "Netget",

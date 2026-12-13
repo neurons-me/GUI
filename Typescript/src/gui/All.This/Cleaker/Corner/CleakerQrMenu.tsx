@@ -16,11 +16,12 @@ import { CLEAKER_BAR_STATES, type CleakerBarId, type CleakerBarState } from './c
 import {
   barModeFromCleaker,
   barModeToCleaker,
-  CORNER_BAR,
   nextBarMode,
   type BarMode,
 } from '@/gui/Layout/Position/barMode';
-import { prefersReducedMotion } from '@/gui/Theme/motion';
+import { MOTION_CARD, prefersReducedMotion } from '@/gui/Theme/motion';
+import { useTheme } from '@mui/material/styles';
+import { glassSurface } from '@/gui/Theme/glassSurface';
 import { ThemeSettingsSection } from '@/gui/Theme/Launcher/ThemeLauncher';
 import { CARD_MARGIN } from '@/gui/Theme/harmony';
 import { QrMenuMotionCtx } from './menuMotion';
@@ -36,6 +37,9 @@ import {
   clampRectToBounds,
   readMenuBounds,
   sameMenuBounds,
+  readVisibleViewport,
+  centerPad,
+  opticalCenterBox,
   MENU_BAR_SELECTORS,
   springSettled,
   stepCriticalSpring,
@@ -77,6 +81,19 @@ const iconBtnSx = (active?: boolean) => ({
   '&:hover': { bgcolor: 'action.hover', color: 'text.primary' },
 });
 
+/** A box in viewport pixels the panel morphs from (on open) and back to (on close): the card it grows out of. */
+export type QrMenuMorphRect = { left: number; top: number; width: number; height: number; borderRadius?: string };
+
+/** The live rect + computed radius of an element, for `morphFrom`. */
+export function morphRectOf(el: HTMLElement | null | undefined): QrMenuMorphRect | null {
+  if (!el || typeof el.getBoundingClientRect !== 'function') return null;
+  const r = el.getBoundingClientRect();
+  if (!(r.width > 0 && r.height > 0)) return null;
+  let borderRadius: string | undefined;
+  try { borderRadius = getComputedStyle(el).borderRadius || undefined; } catch { /* keep the panel's */ }
+  return { left: r.left, top: r.top, width: r.width, height: r.height, borderRadius };
+}
+
 export type CleakerQrMenuProps = {
   fullPosition: string;
   statusText?: string;
@@ -86,6 +103,19 @@ export type CleakerQrMenuProps = {
   onUseNamespace?: (draft: string) => void;
   /** No namespace yet: the panel opens on its settings, where the namespace is chosen. */
   showNamespaceForm?: boolean;
+  /** The view the panel opens on. Default: its settings when it has the namespace form, else home. */
+  initialView?: 'home' | 'position';
+  /**
+   * GRO-38: one node of the .GUI Settings tree. Unfolded under the docked QR (Case 1), the QR's capsule lists the
+   * nodes and the viewport draws only the open one: 'position' (QR.Position: the grid, bar modes, tree levels) or
+   * 'themes' (.themes). Absent: the whole settings view (Case 2's card).
+   */
+  section?: 'position' | 'themes';
+  /**
+   * GRO-38: the QR floats free as the anchor of the tree (Case 1, no bars drawn while the tree is open): every corner is
+   * honored, also on a narrow screen, so QR.Position moves it to any of the four.
+   */
+  floatingMark?: boolean;
   corner: CleakerCorner;
   onMoveTo: (corner: CleakerCorner) => void;
   /** Move the brand mark independently of the QR. */
@@ -128,12 +158,33 @@ export type CleakerQrMenuProps = {
   onViewChange?: (view: 'home' | 'position') => void;
   /** Sign out, as a small icon under the settings gear (instead of a button in the card's content). */
   onSignOut?: () => void;
+  /** Search (GRO-37): an icon at the top of the card's column, above the settings gear; opens the shell's search. */
+  onSearch?: () => void;
   /**
    * `menu` (default): a floating, measured card in a corner.
    * `page`: the same card as page content — same chrome, same spacing —
    * not fixed, not dragged, height hugs its contents.
+   * `center`: a floating card held at the optical centre of the visible viewport (visualViewport, safe margins),
+   * re-centred whenever its size or the viewport changes, until the person drags it.
+   * 'unfolded': the namespace IS the page (Case 1): the view is drawn straight on the page surface, below the owner's top
+   * bar (which carries the way back up the tree and the docked QR). No card: no border, no backdrop, no own back row.
    */
-  placement?: 'menu' | 'page';
+  placement?: 'menu' | 'page' | 'center' | 'unfolded';
+  /**
+   * `solid` (default): the theme's opaque background. `glass`: the theme-reactive glass (glassSurface(theme).glass),
+   * so a panel that grows out of a glass card over media keeps the same atmosphere.
+   */
+  surface?: 'solid' | 'glass';
+  /**
+   * Where the panel grows from (read live, on open and on close): the card or element it replaces. When given (and
+   * motion is allowed), the panel opens as one continuous morph from this box to its own (MOTION_CARD), and closes
+   * back into it when `closing` turns true, calling `onExited` once it is there.
+   */
+  morphFrom?: () => QrMenuMorphRect | null;
+  /** The owner asked to close: run the exit (back into `morphFrom`) and then call `onExited`. */
+  closing?: boolean;
+  /** The exit finished (or there was nothing to animate): the owner may unmount now. */
+  onExited?: () => void;
 };
 
 export default function CleakerQrMenu({
@@ -143,6 +194,7 @@ export default function CleakerQrMenu({
   onDraftChange,
   onUseNamespace,
   showNamespaceForm = true,
+  initialView,
   corner,
   onMoveTo,
   onMoveBrand,
@@ -163,9 +215,27 @@ export default function CleakerQrMenu({
   settingsExtra,
   view: viewProp,
   onViewChange,
+  section,
+  floatingMark = false,
   onSignOut,
+  onSearch,
   placement = 'menu',
+  surface = 'solid',
+  morphFrom,
+  closing = false,
+  onExited,
 }: CleakerQrMenuProps) {
+  const theme = useTheme();
+  const glass = React.useMemo(() => (surface === 'glass' ? glassSurface(theme) : null), [surface, theme]);
+  // Origin morph: 'hold' = painted at the origin box (geometry writes wait), 'run' = transitioning to the panel's box
+  // (writes retarget the transition), 'exit' = going back into the origin box (writes wait). null = native.
+  const morphRef = useRef<null | 'hold' | 'run' | 'exit'>(null);
+  const morphTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const morphRafRef = useRef(0);
+  const morphFromRef = useRef(morphFrom);
+  morphFromRef.current = morphFrom;
+  const onExitedRef = useRef(onExited);
+  onExitedRef.current = onExited;
   const brand = layout?.brand ?? null;
   const coupled = placeMarks({
     identity: corner,
@@ -177,7 +247,15 @@ export default function CleakerQrMenu({
   const narrow = useNarrowBars();
   const title = positionTitle ?? 'QR.Position';
   const settings = settingsLabel ?? 'QR settings';
-  const embedded = placement === 'page';
+  const unfolded = placement === 'unfolded';
+  const showPositionSection = section !== 'themes';
+  const showThemesSection = section !== 'position';
+  const embedded = placement === 'page' || unfolded;
+  const centered = placement === 'center';
+  const centeredRef = useRef(centered);
+  centeredRef.current = centered;
+  // centre placement: once the person drags the panel, it stays where they left it (only kept inside the viewport)
+  const userMovedRef = useRef(false);
   const [rowMode, setRowMode] = useKeysRowMode();
   const panelId = nodeId ?? GUI_QR_ID;
   const posId = positionNodeId ?? GUI_QR_POSITION_ID;
@@ -190,7 +268,7 @@ export default function CleakerQrMenu({
   };
   const hasForm = Boolean(onUseNamespace && onDraftChange);
   const hasBars = Boolean(bars && bars.length > 0 && onChooseBar);
-  const [ownView, setOwnView] = useState<'home' | 'position'>(() => (showNamespaceForm && hasForm ? 'position' : 'home'));
+  const [ownView, setOwnView] = useState<'home' | 'position'>(() => initialView ?? (showNamespaceForm && hasForm ? 'position' : 'home'));
   const view = viewProp ?? ownView;
   const setView = (next: 'home' | 'position') => { setOwnView(next); onViewChange?.(next); };
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -206,6 +284,7 @@ export default function CleakerQrMenu({
   const offsetRef = useRef(offset);
   offsetRef.current = offset;
   const anchorRef = useRef<{ qrX: number; top: number } | null>(null);
+  const centerGlideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef(0);
   const targetRef = useRef<{ w: number; h: number } | null>(null);
   const springWRef = useRef({ x: 0, v: 0 });
@@ -251,7 +330,22 @@ export default function CleakerQrMenu({
     const rowHalf = rowEl ? rowEl.getBoundingClientRect().width / 2 : 0;
     const margin = Math.min(placed.w / 2, Math.max(48, qrHalf, rowHalf) + air);
     const headerShift = Math.max(-placed.w / 2 + margin, Math.min(placed.w / 2 - margin, C - mid));
-    if (commit && paper) {
+    const holdGeometry = morphRef.current === 'hold' || morphRef.current === 'exit';
+    if (commit && paper && holdGeometry) {
+      writeShift(paper, placed.qrShiftX ?? 0, placed.qrShiftY ?? 0, headerShift);
+    } else if (commit && paper) {
+      // Centred panel, already open and settled: glide to the new optical centre when its size or the viewport
+      // changes (no jump). Not during the origin morph, a drag, or the size spring (which moves it frame by frame).
+      if (centeredRef.current && boxRef.current && !morphRef.current && !drag.current.active
+        && settledRef.current && !rafRef.current && !prefersReducedMotion()) {
+        paper.style.transition = 'left 220ms cubic-bezier(0.2, 0, 0, 1), top 220ms cubic-bezier(0.2, 0, 0, 1)';
+        if (centerGlideTimerRef.current) clearTimeout(centerGlideTimerRef.current);
+        centerGlideTimerRef.current = setTimeout(() => {
+          centerGlideTimerRef.current = null;
+          const p = paperRef.current;
+          if (p && !morphRef.current && !drag.current.active) p.style.transition = '';
+        }, 260);
+      }
       // Write geometry in the same turn as --qr-header-shift so the header
       // never lags a frame behind the paper (that slip moved Keys mid-open).
       paper.style.position = 'fixed';
@@ -266,6 +360,34 @@ export default function CleakerQrMenu({
 
   const placeSize = (w: number, h: number, commit = true) => {
     if (embedded) return boxRef.current;
+    if (centeredRef.current) {
+      // Centred in the visible viewport: the size is capped to the visible area minus the safe margins on every side,
+      // and the box is placed at the optical centre (never anchored to the top it first opened at, so growing content
+      // such as an error message re-centres instead of sinking and clipping at the bottom).
+      const vp = readVisibleViewport();
+      const pad = centerPad(vp.width);
+      const cw = Math.min(w, Math.max(0, vp.width - pad * 2));
+      const ch = Math.min(h, Math.max(0, vp.height - pad * 2));
+      let left: number;
+      let top: number;
+      const cur = boxRef.current;
+      if (!userMovedRef.current || !cur) {
+        ({ left, top } = opticalCenterBox({ w: cw, h: ch }, vp, pad));
+      } else {
+        // dragged by the person: keep its centre, only push it back inside the safe area if it no longer fits
+        left = cur.left + cur.w / 2 - cw / 2;
+        top = cur.top + cur.h / 2 - ch / 2;
+        const minX = vp.left + pad;
+        const maxX = vp.left + vp.width - cw - pad;
+        const minY = vp.top + pad;
+        const maxY = vp.top + vp.height - ch - pad;
+        left = maxX < minX ? minX : Math.max(minX, Math.min(maxX, left));
+        top = maxY < minY ? minY : Math.max(minY, Math.min(maxY, top));
+        left = Math.round(left);
+        top = Math.round(top);
+      }
+      return finishPlace({ left, top, w: cw, h: ch, qrShiftX: 0, qrShiftY: 0 }, left + cw / 2, commit);
+    }
     const bounds = readMenuBounds();
     const availW = Math.max(0, bounds.right - bounds.left);
     const availH = Math.max(0, bounds.bottom - bounds.top);
@@ -366,7 +488,12 @@ export default function CleakerQrMenu({
 
   const goTo = (target: { w: number; h: number }, instant: boolean) => {
     const bounds = readMenuBounds();
-    const tw = {
+    const vpC = centeredRef.current ? readVisibleViewport() : null;
+    const padC = vpC ? centerPad(vpC.width) : 0;
+    const tw = vpC ? {
+      w: Math.min(target.w, Math.max(0, vpC.width - padC * 2)),
+      h: Math.min(target.h, Math.max(0, vpC.height - padC * 2)),
+    } : {
       w: Math.min(target.w, Math.max(0, bounds.right - bounds.left)),
       h: Math.min(target.h, Math.max(0, bounds.bottom - bounds.top)),
     };
@@ -446,6 +573,11 @@ export default function CleakerQrMenu({
     requestMeasureRef.current(!boxRef.current);
   }, [widthCap, view, corner]);
 
+  // centred: a view change (home <-> settings) starts at the top of the panel's own scroll
+  useLayoutEffect(() => {
+    if (centeredRef.current && bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [view]);
+
   useLayoutEffect(() => {
     const body = bodyRef.current;
     if (!body) return undefined;
@@ -461,6 +593,7 @@ export default function CleakerQrMenu({
     window.addEventListener('resize', onWin);
     window.addEventListener('orientationchange', onWin);
     visualViewport?.addEventListener('resize', onWin);
+    visualViewport?.addEventListener('scroll', onWin);
 
     // Follow the bars as they animate: observe their boxes and keep
     // re-fitting on rAF until the bound has settled, so the panel never
@@ -513,20 +646,118 @@ export default function CleakerQrMenu({
       : null;
     barMo?.observe(document.body, { childList: true, subtree: true });
 
+    // Content growth that adds no node (an error line wrapping, a font loading, the keyboard squeezing the panel):
+    // watch the body's children for size changes and re-measure, so a centred panel re-centres on its new height.
+    const contentRo = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => { if (!drag.current.active) requestMeasureRef.current(false); })
+      : null;
+    const watchContent = () => {
+      if (!contentRo) return;
+      contentRo.disconnect();
+      contentRo.observe(body);
+      Array.from(body.children).forEach((child) => contentRo.observe(child));
+    };
+    watchContent();
+    const contentMo = typeof MutationObserver !== 'undefined' ? new MutationObserver(watchContent) : null;
+    contentMo?.observe(body, { childList: true, subtree: true, characterData: true });
+
     return () => {
       mo?.disconnect();
+      contentRo?.disconnect();
+      contentMo?.disconnect();
       barMo?.disconnect();
       barRo?.disconnect();
       if (boundsRaf) cancelAnimationFrame(boundsRaf);
       window.removeEventListener('resize', onWin);
       window.removeEventListener('orientationchange', onWin);
       visualViewport?.removeEventListener('resize', onWin);
+      visualViewport?.removeEventListener('scroll', onWin);
     };
   }, []);
 
   useEffect(() => () => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
   }, []);
+
+  // ── Origin morph (open): from the card's box to the panel's, one continuous motion (MOTION_CARD) ──
+  // Runs after the first measure (above), still before the first paint: the panel is first painted AT the origin box,
+  // then transitions to the box CleakerQrMenu measured. No transform anywhere (the wrapper's `fixed` stays the
+  // window's); only the Paper's own left/top/width/height/radius move, then are handed back to the native placement.
+  const clearMorphTimers = () => {
+    if (morphTimerRef.current) { clearTimeout(morphTimerRef.current); morphTimerRef.current = null; }
+    if (morphRafRef.current) { cancelAnimationFrame(morphRafRef.current); morphRafRef.current = 0; }
+  };
+  const writeRect = (paper: HTMLElement, r: { left: number; top: number; width: number; height: number }, radius?: string) => {
+    paper.style.position = 'fixed';
+    paper.style.left = `${r.left}px`;
+    paper.style.top = `${r.top}px`;
+    paper.style.width = `${r.width}px`;
+    paper.style.height = `${r.height}px`;
+    if (radius !== undefined) paper.style.borderRadius = radius;
+  };
+  useLayoutEffect(() => {
+    if (embedded || !morphFromRef.current || prefersReducedMotion()) return undefined;
+    const paper = paperRef.current;
+    const target = boxRef.current;
+    const from = morphFromRef.current();
+    if (!paper || !target || !from) return undefined;
+    const restRadius = getComputedStyle(paper).borderRadius || '12px';
+    morphRef.current = 'hold';
+    markMotion(false);
+    paper.style.transition = 'none';
+    paper.setAttribute('data-qr-morph', 'enter-from');
+    writeRect(paper, from, from.borderRadius ?? restRadius);
+    void paper.offsetWidth; // commit the origin box so the next change transitions from it
+    morphRafRef.current = requestAnimationFrame(() => {
+      morphRafRef.current = 0;
+      if (morphRef.current !== 'hold') return;
+      const cur = boxRef.current ?? target;
+      morphRef.current = 'run';
+      const t = `${MOTION_CARD.enter}ms ${MOTION_CARD.ease}`;
+      paper.style.transition = ['left', 'top', 'width', 'height', 'border-radius'].map((p) => `${p} ${t}`).join(', ');
+      paper.setAttribute('data-qr-morph', 'enter');
+      writeRect(paper, { left: cur.left + offsetRef.current.x, top: cur.top + offsetRef.current.y, width: cur.w, height: cur.h }, restRadius);
+      morphTimerRef.current = setTimeout(() => {
+        morphTimerRef.current = null;
+        if (morphRef.current !== 'run') return;
+        // settled: hand the geometry back to the native placement (resize/expand, drag) with no trace of the morph
+        morphRef.current = null;
+        paper.style.transition = '';
+        paper.style.borderRadius = '';
+        paper.removeAttribute('data-qr-morph');
+        const now = boxRef.current;
+        if (now) applyBoxRef.current(now.w, now.h, true);
+        if (!rafRef.current) markMotion(true);
+        requestMeasureRef.current(false);
+      }, MOTION_CARD.contentDelay + MOTION_CARD.contentIn > MOTION_CARD.enter ? MOTION_CARD.contentDelay + MOTION_CARD.contentIn + 20 : MOTION_CARD.enter + 20);
+    });
+    return clearMorphTimers;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── Origin morph (close): content fades out while the Paper goes back into the origin box, then onExited ──
+  useEffect(() => {
+    if (!closing) return undefined;
+    const paper = paperRef.current;
+    const to = morphFromRef.current?.() ?? null;
+    if (embedded || !paper || !to || prefersReducedMotion()) {
+      clearMorphTimers();
+      morphRef.current = null;
+      onExitedRef.current?.();
+      return undefined;
+    }
+    clearMorphTimers();
+    if (drag.current.active) { drag.current.active = false; setDragging(false); }
+    morphRef.current = 'exit';
+    markMotion(false);
+    const t = `${MOTION_CARD.exit}ms ${MOTION_CARD.exitEase}`;
+    paper.style.transition = ['left', 'top', 'width', 'height', 'border-radius'].map((p) => `${p} ${t}`).join(', ');
+    paper.setAttribute('data-qr-morph', 'exit');
+    writeRect(paper, to, to.borderRadius ?? getComputedStyle(paper).borderRadius);
+    const timer = setTimeout(() => onExitedRef.current?.(), MOTION_CARD.exit + 20);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closing]);
 
   const clampActiveDrag = () => {
     if (!drag.current.active) return;
@@ -543,11 +774,18 @@ export default function CleakerQrMenu({
     // Fit against the live bounds, then rebase C onto this dragged box so the
     // header is not pinned to the pre-drag axis (that lag is what Sui saw).
     const mid0 = desired.left + desired.w / 2;
-    const placed = fitMenuCard({
-      ...desired,
-      bounds: readMenuBounds(),
-      qrCenterX: mid0 + frozen,
-    });
+    let placed: ReturnType<typeof fitMenuCard>;
+    if (centeredRef.current) {
+      const vp = readVisibleViewport();
+      const pad = centerPad(vp.width);
+      placed = fitMenuCard({ ...desired, bounds: { left: vp.left + pad, top: vp.top + pad, right: vp.left + vp.width - pad, bottom: vp.top + vp.height - pad, hasBars: false }, qrCenterX: mid0 + frozen });
+    } else {
+      placed = fitMenuCard({
+        ...desired,
+        bounds: readMenuBounds(),
+        qrCenterX: mid0 + frozen,
+      });
+    }
     const mid = placed.left + placed.w / 2;
     if (anchorRef.current) {
       anchorRef.current = { qrX: mid + frozen, top: placed.top };
@@ -587,6 +825,7 @@ export default function CleakerQrMenu({
 
   const onDragStart = (event: React.PointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
+    if (morphRef.current) return; // mid-morph: the panel is not a rigid body yet
     const target = event.target as HTMLElement;
     if (target.closest('button, input, a, textarea, label, [data-no-drag], [data-cleaker-full], [role="button"], [data-dock-avatar], [data-dock-item], [contenteditable="true"]')) return;
     let node: HTMLElement | null = target;
@@ -639,12 +878,18 @@ export default function CleakerQrMenu({
     const dx = offsetRef.current.x;
     const dy = offsetRef.current.y;
     if (dx || dy) {
+      if (centeredRef.current) userMovedRef.current = true;
       const cur = boxRef.current;
       if (cur) {
         const parked = { ...cur, left: cur.left + dx, top: cur.top + dy };
-        const next = clampRectToBounds(parked, readMenuBounds());
-        const adx = next.left - cur.left;
-        const ady = next.top - cur.top;
+        let next: ReturnType<typeof clampRectToBounds>;
+        if (centeredRef.current) {
+          const vp = readVisibleViewport();
+          const pad = centerPad(vp.width);
+          next = clampRectToBounds(parked, { left: vp.left + pad, top: vp.top + pad, right: vp.left + vp.width - pad, bottom: vp.top + vp.height - pad, hasBars: false });
+        } else {
+          next = clampRectToBounds(parked, readMenuBounds());
+        }
         boxRef.current = next;
         setBox(next);
         const paper = paperRef.current;
@@ -693,19 +938,51 @@ export default function CleakerQrMenu({
         flexDirection: 'column',
         alignItems: 'stretch',
         boxSizing: 'border-box',
-        bgcolor: 'background.default',
-        backgroundImage: 'none',
-        border: '1px solid',
-        borderColor: 'divider',
-        boxShadow: 'none',
+        ...(glass ? {
+          bgcolor: glass.glass.bgcolor,
+          backgroundImage: 'none',
+          backdropFilter: glass.glass.backdropFilter,
+          WebkitBackdropFilter: glass.glass.WebkitBackdropFilter,
+          border: glass.glass.border,
+          boxShadow: glass.glass.boxShadow,
+          color: glass.glass.color,
+        } : {
+          bgcolor: 'background.default',
+          backgroundImage: 'none',
+          border: '1px solid',
+          borderColor: 'divider',
+          boxShadow: 'none',
+        }),
         borderRadius: '12px',
         cursor: embedded ? 'default' : (dragging ? 'grabbing' : 'grab'),
         userSelect: embedded ? 'auto' : 'none',
-        touchAction: embedded ? 'auto' : 'none',
+        // centred on phones: vertical pans scroll the panel's own content instead of being swallowed by the drag
+        touchAction: embedded ? 'auto' : (centered ? 'pan-y' : 'none'),
+        ...(centered && !embedded ? {
+          maxWidth: 'calc(100vw - 24px)',
+          maxHeight: 'calc(100dvh - 24px)',
+        } : {}),
         transition: dragging ? 'none' : undefined,
+        ...(unfolded ? {
+          // the page surface itself: no card around the view
+          width: '100%',
+          minWidth: 0,
+          maxWidth: '100%',
+          overflow: 'visible',
+          bgcolor: 'transparent',
+          border: 'none',
+          borderRadius: 0,
+        } : {}),
         '& [data-qr-anchor], & [data-identity-row]': { transition: 'none' },
+        // origin morph: the content waits for the container (in), and leaves first (out)
+        '&[data-qr-morph="enter-from"] > *': { opacity: 0, transition: 'none' },
+        '&[data-qr-morph="enter"] > *': { opacity: 1, transition: `opacity ${MOTION_CARD.contentIn}ms ${MOTION_CARD.ease} ${MOTION_CARD.contentDelay}ms` },
+        '&[data-qr-morph="exit"]': { pointerEvents: 'none' },
+        '&[data-qr-morph="exit"] > *': { opacity: 0, transition: `opacity ${MOTION_CARD.contentOut}ms ${MOTION_CARD.exitEase}` },
       }}
-      data-cleaker-panel=""
+      data-cleaker-surface={surface}
+      data-cleaker-panel={unfolded ? undefined : ''}
+      data-cleaker-unfolded={unfolded ? '' : undefined}
       data-cleaker-placement={placement}
       data-cleaker-drag={embedded ? undefined : ''}
       data-menu-motion={settled ? 'settled' : 'busy'}
@@ -735,6 +1012,22 @@ export default function CleakerQrMenu({
             sx={iconBtnSx()}
           >
             <Icon name="close" fontSize="1.25rem" />
+          </Box>
+        ) : null}
+        {view === 'home' && onSearch ? (
+          <Box
+            component="button"
+            type="button"
+            aria-label="Search"
+            title="Search (⌘K)"
+            onClick={onSearch}
+            data-cleaker-search=""
+            data-no-drag=""
+            data-gui-node-id={panelId + '.search'}
+            data-gui-component="search"
+            sx={iconBtnSx()}
+          >
+            <Icon name="search" fontSize="1.25rem" />
           </Box>
         ) : null}
         {view === 'home' ? (
@@ -790,6 +1083,19 @@ export default function CleakerQrMenu({
           minHeight: 0,
           alignItems: 'center',
           overflow: 'hidden',
+          // centred: when the content is taller than the visible viewport allows, the body scrolls inside the glass
+          // (the rounded border stays), so error messages, the sign-in fields and .themes are never clipped.
+          ...(centered ? {
+            overflowY: 'auto',
+            overflowX: 'hidden',
+            overscrollBehavior: 'contain',
+            WebkitOverflowScrolling: 'touch',
+            scrollbarWidth: 'thin',
+            scrollbarColor: 'rgba(128,128,128,0.4) transparent',
+            '&::-webkit-scrollbar': { width: 6 },
+            '&::-webkit-scrollbar-thumb': { backgroundColor: 'rgba(128,128,128,0.4)', borderRadius: 3 },
+            '&::-webkit-scrollbar-track': { background: 'transparent' },
+          } : {}),
           ...(view === 'home' ? {
             // Collapsed: no reserved tree slot. Bottom air is a rem token
             // slightly larger than pt (0.75 spacing = 6px; 0.75rem = 12px).
@@ -799,9 +1105,9 @@ export default function CleakerQrMenu({
               pb: `${CARD_MARGIN - 1}px`,
             },
             '& > *': {
-              flex: '1 1 auto',
-              minHeight: 0,
-              maxHeight: '100%',
+              flex: centered ? '0 0 auto' : '1 1 auto',
+              minHeight: centered ? 'min-content' : 0,
+              maxHeight: centered ? 'none' : '100%',
               width: '100%',
               display: 'flex',
               flexDirection: 'column',
@@ -810,14 +1116,14 @@ export default function CleakerQrMenu({
           } : {}),
         }}
       >
-      {view === 'position' ? (
+      {view === 'position' && !unfolded ? (
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 28 }}>
-          {/* Back mirrors the close button: the same corner inset, on the left edge; the title stays centred. */}
+          {/* Back mirrors the close button: the same corner inset, on the left edge; the title stays centred. Only the
+              arrow: going back is going up the tree, it needs no word (and no tooltip). */}
           <Box
             component="button"
             type="button"
             aria-label="Back"
-            title="Back"
             onClick={() => setView('home')}
             data-cleaker-back=""
             data-no-drag=""
@@ -863,12 +1169,12 @@ export default function CleakerQrMenu({
             </Box>
           )}
         </>
-      ) : (
+      ) : showPositionSection ? (
         <Box data-gui-node-id={posId} data-gui-value={corner}>
           <PositionGrid
             identity={identityAt}
             brand={brand ? brandAt : null}
-            bars={{ top: modeOf('top') !== 'off', left: modeOf('left') !== 'off', right: modeOf('right') !== 'off' }}
+            bars={floatingMark ? { top: false, left: false, right: false } : { top: modeOf('top') !== 'off', left: modeOf('left') !== 'off', right: modeOf('right') !== 'off' }}
             narrow={narrow}
             barModes={{ top: modeOf('top'), left: modeOf('left'), right: modeOf('right'), bottom: modeOf('bottom') }}
             brandLabel={brand?.label}
@@ -881,8 +1187,8 @@ export default function CleakerQrMenu({
             nextBarMode={nextBarMode}
           />
         </Box>
-      )}
-      {view === 'position' ? (
+      ) : null}
+      {view === 'position' && showPositionSection ? (
         <Box
           data-no-drag=""
           sx={{
@@ -1002,7 +1308,7 @@ export default function CleakerQrMenu({
         )}
         </Box>
       ) : null}
-      {view === 'position' ? (
+      {view === 'position' && showThemesSection ? (
         <>
           <ThemeSettingsSection />
           {settingsExtra}

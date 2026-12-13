@@ -76,6 +76,53 @@ export function liveBarInset(side: 'left' | 'right' | 'top' | 'bottom'): number 
 }
 
 /** Content-area bounds: live bar boxes first, then --gui-inset-*, then the viewport pad if there are no bars. */
+/** The part of the window the person actually sees: the visual viewport (mobile browser bars, pinch zoom, the
+ *  on-screen keyboard shrink and shift it), in layout-viewport coordinates so it matches `position: fixed`. */
+export type VisibleViewport = { left: number; top: number; width: number; height: number };
+
+export function readVisibleViewport(): VisibleViewport {
+  if (typeof window === 'undefined') return { left: 0, top: 0, width: 0, height: 0 };
+  const layoutW = window.innerWidth || document.documentElement.clientWidth;
+  const layoutH = window.innerHeight || document.documentElement.clientHeight;
+  const vv = window.visualViewport;
+  if (!vv || !(vv.width > 0) || !(vv.height > 0)) return { left: 0, top: 0, width: layoutW, height: layoutH };
+  // Pinch zoom also shrinks the visual viewport; a centred panel should not chase the zoom, only the layout.
+  if (vv.scale && Math.abs(vv.scale - 1) > 0.01) return { left: 0, top: 0, width: layoutW, height: layoutH };
+  return { left: vv.offsetLeft || 0, top: vv.offsetTop || 0, width: vv.width, height: vv.height };
+}
+
+/** Safe margin around a centred panel: 12px on phones, 16px otherwise. */
+export function centerPad(vw: number): number {
+  return vw < 480 ? 12 : 16;
+}
+
+/** Optical centre: with generous room the panel sits slightly above the geometric middle (46% of the free space
+ *  above it, 54% below), which the eye reads as centred; the more the room tightens, the closer it eases to the
+ *  geometric middle, and it never crosses the safe margin. */
+export const OPTICAL_CENTER = 0.46;
+
+export function opticalCenterBox(size: { w: number; h: number }, vp: VisibleViewport = readVisibleViewport(), pad = centerPad(vp.width)): { left: number; top: number } {
+  const freeX = vp.width - size.w;
+  const freeY = vp.height - size.h;
+  let left = vp.left + freeX / 2;
+  const minX = vp.left + pad;
+  const maxX = vp.left + vp.width - size.w - pad;
+  left = maxX < minX ? minX : Math.max(minX, Math.min(maxX, left));
+  let top: number;
+  if (freeY > pad * 2) {
+    // full optical lift while there is plenty of room (>= 25% of the height free), easing to 50% as room runs out
+    const roomy = Math.max(0, Math.min(1, (freeY - pad * 2) / Math.max(1, vp.height * 0.25 - pad * 2)));
+    const frac = 0.5 - (0.5 - OPTICAL_CENTER) * roomy;
+    top = vp.top + freeY * frac;
+  } else {
+    top = vp.top + freeY / 2;
+  }
+  const minY = vp.top + pad;
+  const maxY = vp.top + vp.height - size.h - pad;
+  top = maxY < minY ? minY : Math.max(minY, Math.min(maxY, top));
+  return { left: Math.round(left), top: Math.round(top) };
+}
+
 export function readMenuBounds(edgePad = MENU_EDGE_PAD_PX): MenuBounds {
   if (typeof window === 'undefined') {
     return { left: 0, top: 0, right: 0, bottom: 0, hasBars: false };
@@ -379,12 +426,8 @@ export function measureMenuClone(body: HTMLElement, paper: HTMLElement, maxWidth
   const root = paper.getRootNode();
   (typeof ShadowRoot !== 'undefined' && root instanceof ShadowRoot ? root : document.body).appendChild(host);
   const r = clone.getBoundingClientRect();
-  // Width 100% children (the tree, the login column) do not expand a
-  // max-content clone, so the action row can overflow and get clipped
-  // unless we count it. Air covers dock scale (~0.48 of a node) and the
-  // 2px+1px focus ring, measured from visible contours, in theme rem.
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const air = 0.5 * rem;
+  // Width 100% children (the tree, the login column) do not expand a max-content clone, so the action row can overflow
+  // and get clipped unless it is counted.
   const csBody = getComputedStyle(clone);
   const pad = (parseFloat(csBody.paddingLeft) || 0) + (parseFloat(csBody.paddingRight) || 0);
   let inner = 0;

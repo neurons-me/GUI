@@ -56,21 +56,35 @@ setActiveNamespaceRoot(DEMO_NAMESPACE);
 
 type DoorArgs = { namespace: string; brand: string };
 
-const Root = ({ namespace = '', brand = 'Storybook' }: DoorArgs) => (
-  <Theme>
-    <ConnectionSeamsContext.Provider value={demoNamespaceSeams}>
-      <SeedSessionProvider transportOrigin={PAGE_ORIGIN} sessionBackend="cleaker" fetchImpl={demoNamespaceFetch}>
-        <Namespace
-          namespaceSource="address"
-          cleakerEndpoint={PAGE_ORIGIN}
-          netgetMonadOrigin={PAGE_ORIGIN}
-          initialNamespace={namespace || undefined}
-          brand={brand ? { label: brand } : undefined}
-        />
-      </SeedSessionProvider>
-    </ConnectionSeamsContext.Provider>
-  </Theme>
-);
+// The door serves the namespace's landing at its own root route ("/"), and the bare landing (the QR alone, then push to
+// open the Username) only exists there. The preview iframe is /iframe.html, so while this story is shown the page's path
+// is the door's root (restored on leave); the perimeter then names the namespace, not the iframe's address.
+function useDoorAtRoot() {
+  React.useLayoutEffect(() => {
+    const { pathname, search, hash } = window.location;
+    window.history.replaceState(window.history.state, '', '/');
+    return () => window.history.replaceState(window.history.state, '', pathname + search + hash);
+  }, []);
+}
+
+const Root = ({ namespace = '', brand = '' }: DoorArgs) => {
+  useDoorAtRoot();
+  return (
+    <Theme>
+      <ConnectionSeamsContext.Provider value={demoNamespaceSeams}>
+        <SeedSessionProvider transportOrigin={PAGE_ORIGIN} sessionBackend="cleaker" fetchImpl={demoNamespaceFetch}>
+          <Namespace
+            namespaceSource="address"
+            cleakerEndpoint={PAGE_ORIGIN}
+            netgetMonadOrigin={PAGE_ORIGIN}
+            initialNamespace={namespace || undefined}
+            brand={brand ? { label: brand } : undefined}
+          />
+        </SeedSessionProvider>
+      </ConnectionSeamsContext.Provider>
+    </Theme>
+  );
+};
 
 const meta = {
   title: 'Getting Started/Namespace',
@@ -87,16 +101,16 @@ export default meta;
 //   3 · a site without .GUI (any page)       -> CleakerOnAnyPage (Cleaker's bars + the namespace's routes over the page)
 export const Default: StoryObj<typeof meta> = {
   name: '1 · Namespace only (simulated door)',
-  args: { namespace: '', brand: 'Storybook' },
+  args: { namespace: '', brand: '' },
   argTypes: {
     namespace: { control: 'text', description: 'Another namespace than the one this page answers for (cleaker.me at localhost:6006) turns this into example 2: the site brand, and that namespace beside the QR.' },
-    brand: { control: 'text', description: "the site's brand; shown only when the namespace is not this page" },
+    brand: { control: 'text', description: "the site's brand; shown only when the namespace is not this page. Empty on the namespace's own page: with a brand the bare landing (the QR alone) does not start." },
   },
   render: (args) => <Root {...(args as DoorArgs)} />,
   parameters: {
     docs: {
       description: {
-        story: 'Simulated: a demo door at this page\'s own origin answers as the namespace `namespace`. Type another namespace (cleaker.me) and the shell becomes example 2: the site\'s brand plus that namespace. The real case is a page served by the namespace\'s own door; see packages/GUI/docs/Namespace.md.',
+        story: 'Simulated: a demo door at this page\'s own origin answers as the namespace `namespace`. Type another namespace (cleaker.me) and a brand and the shell becomes example 2: the site\'s brand plus that namespace. The QR is the new QR.me: three tiers (the perimeter recessed, the QR slab above it, the `.me` at the apex), no `.me` button under it, and the gray path tucked under the slab. Press it: it sinks and squeezes the perimeter outward, then expands and opens the Username (press again to go back); the pencil on the label edits the whole address. Settings (the gear) enters a node: here the page IS the namespace, so QR.Position and .themes unfold into the viewport, a top bar with the bare arrow up the tree and the QR docked beside it, and the node on the page below (Escape or the arrow climbs back to the QR alone). With a brand (example 2) the same view stays in the compact floating card. Dark and light: the Mode toolbar. The real case is a page served by the namespace\'s own door; see packages/GUI/docs/Namespace.md.',
       },
     },
   },

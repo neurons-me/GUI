@@ -16,8 +16,9 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
 import { Box } from '@/gui/Atoms';
-import { panelPositionFor } from './CleakerQrMenu';
-import { isMenuBoundsChrome } from './menuSize';
+import { morphRectOf, panelPositionFor } from './CleakerQrMenu';
+import { prefersReducedMotion } from '@/gui/Theme/motion';
+import { isMenuBoundsChrome, opticalCenterBox, readVisibleViewport, centerPad } from './menuSize';
 import { CleakerIdentityMenu, CornerQrMenu, CornerSession } from './CleakerCornerGui';
 import { useCornerNamespace, type CornerProbeState } from './useCornerNamespace';
 import { BarBrandCell, QrBadge } from '@/gui/Layout/Position/Position';
@@ -72,6 +73,21 @@ export type CleakerMarkProps = {
    * Draw the mark yourself instead of the bar badge (a QR.me on a card, say). The panel then opens over that element,
    * its QR on the element's centre, kept inside the window.
    */
+  /** Optional square size in px (defaults to the 48px bar cell + RAIL_BADGE_SIZE QR). */
+  size?: number;
+  /** Where the opened panel sits when using `trigger` ('anchor' over the trigger, or 'center' in the viewport). */
+  placement?: 'anchor' | 'center';
+  /** Notifies the host when the QR.me panel opens or closes (e.g. so a card can swap into the panel). */
+  onOpenChange?: (open: boolean) => void;
+  /**
+   * The element the panel grows out of (a card on the page, say). With it, the panel opens as one continuous morph
+   * from this element's live box and radius to the panel (MOTION_CARD), and closes back into it before unmounting;
+   * `onOpenChange(false)` fires only once the panel is back in place, so the host can show the element again with
+   * no jump. Without it (bars, corners), opening and closing are as before.
+   */
+  originRef?: React.RefObject<HTMLElement | null>;
+  /** The panel's surface: `solid` (default) or the theme-reactive `glass` (glassSurface), to match a glass origin. */
+  surface?: 'solid' | 'glass';
   trigger?: (t: CleakerMarkTrigger) => React.ReactNode;
   'data-gui-node-id'?: string;
 };
@@ -86,6 +102,18 @@ function overTrigger(el: HTMLElement | null): Record<string, number> | null {
   return { top: Math.max(8, r.top), left };
 }
 
+const PANEL_REST_H = 288;
+// Where the centred panel rests before CleakerQrMenu measures it (placement="center"): the optical centre of the
+// visible viewport, the same formula CleakerQrMenu keeps reactively afterwards, so the first paint is already there.
+function centeredInViewport(): Record<string, number> {
+  const vp = readVisibleViewport();
+  const pad = centerPad(vp.width);
+  const w = Math.min(PANEL_REST_W, Math.max(0, vp.width - pad * 2));
+  const h = Math.min(PANEL_REST_H, Math.max(0, vp.height - pad * 2));
+  const { left, top } = opticalCenterBox({ w, h }, vp, pad);
+  return { top, left };
+}
+
 export default function CleakerMark({
   namespace: authorNamespace,
   corner,
@@ -97,6 +125,11 @@ export default function CleakerMark({
   username,
   storage: storageProp,
   probe = defaultProbe,
+  size,
+  placement = 'anchor',
+  onOpenChange,
+  originRef,
+  surface = 'solid',
   trigger,
   'data-gui-node-id': nodeId = 'GUI.window.layout.marks.identity',
 }: CleakerMarkProps) {
@@ -126,16 +159,48 @@ export default function CleakerMark({
   const statusText = probeState === 'ok' ? `${namespace} answered` : probeState === 'off' ? `${namespace} did not answer` : probeState === 'checking' ? `asking ${namespace}…` : undefined;
   const qrStatus = QR_STATUS[probeState];
   const identityQr = { value, username, status: qrStatus, statusLabel: statusText, perimeterLabel: label, perimeterRootLabel: namespace ?? undefined };
-  const close = () => setOpen(false);
+  const openRef = React.useRef(false);
+  const onOpenChangeRef = React.useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+  const setPanelOpen = React.useCallback((value: boolean) => {
+    if (value === openRef.current) return;
+    openRef.current = value;
+    setOpen(value);
+    onOpenChangeRef.current?.(value);
+  }, []);
+  // Closing back into the origin: the panel runs its exit first, then reports onExited (CleakerQrMenu).
+  const [closing, setClosing] = React.useState(false);
+  const closingRef = React.useRef(false);
+  const morphFrom = React.useCallback(() => morphRectOf(originRef?.current ?? null), [originRef]);
+  const morphs = Boolean(originRef);
+  const close = () => {
+    if (!openRef.current || closingRef.current) return;
+    if (morphs && originRef?.current && !prefersReducedMotion()) {
+      closingRef.current = true;
+      setClosing(true);
+      return;
+    }
+    setPanelOpen(false);
+  };
+  const onExited = React.useCallback(() => {
+    closingRef.current = false;
+    setClosing(false);
+    setPanelOpen(false);
+  }, [setPanelOpen]);
   // A route of the namespace (wallet, profile, …) opens over the page, as in the corner (CleakerCornerGui): never a new tab.
   const [openRoute, setOpenRoute] = React.useState<string | null>(null);
   const goRoute = React.useCallback((route: string) => setOpenRoute(route), []);
   const closeRoute = React.useCallback(() => setOpenRoute(null), []);
   const toggle = () => {
-    if (!open) { setDraft(namespace ?? ''); if (trigger) setOver(overTrigger(cellRef.current)); }
-    setOpen((o) => !o);
+    if (openRef.current) { close(); return; }
+    setDraft(namespace ?? '');
+    if (placement === 'center') setOver(centeredInViewport());
+    else if (trigger) setOver(overTrigger(cellRef.current));
+    closingRef.current = false;
+    setClosing(false);
+    setPanelOpen(true);
   };
-  const position = trigger && over ? over : panelPositionFor(slot, corner);
+  const position = (placement === 'center' || trigger) && over ? over : panelPositionFor(slot, corner);
   // a page-drawn trigger may sit in a transformed / clipped box (a card): the panel goes to <body>, so `fixed` is the window's
   const portal = (node: React.ReactElement) => (trigger && typeof document !== 'undefined' ? createPortal(node, document.body) : node);
 
@@ -152,9 +217,9 @@ export default function CleakerMark({
         title={label}
         data-cleaker-qr={value}
         data-gui-node-id={nodeId}
-        sx={{ width: 48, height: 48, minWidth: 48, flex: 'none' }}
+        sx={{ width: size ?? 48, height: size ?? 48, minWidth: size ?? 48, ...(size ? { p: 0 } : {}), flex: 'none' }}
       >
-        <QrBadge {...identityQr} clickFlip={false} hoverFlip={false} cursor="pointer" />
+        <QrBadge {...identityQr} {...(size ? { size } : {})} clickFlip={false} hoverFlip={false} cursor="pointer" />
       </BarBrandCell>
       )}
       {open && portal(
@@ -180,6 +245,11 @@ export default function CleakerMark({
               otherCorner={brand ? brandCorner : null}
               onClose={close}
               layout={{ address: label, brand: brand ?? undefined }}
+              surface={surface}
+              placement={placement === 'center' ? 'center' : 'menu'}
+              morphFrom={morphs ? morphFrom : undefined}
+              closing={closing}
+              onExited={onExited}
             >
               <CleakerIdentityMenu
                 namespace={namespace}

@@ -30,7 +30,9 @@ export function startGridOverlay(): () => void {
   const layer = document.createElement('div');
   layer.id = OVERLAY_ID;
   layer.setAttribute('aria-hidden', 'true');
-  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:1990;overflow:visible;';
+  // Above the Cleaker QR menu / corner panels, which portal to <body> at z-index 2147483000: at 1990 the
+  // outlines were painted but hidden behind that modal, so the grid looked like it caught nothing.
+  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483001;overflow:visible;';
   document.body.appendChild(layer);
 
   const boxes: HTMLDivElement[] = [];

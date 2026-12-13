@@ -356,7 +356,10 @@ export const RouterProvider: React.FC<{ children?: ReactNode }> = ({ children })
   // react-router-dom v7: the v6-era future flags (v7_startTransition,
   // v7_relativeSplatPath) opted into behavior that's just the default now
   // -- BrowserRouterProps no longer has a `future` prop for them at all.
-  return inRouter ? <>{children}</> : <BrowserRouter>{children}</BrowserRouter>;
+  // useTransitions={false}: a navigation commits now, not as a transition. v7 wraps every navigation in startTransition,
+  // and React entangles it with any transition still pending (the session provider commits its state in transitions):
+  // signed in, a sidebar link changed the URL but the routes never followed (GRO-33).
+  return inRouter ? <>{children}</> : <BrowserRouter useTransitions={false}>{children}</BrowserRouter>;
 };
 
 export default RouterProvider;

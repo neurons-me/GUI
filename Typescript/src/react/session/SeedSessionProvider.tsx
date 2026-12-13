@@ -470,7 +470,7 @@ async function openExistingNamespace(
       if (opts.hasLocalVault === false) {
         throw new SeedSessionContextError(
           'INVALID_CLAIM',
-          "This browser has no saved key for that identity on this address (browser storage is separate for each address, such as cleaker.me and www.cleaker.me), so this sign-in tried the identity derived from your name and secret, and it is not the registered one. Sign in at the address where you created it, or use Recover Account here.",
+          "Couldn't verify that account on this browser. Check your secret or use Recover Account.",
         );
       }
       throw new SeedSessionContextError(

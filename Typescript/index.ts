@@ -71,6 +71,7 @@ export {
   isMarkCorner,
   LeftBarPosition,
   MARK_CORNERS,
+  markDisclosure,
   marksInBars,
   placeMarks,
   QrBadge,
@@ -81,7 +82,7 @@ export {
   UnlessLeftBarExpanded,
   useNarrowBars,
 } from '@/gui/Layout/Position/Position';
-export type { MarkCorner, MarkSlot, MarksPlacement } from '@/gui/Layout/Position/Position';
+export type { MarkCorner, MarkSlot, MarksPlacement, MarkBarState, MarkDisclosureMode, MarkDisclosure } from '@/gui/Layout/Position/Position';
 // The person's QR as one mark for a .GUI page's own bar: the badge and, on click, Cleaker's own panel (CleakerQrMenu).
 // The page places it (placeMarks, from the person's corner: readQrMePosition / writeQrMePosition).
 export { default as CleakerMark } from '@/gui/All.This/Cleaker/Corner/CleakerMark';
@@ -91,7 +92,8 @@ export { NamespaceRoutePanel } from '@/gui/Layout/Position/NamespaceRoute';
 // Where you are, drawn once: root (namespace or site host) + path, a ▾ per declared level (Address-Design.md).
 export { default as Address, ADDRESS } from '@/gui/Layout/Position/Address';
 export type { AddressProps, AddressPart, AddressLevel, AddressLevelItem } from '@/gui/Layout/Position/Address';
-export { routeParts, routeLevel, linksLevel } from '@/gui/Layout/Position/addressLevels';
+export { routeParts, routeLevel, linksLevel, levelSiblings, activeLevelIndex, routeLeftBarElements, resolveRoutePath } from '@/gui/Layout/Position/addressLevels';
+export type { DeclaredRoute, LevelSibling, RouteLeftBarElement } from '@/gui/Layout/Position/addressLevels';
 export type { NamespaceRouteItem, NamespaceRouteProps } from '@/gui/Layout/Position/NamespaceRoute';
 export { default as TabViews } from '@/gui/Layout/Stage/TabViews/TabViews';
 export type { TabViewsProps, TabViewsItem } from '@/gui/Layout/Stage/TabViews/TabViews';
@@ -265,6 +267,10 @@ export { GuiThemes } from '@/gui/Theme/utils/catalog';
 export { default as ThemeLauncher } from '@/gui/Theme/Launcher/ThemeLauncher';
 export { default as OverlaySwatch } from '@/gui/Theme/OverlaySwatch/OverlaySwatch';
 export type { OverlaySwatchProps, OverlaySwatchChange, OverlaySwatchPosition } from '@/gui/Theme/OverlaySwatch/OverlaySwatch.types';
+// A surface over media that follows the active Theme: hero scrim (overlayBg), glass, brand accent, ink.
+export { glassSurface, ensureContrast, GLASS_BACKDROP, GLASS_RADIUS, GLASS_INK_MIN_CONTRAST, GLASS_MUTED_MIN_CONTRAST, GLASS_ACCENT_MIN_CONTRAST } from '@/gui/Theme/glassSurface';
+export type { GlassSurface, GlassStyle } from '@/gui/Theme/glassSurface';
+export { useGlassSurface } from '@/gui/Theme/useGlassSurface';
 export { Channel, StreamStage } from '@/gui/Twitch';
 export { LLMS } from '@/gui/LLMS';
 export type { LLMSProps, LLMSOp, LLMSNode, LLMSEdge, LLMSGraphModel, LLMSExplain, LLMSExplainInput, LLMSPart, LLMSLabels } from '@/gui/LLMS';

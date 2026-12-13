@@ -1,0 +1,89 @@
+// namespaceRoutes.ts — GRO-39: the namespace view's ONE declared route table (Address-Design.md, section 11).
+//
+// Every navigation surface of the namespace's shell reads this table through addressLevels.ts (levelSiblings): the
+// parts and ▾ of GUI.Address (up + the active part's level), the docked QR's vertical capsule (railview) and the
+// LeftBar (expanded) -- the lateral axis -- so there is no second list anywhere.
+//
+//   - the identity's own pages (/keychain, /wallet, /profile, /contacts): their own set (group 'identity') at the top
+//     level, with the labels and icons the QR's capsule draws;
+//   - the .GUI branch (/.gui, a branch without a page of its own that leads to /.gui/position) and its nodes
+//     (/.gui/position, /.gui/themes): the Settings level walked from the QR (group 'gui' at the top level);
+//   - the rest of the document's pages, as the document declares them; its top-level pages are the site's set
+//     (group 'site') so they never mix with the identity's.
+// Pure: no React, no window.
+import type { DeclaredRoute, LevelSibling } from '@/gui/Layout/Position/addressLevels';
+import { activeLevelIndex, levelSiblings } from '@/gui/Layout/Position/addressLevels';
+
+export const GUI_BRANCH = '/.gui';
+export type GuiNodeDecl = { id: string; label: string; icon: string };
+export type PersonalDecl = { id: string; label: string; to: string; icon: string };
+
+const clean = (p: string) => '/' + String(p || '').replace(/^\/+/, '').replace(/\/+$/, '');
+const depth = (p: string) => clean(p).split('/').filter(Boolean).length;
+
+/** The route of a .GUI node (`position` -> `/.gui/position`). */
+export const guiNodeRoute = (id: string) => GUI_BRANCH + '/' + id;
+/** The .GUI node a path is (`/.gui/themes` -> `themes`), or null. */
+export function guiNodeOf(path: string, nodes: readonly GuiNodeDecl[]): string | null {
+  const p = clean(path);
+  if (p === GUI_BRANCH) return nodes[0]?.id ?? null;
+  if (!p.startsWith(GUI_BRANCH + '/')) return null;
+  const id = p.slice(GUI_BRANCH.length + 1).split('/')[0];
+  return nodes.some((n) => n.id === id) ? id : null;
+}
+
+/** The namespace view's table: the document's pages + the identity's pages + the .GUI branch, one list. */
+export function namespaceDeclaredRoutes(
+  documentRoutes: readonly DeclaredRoute[],
+  personal: readonly PersonalDecl[],
+  guiNodes: readonly GuiNodeDecl[],
+): DeclaredRoute[] {
+  const own = new Map(personal.map((e) => [clean(e.to), e] as const));
+  const out: DeclaredRoute[] = [];
+  const seen = new Set<string>();
+  for (const r of documentRoutes) {
+    const route = clean(r.route);
+    if (route === '/' || seen.has(route) || route === GUI_BRANCH || route.startsWith(GUI_BRANCH + '/')) continue;
+    seen.add(route);
+    const p = own.get(route);
+    out.push(p
+      ? { ...r, route, label: p.label, icon: p.icon, group: 'identity' }
+      : { ...r, route, ...(depth(route) === 1 ? { group: 'site' } : null) });
+  }
+  for (const p of personal) {
+    const route = clean(p.to);
+    if (seen.has(route)) continue;
+    seen.add(route);
+    out.push({ route, label: p.label, icon: p.icon, group: 'identity' });
+  }
+  if (guiNodes.length) {
+    out.push({ route: GUI_BRANCH, label: '.GUI', icon: 'settings', href: guiNodeRoute(guiNodes[0].id), group: 'gui' });
+    for (const n of guiNodes) out.push({ route: guiNodeRoute(n.id), label: n.label, icon: n.icon });
+  }
+  return out;
+}
+
+/**
+ * What the docked QR's vertical capsule lists (railview), the lateral axis: the siblings of the active level (exactly
+ * the active part's ▾). On the namespace's own landing (or a path with no declared level) the QR's root level is the
+ * identity's own pages, none of them current. `up`: the parent the bare ← climbs to (null at the top level).
+ */
+export function qrCapsuleLevel(
+  routes: readonly DeclaredRoute[],
+  pathname: string,
+  options: { landing?: boolean } = {},
+): { siblings: LevelSibling[]; at: number; up: string | null } {
+  const at = options.landing ? -1 : activeLevelIndex(routes, pathname);
+  const level = at < 0 ? null : levelSiblings(routes, pathname, at);
+  if (!level) {
+    const top = routes
+      .filter((r) => r.group === 'identity' && depth(r.route) === 1)
+      .map((r) => ({ text: r.label || clean(r.route).slice(1), href: r.href ? clean(r.href) : clean(r.route), route: clean(r.route), current: false, ...(r.icon !== undefined ? { icon: r.icon } : {}) }));
+    return { siblings: top, at: -1, up: null };
+  }
+  if (at === 0) return { siblings: level, at, up: null };
+  const segs = clean(pathname).split('/').filter(Boolean);
+  const parent = '/' + segs.slice(0, at).join('/');
+  const branch = routes.find((r) => clean(r.route) === parent && r.href);
+  return { siblings: level, at, up: branch ? clean(branch.href!) : parent };
+}

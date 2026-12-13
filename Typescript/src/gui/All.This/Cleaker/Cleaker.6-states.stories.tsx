@@ -10,7 +10,7 @@
 // Flow (Cleaker.0-presentation) is the walk through these states by clicking.
 // These pin each one so it can be looked at on its own. Only the network is
 // replaced (ConnectionSeams, see storyMocks.ts). The QR is the real connect QR
-// (avatarSrc and hoverFlip stay as QRConnect already passes them).
+// (QRConnect passes its own props: a pressable slab that does not flip).
 import * as React from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import Theme from '@/gui/Theme/Theme';

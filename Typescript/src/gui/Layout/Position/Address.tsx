@@ -21,6 +21,7 @@ import ButtonBase from '@mui/material/ButtonBase';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import { Box } from '@/gui/Atoms';
+import { normalizeRoute, useHoverRoute } from '@/gui-internals/Contexts/LeftSidebarContext';
 
 /** One part of the address as drawn. `href` absent or null: this page (the current part). */
 /**
@@ -80,10 +81,56 @@ const CHEVRON = (
 );
 
 let menuSeq = 0;
-function LevelMenu({ label, items, onNavigate, links = false }: { label: string; items: AddressLevel; onNavigate?: AddressProps['onNavigate']; links?: boolean }) {
+// Every ▾ and every entry of its menu is a .GUI node (GRO-39): <address>.level.<part>, <address>.level.<part>.<entry>.
+const entrySlug = (text: string) => String(text || '').trim().toLowerCase().replace(/^\.+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'entry';
+function LevelMenu({ label, items, onNavigate, links = false, nodeId }: { label: string; items: AddressLevel; onNavigate?: AddressProps['onNavigate']; links?: boolean; nodeId?: string }) {
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
+  // Inside a strip of its own (the docked QR's GUI.Address pill, GRO-39) the menu drops clear of the strip's edge -- below it,
+  // or above it when the strip sits in the lower half -- never over the pill. Elsewhere: just under the ▾.
+  const [drop, setDrop] = React.useState<{ gap: number; up: boolean }>({ gap: 4, up: false });
+  const openAt = (el: HTMLElement) => {
+    const host = el.closest('[data-qr-capsule-address]');
+    if (host && typeof window !== 'undefined') {
+      const h = host.getBoundingClientRect();
+      const c = el.getBoundingClientRect();
+      const up = h.top + h.height / 2 > window.innerHeight / 2;
+      setDrop({ gap: Math.max(4, Math.round((up ? c.top - h.top : h.bottom - c.bottom) + 6)), up });
+    } else setDrop({ gap: 4, up: false });
+    setAnchor(el);
+  };
   const id = React.useMemo(() => `gui-address-level-${++menuSeq}`, []);
-  const close = () => setAnchor(null);
+  // cross-highlight with the sidebar: hovering/focusing an entry lights the sidebar entry that leads to the same route
+  const { hoveredRoute, setHoveredRoute } = useHoverRoute();
+  // what THIS menu set (an entry hovered or focused): leaving the list clears only that, never a hover a capsule icon has
+  // just set (the pointer enters the icon before the list's mouseleave fires)
+  const mine = React.useRef<string | null>(null);
+  const latest = React.useRef<string | null>(null);
+  latest.current = hoveredRoute;
+  const setMine = (href: string) => { mine.current = normalizeRoute(href); setHoveredRoute(href); };
+  const clearHover = () => {
+    const was = mine.current;
+    mine.current = null;
+    if (!was) return;
+    // after the pointer's other events ran: a capsule icon entered a moment ago owns the hover now
+    setTimeout(() => { if (latest.current === was) setHoveredRoute(null); }, 0);
+  };
+  // Inside the docked QR's address strip (GRO-39) the menu lets the pointer through to the capsule beside it, so pointing
+  // at a capsule icon lights the matching row (and the reverse); a press outside the menu still closes it.
+  const inCapsule = !!anchor?.closest('[data-qr-capsule-address]');
+  const paperRef = React.useRef<HTMLElement | null>(null);
+  React.useEffect(() => {
+    if (!anchor || !inCapsule) return undefined;
+    const onDown = (e: PointerEvent) => {
+      const path = e.composedPath();
+      if (paperRef.current && path.includes(paperRef.current)) return;
+      if (path.includes(anchor)) return; // the ▾ toggles itself
+      setAnchor(null); setHoveredRoute(null);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [anchor, inCapsule, setHoveredRoute]);
+  const close = () => { setAnchor(null); clearHover(); };
+  React.useEffect(() => () => setHoveredRoute(null), [setHoveredRoute]);
   // the namespace's level is the person's open links, not pages
   const name = links ? `Your links (${label})` : `Pages at the same level as ${label}`;
   return (
@@ -95,7 +142,9 @@ function LevelMenu({ label, items, onNavigate, links = false }: { label: string;
         aria-expanded={anchor ? 'true' : 'false'}
         aria-controls={anchor ? id : undefined}
         data-address-level={label}
-        onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
+        data-gui-node-id={nodeId}
+        data-gui-component="address-level"
+        onClick={(e) => { if (anchor) setAnchor(null); else openAt(e.currentTarget); }}
         sx={{
           color: 'text.secondary', p: 0, ml: `${ADDRESS.chevron.mlPx}px`, mr: `${ADDRESS.chevron.mrPx}px`,
           width: ADDRESS.chevron.width, minWidth: ADDRESS.chevron.width, height: 12, borderRadius: 1, flexShrink: 0, overflow: 'visible',
@@ -112,9 +161,10 @@ function LevelMenu({ label, items, onNavigate, links = false }: { label: string;
         open={!!anchor}
         onClose={close}
         marginThreshold={8}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-        slotProps={{ list: { 'aria-label': name, dense: true }, paper: { sx: { mt: 0.5, minWidth: 200, maxWidth: 'calc(100vw - 16px)' } } } as any}
+        {...(inCapsule ? { disableEnforceFocus: true, disableScrollLock: true } : null)}
+        anchorOrigin={{ vertical: drop.up ? 'top' : 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: drop.up ? 'bottom' : 'top', horizontal: 'left' }}
+        slotProps={{ list: { 'aria-label': name, dense: true, 'data-address-level-menu': label, ...(nodeId ? { 'data-gui-node-id': nodeId + '.menu' } : null), onMouseLeave: clearHover, onBlur: (e: React.FocusEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) clearHover(); } }, root: inCapsule ? { style: { pointerEvents: 'none' } } : undefined, backdrop: inCapsule ? { style: { pointerEvents: 'none' } } : undefined, paper: { ref: paperRef, sx: { ...(inCapsule ? { pointerEvents: 'auto' } : null), ...(drop.up ? { mt: (-drop.gap) + 'px' } : { mt: drop.gap + 'px' }), minWidth: 200, maxWidth: 'calc(100vw - 16px)' } } } as any}
       >
         {items.map((it) => (
           <MenuItem
@@ -122,13 +172,18 @@ function LevelMenu({ label, items, onNavigate, links = false }: { label: string;
             {...(it.href && !it.onSelect ? { component: 'a', href: it.href } : {})}
             selected={!!it.current}
             aria-current={it.current ? 'page' : undefined}
+            data-address-level-item={it.text}
+            data-hover-synced={it.href && hoveredRoute && normalizeRoute(it.href) === hoveredRoute ? 'true' : undefined}
+            {...(nodeId ? { 'data-gui-node-id': nodeId + '.' + entrySlug(it.text) } : null)}
             title={it.title}
+            onMouseEnter={it.href ? () => setMine(it.href!) : undefined}
+            onFocus={it.href ? () => setMine(it.href!) : undefined}
             onClick={(e: React.MouseEvent) => {
               close();
               if (it.onSelect) { e.preventDefault(); it.onSelect(); return; }
               if (it.href && onNavigate && onNavigate(it.href, e) !== false) e.preventDefault();
             }}
-            sx={{ fontFamily: MONO, fontSize: 13, minHeight: 36, gap: 1, color: it.current ? 'text.primary' : 'text.secondary', fontWeight: it.current ? 700 : 400, whiteSpace: 'normal' }}
+            sx={{ '&[data-hover-synced="true"]': { bgcolor: 'action.hover' }, fontFamily: MONO, fontSize: 13, minHeight: 36, gap: 1, color: it.current ? 'text.primary' : 'text.secondary', fontWeight: it.current ? 700 : 400, whiteSpace: 'normal' }}
           >
             <Box component="span" aria-hidden="true" sx={{ width: 8, flexShrink: 0, color: 'primary.main' }}>{it.current ? '•' : ''}</Box>
             {it.text}
@@ -197,7 +252,7 @@ export default function Address({ root, parts = [], levelOf, onNavigate, hideRoo
     nodes.push(
       <Box key={`part${i}`} component="span" data-address-part={isRoot ? 'root' : String(i - 1)} data-address-fragment={p.fragment ? '' : undefined} sx={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0, ...(isRoot && rootHide ? rootHide : null) }}>
         {body}
-        {level && level.length ? <LevelMenu label={p.text} items={level} onNavigate={onNavigate} links={isRoot && root.kind === 'namespace'} /> : null}
+        {level && level.length ? <LevelMenu label={p.text} items={level} onNavigate={onNavigate} links={isRoot && root.kind === 'namespace'} nodeId={nodeId + '.level.' + (isRoot ? 'root' : String(i - 1))} /> : null}
       </Box>,
     );
   });

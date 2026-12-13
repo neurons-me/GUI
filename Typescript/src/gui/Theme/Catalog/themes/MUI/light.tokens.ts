@@ -6,7 +6,7 @@ const lightTokens = {
   "color": {
     "primary": {
       "$type": "color",
-      "$value": "#0a3a42"
+      "$value": "#1565c0"
     },
     "secondary": {
       "$type": "color",

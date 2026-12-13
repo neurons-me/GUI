@@ -2,7 +2,7 @@
 // When a brandCorner is declared the two are independent, but they never share a cell: a collision jumps the other
 // mark by the same opposition rule (`opposingCorner`).
 import assert from 'node:assert/strict';
-import { MARK_CORNERS, arrangeMove, cornerOfSlot, evictMarkCorner, honorsMarkCorner, opposingCorner, placeMarks, resolveMarkCorners, slotEdge, slotForCorner, type MarkCorner } from '../src/gui/Layout/Position/placeMarks';
+import { MARK_CORNERS, arrangeMove, cornerOfSlot, evictMarkCorner, honorsMarkCorner, opposingCorner, placeMarks, resolveMarkCorners, slotEdge, slotForCorner, markDisclosure, type MarkCorner } from '../src/gui/Layout/Position/placeMarks';
 
 const both = { top: true, left: true };
 const wide = (identity: MarkCorner, bars = both, brand = true) => placeMarks({ identity, bars, brand });
@@ -251,3 +251,43 @@ assert.equal(
   null,
 );
 console.log('arrangeMove: ok');
+
+// markDisclosure: both marks open their content by the same rule (Address-Design.md §10)
+const mode = (slot: Parameters<typeof markDisclosure>[0], bars: Parameters<typeof markDisclosure>[1] = {}, narrow = false) =>
+  markDisclosure(slot, bars, narrow).mode;
+// expanded, wide: a mark in a sidebar cell discloses in the sidebar
+for (const slot of ['left.brand', 'left.footer'] as const) assert.equal(mode(slot, { left: 'expanded' }), 'sidebar', slot);
+for (const slot of ['right.brand', 'right.footer'] as const) assert.equal(mode(slot, { right: 'expanded' }), 'sidebar', slot);
+// the other edge's state does not count
+assert.equal(mode('left.brand', { left: 'rail', right: 'expanded' }), 'popover');
+assert.equal(mode('right.brand', { left: 'expanded', right: 'off' }), 'popover');
+// rail, off, missing state: the mark's own ▾ / card
+for (const left of ['rail', 'off', undefined] as const) {
+  assert.equal(mode('left.brand', { left }), 'popover', String(left));
+  assert.equal(mode('left.footer', { left }), 'popover', String(left));
+}
+// narrow: popover even with an expanded sidebar
+assert.equal(mode('left.brand', { left: 'expanded' }, true), 'popover');
+assert.equal(mode('right.footer', { right: 'expanded' }, true), 'popover');
+// top bar, floats, the corner QR: popover
+for (const slot of ['top.start', 'top.end'] as const) assert.equal(mode(slot, { left: 'expanded', right: 'expanded' }), 'popover', slot);
+for (const c of MARK_CORNERS) assert.equal(mode(`float:\${c}`, { left: 'expanded', right: 'expanded' }), 'popover', c);
+assert.equal(mode('corner', { left: 'expanded' }), 'popover');
+assert.deepEqual(markDisclosure('corner', {}), { mode: 'popover', edge: 'none', anchor: null });
+assert.deepEqual(markDisclosure('none', { left: 'expanded' }), { mode: 'none', edge: 'none', anchor: null });
+// edge and anchor
+assert.deepEqual(markDisclosure('left.footer', { left: 'expanded' }), { mode: 'sidebar', edge: 'left', anchor: 'bottom-left' });
+assert.deepEqual(markDisclosure('top.end', {}), { mode: 'popover', edge: 'right', anchor: 'top-right' });
+assert.deepEqual(markDisclosure('float:bottom-right', {}), { mode: 'popover', edge: 'right', anchor: 'bottom-right' });
+assert.deepEqual(markDisclosure('float:bottom-left', {}), { mode: 'popover', edge: 'left', anchor: 'bottom-left' });
+// through placeMarks: top + left bars, QR top-right → brand in left.brand; no left bar → brand in top.start
+{
+  const withLeft = placeMarks({ identity: 'top-right', bars: { top: true, left: true } });
+  assert.equal(withLeft.brand, 'left.brand');
+  assert.equal(mode(withLeft.brand, { left: 'expanded' }), 'sidebar');
+  assert.equal(mode(withLeft.brand, { left: 'rail' }), 'popover');
+  const noLeft = placeMarks({ identity: 'top-right', bars: { top: true, left: false } });
+  assert.equal(noLeft.brand, 'top.start');
+  assert.equal(mode(noLeft.brand, { left: 'off' }), 'popover');
+}
+console.log('markDisclosure: ok');

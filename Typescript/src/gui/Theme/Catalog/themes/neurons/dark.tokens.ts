@@ -6,11 +6,11 @@ const darkTokens = {
   "color": {
     "primary": {
       "$type": "color",
-      "$value": "#90caf9"
+      "$value": "#4fd1c5"
     },
     "secondary": {
       "$type": "color",
-      "$value": "#4fd1c5"
+      "$value": "#90caf9"
     },
     "icon": {
       "$type": "color",
@@ -47,10 +47,10 @@ const darkTokens = {
       "strong": { "$type": "color", "$value": "#16222a" }
     },
     "blur": {
-      "light": { "$type": "color", "$value": "rgba(34, 83, 70, 0.55);" },
+      "light": { "$type": "color", "$value": "rgba(34, 83, 70, 0.55)" },
       "medium": { "$type": "color", "$value": "rgba(34, 83, 70, 0.69)" },
-      "heavy": { "$type": "color", "$value": "rgba(21, 27, 25, 0.89);" },
-      "all": { "$type": "color", "$value": "rgba(31, 38, 36, 0.98);" }
+      "heavy": { "$type": "color", "$value": "rgba(21, 27, 25, 0.89)" },
+      "all": { "$type": "color", "$value": "rgba(31, 38, 36, 0.98)" }
     }
   },
   "semantic": {

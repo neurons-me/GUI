@@ -36,6 +36,7 @@ export default function SearchField({
   ariaLabel = 'Search',
   onExpandedChange,
   collapsedSize = 40,
+  defaultExpanded = false,
   maxResults = 6,
   resultsMode = 'dropdown',
   className,
@@ -43,7 +44,7 @@ export default function SearchField({
   'data-gui-node-id': dataGuiNodeId = 'SearchField',
   'data-gui-component': dataGuiComponent = 'SearchField',
 }: SearchFieldProps) {
-  const [expanded, setExpanded] = React.useState(false);
+  const [expanded, setExpanded] = React.useState(defaultExpanded);
   const [focused, setFocused] = React.useState(false);
   const [activeIndex, setActiveIndex] = React.useState(0);
   const inputRef = React.useRef<HTMLInputElement>(null);

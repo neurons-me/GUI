@@ -9,6 +9,7 @@ import { RunMe } from '@/runtime/run-me';
 import { Typography } from '@/gui/Atoms';
 import { Hero, Stack } from '@/gui/Molecules';
 import { BarBrandCell, MARK_CORNERS, QrBadge, SiteBrand, type MarkCorner } from './Position';
+import { markDisclosure, placeMarks, type MarkBarState, type MarkSlot } from './placeMarks';
 
 // PUBLIC, reproducible test seed for this story only: not an identity, grants no authority.
 // Passing it explicitly keeps the identity the same on every .me: up to 4.5.0 a seedless new ME() generated + persisted a random
@@ -70,3 +71,54 @@ export const PersonTopLeft: Story = { args: { identityCorner: 'top-left' } };
 export const PersonTopRight: Story = { args: { identityCorner: 'top-right' } };
 export const PersonBottomLeft: Story = { args: { identityCorner: 'bottom-left' } };
 export const NoUsername: Story = { args: { identityCorner: 'top-left', username: '' } };
+
+// Symmetric disclosure (Address-Design.md §10): both marks, the brand with its Address and the person's QR.me, open
+// their content by the same rule (`markDisclosure`). The left sidebar is `expanded`, a `rail` or `off`; the QR sits at
+// top-right, so the brand takes top-left (`left.brand`, or `top.start` when there is no left sidebar).
+const BAR_STATES: readonly MarkBarState[] = ['expanded', 'rail', 'off'];
+const SIBLINGS = ['Docs', 'Demos', 'Syntax'];
+
+function MarkLine({ name, slot, bars }: { name: string; slot: MarkSlot; bars: { left?: MarkBarState; right?: MarkBarState } }) {
+  const d = markDisclosure(slot, bars);
+  return (
+    <Typography variant="body2" component="div" sx={{ fontFamily: 'monospace' }}>
+      {name}: {slot} → {d.mode}
+      {d.mode === 'popover' ? ` @ ${d.anchor ?? 'corner'}` : ''}
+    </Typography>
+  );
+}
+
+function DisclosureByBarState() {
+  return (
+    <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} sx={{ p: 3 }} alignItems="stretch">
+      {BAR_STATES.map((left) => {
+        const placed = placeMarks({ identity: 'top-right', bars: { top: true, left: left !== 'off' }, brand: true });
+        const bars = { left };
+        const brand = markDisclosure(placed.brand, bars);
+        return (
+          <Stack key={left} spacing={1} sx={{ flex: 1, p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+            <Typography variant="h6">left sidebar: {left}</Typography>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <SiteBrand label="Neurons" href="#" />
+              <Typography variant="body2" component="span" sx={{ fontFamily: 'monospace' }}>
+                neurons.me / business{brand.mode === 'popover' ? ' ▾' : ''}
+              </Typography>
+              <span style={{ flex: 1 }} />
+              <QrBadge value="https://cleaker.me/" status="confirmed" clickFlip={false} hoverFlip={false} />
+            </Stack>
+            {left === 'expanded' && (
+              <Stack spacing={0.5}>
+                {SIBLINGS.map((s) => <Typography key={s} variant="body2">{s}</Typography>)}
+              </Stack>
+            )}
+            {left === 'rail' && <Typography variant="body2" color="text.secondary">▪ ▪ ▪ (icons only)</Typography>}
+            <MarkLine name="brand + Address" slot={placed.brand} bars={bars} />
+            <MarkLine name="QR.me" slot={placed.identity} bars={bars} />
+          </Stack>
+        );
+      })}
+    </Stack>
+  );
+}
+
+export const SymmetricDisclosure: Story = { render: () => <DisclosureByBarState /> };

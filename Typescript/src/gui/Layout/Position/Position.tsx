@@ -177,13 +177,13 @@ export const BarBrandCell = React.forwardRef<HTMLElement, PositionProps>(functio
   return <Box ref={ref} {...rest} sx={withSx(BRAND_CELL_SX, sx as BoxProps['sx'])} />;
 });
 
-export { placeMarks, isMarkCorner, MARK_CORNERS, cornerOfSlot, opposingCorner, resolveMarkCorners, slotEdge, slotForCorner, honorsMarkCorner, evictMarkCorner, arrangeMove } from './placeMarks';
+export { placeMarks, isMarkCorner, MARK_CORNERS, cornerOfSlot, opposingCorner, resolveMarkCorners, slotEdge, slotForCorner, honorsMarkCorner, evictMarkCorner, arrangeMove, markDisclosure } from './placeMarks';
 export { default as PositionGrid } from './PositionGrid';
 export { positionSlotChrome, contrastRatio, SLOT_CONTRAST_MIN } from './positionSlotChrome';
 export { readBrandPosition, writeBrandPosition, readQrMePosition, writeQrMePosition } from './qrMePosition';
 export { splitPosition, atWhere, whoLines } from './positionText';
 export type { PositionParts, WhoLines } from './positionText';
-export type { MarkCorner, MarkSlot, MarksPlacement } from './placeMarks';
+export type { MarkCorner, MarkSlot, MarksPlacement, MarkBarState, MarkDisclosureMode, MarkDisclosure } from './placeMarks';
 
 /** Whether the bars are in their narrow layout (under 600px: the left bar is a drawer), as the bars themselves decide. */
 export function useNarrowBars(): boolean {
@@ -498,7 +498,8 @@ export type SiteBrandProps = {
   label: string;
   href?: string | null;
   to?: string | null;
-  logo?: string | null;
+  /** An image URL (string), or a React node (e.g. an inline <svg fill="currentColor">) painted with the theme's primary colour. */
+  logo?: string | React.ReactNode | null;
   icon?: string | null;
   glyph?: string | null;
   compact?: boolean;
@@ -539,7 +540,7 @@ export const SiteBrand = React.forwardRef<HTMLElement, SiteBrandProps>(function 
     setIconHref(svg ? svgElementFaviconHref(svg as SVGSVGElement, fg) : null);
   }, [icon, logo, fg]);
   const faviconHref = React.useMemo(() => {
-    if (logo) return logo;
+    if (typeof logo === 'string' && logo) return logo;
     if (icon && iconHref) return iconHref;
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(brandFaviconSvg(glyph || initial, { fg, bg }))}`;
   }, [logo, icon, iconHref, glyph, initial, fg, bg]);
@@ -564,7 +565,19 @@ export const SiteBrand = React.forwardRef<HTMLElement, SiteBrandProps>(function 
     borderColor: 'divider',
     boxSizing: 'border-box' as const,
   } : null;
-  const mark = logo ? (
+  const nodeLogo = logo && typeof logo !== 'string' ? logo : null;
+  const mark = nodeLogo ? (
+    <Box
+      component="span"
+      aria-hidden
+      data-gui-node-id="GUI.window.layout.bars.brand.logo"
+      sx={face
+        ? { ...face, color: fg, p: 0.5, '& > svg': { width: '100%', height: '100%', display: 'block' } }
+        : { width: 28, height: 28, flex: 'none', color: fg, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', '& > svg': { width: '100%', height: '100%', display: 'block' } }}
+    >
+      {nodeLogo}
+    </Box>
+  ) : typeof logo === 'string' && logo ? (
     <Box component="img" src={logo} alt="" sx={face ? { ...face, objectFit: 'contain', p: 0.5 } : { width: 28, height: 28, objectFit: 'contain', flex: 'none' }} />
   ) : icon ? (
     face ? <Box sx={face}><Icon name={icon} fontSize={Math.round(RAIL_BADGE_SIZE * 0.62)} /></Box> : <Icon name={icon} fontSize={28} />

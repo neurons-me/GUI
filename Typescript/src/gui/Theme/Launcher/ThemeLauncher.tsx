@@ -511,7 +511,10 @@ export function ThemeSettingsSection({ nodeId = 'GUI.window.layout.marks.identit
             display: 'flex', alignItems: 'center', justifyContent: 'center', width: NODE_SIZE, height: NODE_SIZE, boxSizing: 'border-box', p: 0,
             border: '1px solid', borderColor: opts.on ? 'primary.main' : 'divider', borderRadius: 1, textDecoration: 'none',
             bgcolor: 'background.default', color: opts.on ? 'primary.main' : 'inherit', cursor: opts.anchor ? 'default' : 'pointer',
-            '&:hover': { bgcolor: 'action.hover' }, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 1 },
+            '&:hover': { bgcolor: 'action.hover' },
+            // Inside a glass panel the tiles take the panel controls' translucent fill instead of the opaque background.
+            '[data-cleaker-surface="glass"] &': { bgcolor: 'action.hover', '&:hover': { bgcolor: 'action.selected' } },
+            '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 1 },
           }}
         >
           <Icon name={icon} fontSize={NODE_ICON} />
@@ -547,9 +550,9 @@ export function ThemeSettingsSection({ nodeId = 'GUI.window.layout.marks.identit
             return (
               <TreeNode key={id || label} nodeId={`${nodeId}.catalog.${id || label}`} name={label} expanded={selected} onClick={() => { if (!selected) selectTheme(id); }}>
                 {t.badgeUrl ? (
-                  <Avatar src={t.badgeUrl} alt={label} sx={{ width: '1.625rem', height: '1.625rem', pointerEvents: 'none' }} />
+                  <Avatar src={t.badgeUrl} alt={label} sx={{ width: '2rem', height: '2rem', pointerEvents: 'none' }} />
                 ) : (
-                  <Avatar sx={{ width: '1.625rem', height: '1.625rem', typography: 'caption', pointerEvents: 'none' }}>{label[0] ?? 'T'}</Avatar>
+                  <Avatar sx={{ width: '2rem', height: '2rem', typography: 'caption', pointerEvents: 'none' }}>{label[0] ?? 'T'}</Avatar>
                 )}
               </TreeNode>
             );

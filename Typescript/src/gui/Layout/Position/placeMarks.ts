@@ -298,3 +298,38 @@ export function arrangeMove(
     ? { identity: to, brand: evicted ?? current.brand }
     : { identity: evicted ?? current.identity, brand: to };
 }
+
+/** A sidebar's state: open with its text (\`expanded\`), icons only (\`rail\`), or closed (\`off\`). A missing sidebar is \`off\`. */
+export type MarkBarState = 'expanded' | 'rail' | 'off';
+export type MarkDisclosureMode = 'sidebar' | 'popover' | 'none';
+export type MarkDisclosure = { mode: MarkDisclosureMode; edge: 'left' | 'right' | 'none'; anchor: MarkCorner | null };
+
+const SIDEBAR_SLOTS: readonly MarkSlot[] = ['left.brand', 'left.footer', 'right.brand', 'right.footer'];
+
+/**
+ * How a mark discloses its content — the same rule for both marks: the brand with its Address (its siblings, the
+ * levels' ▾) and the person's QR.me (its card: position, themes, namespace).
+ *
+ * - \`sidebar\`: the mark sits in a sidebar cell (\`left.brand\`, \`left.footer\`, \`right.brand\`, \`right.footer\`) and the
+ *   sidebar on its edge is \`expanded\` on a wide screen: its content is already there with full labels, so the mark
+ *   opens no dropdown or popover of its own (nothing is drawn twice).
+ * - \`popover\`: every other drawn state — the sidebar is a \`rail\` or \`off\`, the screen is \`narrow\`, or the mark is in
+ *   the top bar (\`top.start\`, \`top.end\`), floats (\`float:<corner>\`) or is the corner QR (\`corner\`): the full labels
+ *   are not on screen, so the mark's own ▾ or card stays active, anchored at \`anchor\`.
+ * - \`none\`: the mark is not drawn (\`slot\` is \`none\`).
+ *
+ * \`slotAt\` puts a corner in a sidebar cell whenever that sidebar exists and in \`top.start\` / \`top.end\` only when it
+ * does not, so a top-bar slot means its edge has no sidebar. Pure, like \`placeMarks\`.
+ */
+export function markDisclosure(
+  slot: MarkSlot,
+  bars: { left?: MarkBarState; right?: MarkBarState } = {},
+  narrow = false,
+): MarkDisclosure {
+  if (slot === 'none') return { mode: 'none', edge: 'none', anchor: null };
+  const edge = slotEdge(slot);
+  const anchor = slot === 'corner' ? null : cornerOfSlot(slot, 'top-left');
+  const state = edge === 'left' ? bars.left : edge === 'right' ? bars.right : undefined;
+  const inSidebar = !narrow && SIDEBAR_SLOTS.includes(slot) && state === 'expanded';
+  return { mode: inSidebar ? 'sidebar' : 'popover', edge, anchor };
+}

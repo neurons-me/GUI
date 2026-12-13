@@ -3,8 +3,10 @@ import { Box, Typography, Tooltip } from '@/gui/Atoms';
 import Icon from '@/gui/Atoms/Icon/Icon';
 import type { LeftSidebarItemProps } from './LeftSidebarLink.types';
 import { useLeftSidebar } from '@/gui-internals/Hooks';
+import { normalizeRoute, useHoverRoute } from '@/gui-internals/Contexts/LeftSidebarContext';
+import { alpha } from '@mui/material/styles';
 import { Link as RouterLink } from 'react-router-dom';
-import { LEAD_COL, LEAD_GAP, leadColSx, leadInset } from '../../leadColumn';
+import { LEAD_GAP, leadColSx, leadInset } from '../../leadColumn';
 
 const SIDEBAR_RAIL_FLYOUT_Z_INDEX = 1705;
 
@@ -23,6 +25,10 @@ const LeftSidebarLink: React.FC<LeftSidebarItemProps> = ({
 }) => {
   const { view: contextView } = useLeftSidebar();
   const view = viewProp ?? contextView;
+  // cross-highlight: an Address ▾ entry is hovered/focused on the route this link leads to
+  const { hoveredRoute } = useHoverRoute();
+  const ownRoute = normalizeRoute(to ?? href);
+  const linked = !!hoveredRoute && !!ownRoute && hoveredRoute === ownRoute;
   const [expanded, setExpanded] = useState(false);
   const hasChildren = Boolean(children);
   // An icon that is drawn art (the monad orb) rather than a glyph in a line box needs more air above and below it inside
@@ -69,6 +75,7 @@ const LeftSidebarLink: React.FC<LeftSidebarItemProps> = ({
       {...(to ? ({ to } as any) : {})}
       {...(!to && href ? ({ href } as any) : {})}
       {...(off ? ({ 'aria-disabled': true, 'data-gui-off': 'true' } as any) : {})}
+      {...(linked ? ({ 'data-gui-linked-hover': 'true' } as any) : {})}
       {...rest}
       sx={{
         display: 'flex',
@@ -78,8 +85,13 @@ const LeftSidebarLink: React.FC<LeftSidebarItemProps> = ({
         ...(roomy ? { py: view === 'rail' ? 1.35 : 1.75 } : {}),
         backgroundColor: 'transparent',
         border: '1px solid',
-        borderColor: active ? 'primary.main' : 'transparent',
-        color: active ? 'primary.main' : 'text.primary',
+        borderColor: active || linked ? 'primary.main' : 'transparent',
+        color: active || linked ? 'primary.main' : 'text.primary',
+        ...(linked ? {
+          backgroundColor: (theme: any) => alpha(theme.palette.primary.main, active ? 0.18 : 0.12),
+          boxShadow: (theme: any) => '0 0 0 1px ' + theme.palette.primary.main,
+        } : {}),
+        transition: 'background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease',
         // `off`: what this link leads to has nothing behind it right now. Dimmed, still a link: the page it
         // opens says what is missing.
         opacity: off ? 0.45 : 1,

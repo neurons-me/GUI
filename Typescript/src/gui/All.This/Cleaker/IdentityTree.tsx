@@ -32,7 +32,7 @@ import IdentityIconRow, { type PersonalEntryId } from './IdentityIconRow';
 import NodeTip from './NodeTip';
 export { NodeTip };
 import ServiceIcon from './Keys/ServiceIcons';
-import { NODE_ICON, NODE_SIZE, nodePx, remPx } from './treeMetrics';
+import { NODE_ICON, NODE_SIZE, nodePx } from './treeMetrics';
 import { rowCapacity, visibleBlock } from './identityTreePaging';
 export { rowCapacity, visibleBlock } from './identityTreePaging';
 import { ServiceKeyCard, SERVICE_KEYS_CHANGED_EVENT } from './Keys/ServiceKeysSection';
@@ -107,6 +107,11 @@ export interface IdentityTreeProps {
   facebookConnect?: { enabled: boolean; onClick: () => void; message?: string; connected?: boolean; notice?: 'expiring' | 'dead' };
   /** Live filter from the top-bar Search: matching leaves keep their ancestors; a matching branch stays whole. */
   filterQuery?: string;
+  /**
+   * The Keys / Wallet / Profile / Contacts row above the tree (default true). Off where the shell already offers those
+   * entries in its left bar (the namespace's own page, signed in), so they are not drawn twice.
+   */
+  showEntries?: boolean;
 }
 
 
@@ -324,7 +329,7 @@ export const IdentityTreeSeedCtx = React.createContext<{
   custom: CustomKeyGroup[];
 } | null>(null);
 
-export default function IdentityTree({ nodeId, username: _username, namespace, onNavigate, pageSize, reorderOnUse = false, onPathChange, access, me, pending, hide, showNamespaceKeys = false, rootNamespace, initialOpen = false, facebookConnect, filterQuery }: IdentityTreeProps) {
+export default function IdentityTree({ nodeId, username: _username, namespace, onNavigate, pageSize, reorderOnUse = false, onPathChange, access, me, pending, hide, showNamespaceKeys = false, rootNamespace, initialOpen = false, facebookConnect, filterQuery, showEntries = true }: IdentityTreeProps) {
   const fixed = pageSize ? Math.max(1, Math.floor(pageSize)) : undefined;
   const treeRef = React.useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = React.useState(0);
@@ -603,6 +608,7 @@ export default function IdentityTree({ nodeId, username: _username, namespace, o
   return (
     <MenuEditorHost.Provider value={editorHost}>
     <Box ref={treeRef} data-gui-component="IdentityTree" data-keys-row-mode={inMenu ? rowMode : undefined} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: inMenu ? '100%' : 'max-content', maxWidth: '100%', flex: inMenu ? '1 1 auto' : undefined, alignSelf: inMenu ? 'stretch' : undefined, minHeight: inMenu ? 0 : undefined, overflow: 'visible', boxSizing: 'border-box' }}>
+      {showEntries && (
       <Box
         sx={{
           // Keep its height so the tree scroller starts below this row.
@@ -624,6 +630,7 @@ export default function IdentityTree({ nodeId, username: _username, namespace, o
         unfold={{ ids: UNFOLDS, expandedId: open ? 'keys' : null, onToggle: toggleKeys, entryRef: (_id, el) => setAnchor(KEYS_ROOT)(el) }}
       />
       </Box>
+      )}
       <Box
         data-qr-scroll={inMenu ? '' : undefined}
         sx={{
@@ -886,6 +893,10 @@ function KeysLevel({ prefix }: { prefix: string }) {
             border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default', color: 'text.primary',
             cursor: c.facebookConnect.enabled ? 'pointer' : 'default', opacity: c.facebookConnect.enabled ? 1 : 0.45,
             '&:hover': c.facebookConnect.enabled ? { bgcolor: 'action.hover' } : undefined,
+            '[data-cleaker-surface="glass"] &': {
+              bgcolor: 'action.hover',
+              ...(c.facebookConnect.enabled ? { '&:hover': { bgcolor: 'action.selected' } } : {}),
+            },
           }}
         >
           Connect with Facebook
@@ -1071,6 +1082,12 @@ export const TreeNode = React.forwardRef<HTMLDivElement, {
             border: '1px', borderStyle: dashed && !expanded ? 'dashed' : 'solid', borderColor: expanded ? 'primary.main' : 'divider', borderRadius: 1,
             bgcolor: 'background.default', color: expanded ? 'primary.main' : muted ? 'text.secondary' : 'text.primary',
             cursor: 'pointer', position: 'relative', '&:hover': { bgcolor: 'action.hover', color: expanded ? 'primary.main' : 'text.primary' },
+            // On a glass panel (data-cleaker-surface="glass") the opaque node fill would punch dark holes in the glass:
+            // use the same translucent action fills as the panel's own controls (input, view toggle). Solid is untouched.
+            '[data-cleaker-surface="glass"] &': {
+              bgcolor: 'action.hover',
+              '&:hover': { bgcolor: 'action.selected', color: expanded ? 'primary.main' : 'text.primary' },
+            },
             '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 1 },
             pointerEvents: leaving !== undefined ? 'none' : undefined,
             // In the QR card, new keys fade 140ms linear once their rect is stable;
@@ -1084,10 +1101,10 @@ export const TreeNode = React.forwardRef<HTMLDivElement, {
         >
           {children}
           {pending && (
-            <Box aria-hidden data-pending-dot sx={{ position: 'absolute', top: -3, right: -3, width: 8, height: 8, borderRadius: '50%', bgcolor: 'warning.main', boxShadow: (t) => `0 0 0 2px ${t.palette.background.default}` }} />
+            <Box aria-hidden data-pending-dot sx={{ position: 'absolute', top: -3, right: -3, width: 8, height: 8, borderRadius: '50%', bgcolor: 'warning.main', boxShadow: (t) => `0 0 0 2px ${t.palette.background.default}`, '[data-cleaker-surface="glass"] &': { boxShadow: 'none' } }} />
           )}
           {notice && (
-            <Box aria-hidden data-notice-dot={notice} sx={{ position: 'absolute', bottom: -3, right: -3, width: 8, height: 8, borderRadius: '50%', bgcolor: NOTICE_COLOR[notice], boxShadow: (t) => `0 0 0 2px ${t.palette.background.default}` }} />
+            <Box aria-hidden data-notice-dot={notice} sx={{ position: 'absolute', bottom: -3, right: -3, width: 8, height: 8, borderRadius: '50%', bgcolor: NOTICE_COLOR[notice], boxShadow: (t) => `0 0 0 2px ${t.palette.background.default}`, '[data-cleaker-surface="glass"] &': { boxShadow: 'none' } }} />
           )}
         </Box>
     </Box>
@@ -1332,6 +1349,12 @@ export function TreeLevel({ anchor, arm, tall = false, nodeId, leaf = false, car
           sx={{
             position: 'absolute', left: armAt.x + 5, top: armAt.y, transform: 'translateY(-50%)', px: 0.4,
             bgcolor: 'background.default', borderRadius: 1, whiteSpace: 'nowrap', pointerEvents: 'none',
+            // On glass the arm label must still hide the connector line behind its text, but without a solid cut-out:
+            // a light frost of its own blurs the line away, over a translucent fill that blends with the glass.
+            '[data-cleaker-surface="glass"] &': {
+              bgcolor: 'action.hover',
+              backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
+            },
             typography: 'caption', fontFamily: 'monospace',
             color: card || activeNodeId ? 'primary.main' : 'text.secondary',
             lineHeight: 1.3, zIndex: 2,

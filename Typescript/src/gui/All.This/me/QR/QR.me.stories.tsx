@@ -42,6 +42,60 @@ type Story = StoryObj<typeof QRme>;
 
 export const Default: Story = {};
 
+// ── The new QR.me, as the namespace landing draws it (QRConnect) ─────────────────────────────────────────────────────
+// A button, not a flip card: `cursor="pointer"` with `clickFlip={false}` makes it press without turning over, and
+// `lockSize` keeps the frame at `diameter` whatever the perimeter needs. Dark and light: use the Mode toolbar.
+const SLAB = {
+  diameter: CARD_QR,
+  fitDiameter: true,
+  lockSize: true,
+  hoverFlip: false,
+  clickFlip: false,
+  cursor: 'pointer',
+  status: 'confirmed',
+  statusLabel: 'Connected',
+  perimeterRootLabel: 'cleaker.me',
+} as const;
+// Air for the perimeter text, which is drawn outside the QR's own box.
+const onStage = (args: React.ComponentProps<typeof QRme>) => (
+  <Box sx={{ p: 10, display: 'flex', justifyContent: 'center' }}><QRme {...args} /></Box>
+);
+
+/** Three tiers, a pyramid: the perimeter text recessed in the ground (z 0), the QR slab above it (z 2: coloured bevel in
+ *  dark mode, cast shadows, top rim) and the `.me` at the apex with its own drop shadow. Hold the pointer on it: the
+ *  slab sinks (+2px, ×0.985) and the perimeter is squeezed outward (×1.038); release and both settle on one 320ms curve. */
+export const Slab: Story = {
+  args: { ...SLAB, value: 'https://jabellae.cleaker.me', username: 'jabellae', perimeterLabel: 'jabellae.cleaker.me' },
+  render: onStage,
+};
+
+/** The landing's resting state (compact): the gray path tucked 13% of its ink under the slab, so the QR reads as on top.
+ *  Press it and the path comes out; release and it goes back under. Expanded, it is always out. */
+export const TuckedPath: Story = {
+  args: { ...Slab.args, perimeterLabel: 'jabellae.cleaker.me/keys', tuckPath: true },
+  render: onStage,
+};
+
+/** Four sides, identity first: `jabellae.` (secondary) and the namespace (bold, accent) before the path (gray). Short: one
+ *  run, bottom edge then right edge. Too long for that: the identity takes the top and right edges, and the expression
+ *  (/path @ surface) takes the left, the bottom and up the right. Glyphs are never upside down. */
+export const Perimeter: Story = {
+  args: Slab.args,
+  render: (args) => (
+    <Box sx={{ p: 10, display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center' }}>
+      <QRme {...args} perimeterLabel="jabellae.cleaker.me/keys" />
+      <QRme {...args} perimeterLabel="jabellae.cleaker.me/keys/paypal/sandbox/webhooks @ http://localhost:6006" />
+    </Box>
+  ),
+};
+
+/** The pencil (hover or focus the label) opens the whole address in a square as large as the QR itself: edit it as
+ *  text, Enter confirms, Esc or a press outside cancels, and the copy button copies it. */
+export const Editor: Story = {
+  args: { ...Slab.args, perimeterLabel: 'jabellae.cleaker.me/keys', editableRoot: true, editableRootValue: 'jabellae.cleaker.me/keys @ http://localhost:6006' },
+  render: onStage,
+};
+
 /** `https://jabellae.cleaker.me` + ['keys','paypal','sandbox'] → `https://jabellae.cleaker.me/keys/paypal/sandbox`. Public path only. */
 const withQrPath = (base: string, segments: string[]) =>
   `${base.replace(/\/+$/, '')}${segments.length ? `/${segments.map(encodeURIComponent).join('/')}` : ''}`;

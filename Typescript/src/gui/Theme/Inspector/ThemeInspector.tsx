@@ -29,6 +29,10 @@ import { linkQrValue } from '@/react/linkQr';
 import { getActiveNamespaceRoot } from '@/gui/All.This/Cleaker/signedRequest';
 import { useOptionalSeedSession } from '@/react/session/useSeedSession';
 
+/** A part's id under its parent's: `part('GUI.…inspector.palette', 'primary', 'sample')`. No parent id (the dialog, which has no
+ *  address) means no node: the dialog draws the same parts without declaring them. */
+const part = (id: string | undefined, ...rest: Array<string | number>) => (id ? [id, ...rest].join('.') : undefined);
+
 export interface ThemeInspectorProps {
   open: boolean;
   onClose: () => void;
@@ -179,29 +183,38 @@ const SHADE_KEYS = ['light', 'main', 'dark', 'contrastText'] as const;
 // Small swatch squares for a color group's shades (light/main/dark/
 // contrastText) — kept alongside the "real usage" preview so you get
 // both: what it looks like in context, and the actual shade ramp.
-function ShadeSwatches({ group }: { group: Record<string, any> | undefined }) {
+function ShadeSwatches({ group, nodeId }: { group: Record<string, any> | undefined; nodeId?: string }) {
   if (!group) return null;
   const shades = SHADE_KEYS.filter((k) => typeof group[k] === 'string');
   if (!shades.length) return null;
   return (
-    <Box sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
-      {shades.map((shadeKey) => (
-        <Box key={shadeKey} sx={{ textAlign: 'center' }} title={`${shadeKey}: ${group[shadeKey]}`}>
+    <Box data-gui-node-id={nodeId} sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
+      {shades.map((shadeKey) => {
+        const short = shadeKey === 'contrastText' ? 'text' : shadeKey;
+        return (
           <Box
-            sx={{
-              width: 24,
-              height: 24,
-              borderRadius: 1,
-              bgcolor: group[shadeKey],
-              border: '1px solid',
-              borderColor: 'divider',
-            }}
-          />
-          <Typography variant="caption" sx={{ display: 'block', fontSize: '0.8125rem', color: 'text.secondary', lineHeight: 1.4 }}>
-            {shadeKey === 'contrastText' ? 'text' : shadeKey[0]}
-          </Typography>
-        </Box>
-      ))}
+            key={shadeKey}
+            data-gui-node-id={part(nodeId, short)}
+            data-gui-component="swatch"
+            sx={{ textAlign: 'center' }}
+            title={`${shadeKey}: ${group[shadeKey]}`}
+          >
+            <Box
+              sx={{
+                width: 24,
+                height: 24,
+                borderRadius: 1,
+                bgcolor: group[shadeKey],
+                border: '1px solid',
+                borderColor: 'divider',
+              }}
+            />
+            <Typography variant="caption" sx={{ display: 'block', fontSize: '0.8125rem', color: 'text.secondary', lineHeight: 1.4 }}>
+              {shadeKey === 'contrastText' ? 'text' : shadeKey[0]}
+            </Typography>
+          </Box>
+        );
+      })}
     </Box>
   );
 }
@@ -218,14 +231,17 @@ function PaletteRow({
   hex,
   preview,
   shadeGroup,
+  nodeId,
 }: {
   label: string;
   hex?: string;
   preview: React.ReactNode;
   shadeGroup?: Record<string, any>;
+  nodeId?: string;
 }) {
   return (
     <Box
+      data-gui-node-id={nodeId}
       sx={{
         display: 'flex',
         alignItems: 'center',
@@ -235,6 +251,7 @@ function PaletteRow({
     >
       <Typography
         variant="caption"
+        data-gui-node-id={part(nodeId, 'label')}
         sx={{
           width: 88,
           flexShrink: 0,
@@ -244,13 +261,14 @@ function PaletteRow({
       >
         {label}
       </Typography>
-      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center' }}>
+      <Box data-gui-node-id={part(nodeId, 'preview')} sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center' }}>
         {preview}
       </Box>
-      <ShadeSwatches group={shadeGroup} />
+      <ShadeSwatches group={shadeGroup} nodeId={part(nodeId, 'shades')} />
       {hex ? (
         <Typography
           variant="caption"
+          data-gui-node-id={part(nodeId, 'hex')}
           sx={{
             flexShrink: 0,
             color: 'text.secondary',
@@ -305,9 +323,12 @@ function PaletteCell({
       }}
     >
       {label || hex ? (
-        <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, minWidth: 0 }}>
+        <Box
+          data-gui-node-id={part(nodeId, 'header')}
+          sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, minWidth: 0 }}
+        >
           {label ? (
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>
+            <Typography variant="caption" data-gui-node-id={part(nodeId, 'label')} sx={{ color: 'text.secondary', fontWeight: 700 }}>
               {label}
             </Typography>
           ) : <span />}
@@ -315,6 +336,7 @@ function PaletteCell({
             <Typography
               variant="caption"
               title={hex}
+              data-gui-node-id={part(nodeId, 'hex')}
               sx={{ color: 'text.secondary', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
             >
               {hex}
@@ -322,15 +344,73 @@ function PaletteCell({
           ) : null}
         </Box>
       ) : null}
-      <Box sx={{ minWidth: 0 }}>{children}</Box>
+      <Box data-gui-node-id={part(nodeId, 'body')} sx={{ minWidth: 0 }}>{children}</Box>
     </Box>
   );
 }
 
+// "Label ......... #hex" line of a card: the row, its sample and its value are each a part.
+function ValueLine({ nodeId, value, children, sampleSx }: { nodeId?: string; value?: string; children: React.ReactNode; sampleSx?: any }) {
+  return (
+    <Box
+      data-gui-node-id={nodeId}
+      sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, minWidth: 0 }}
+    >
+      <Box data-gui-node-id={part(nodeId, 'sample')} sx={{ minWidth: 0, ...sampleSx }}>{children}</Box>
+      {value ? (
+        <Typography
+          variant="caption"
+          title={value}
+          data-gui-node-id={part(nodeId, 'hex')}
+          sx={{ color: 'text.secondary', fontFamily: 'monospace', flexShrink: 0 }}
+        >
+          {value}
+        </Typography>
+      ) : null}
+    </Box>
+  );
+}
+
+// Surface tokens (Background / Surface): label + value above a live sample.
+function SurfaceToken({ nodeId, label, hex, children }: { nodeId?: string; label: string; hex?: string; children: React.ReactNode }) {
+  return (
+    <Box data-gui-node-id={nodeId} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+      <Box
+        data-gui-node-id={part(nodeId, 'header')}
+        sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, minWidth: 0 }}
+      >
+        <Typography variant="caption" data-gui-node-id={part(nodeId, 'label')} sx={{ color: 'text.secondary', fontWeight: 700 }}>{label}</Typography>
+        {hex ? (
+          <Typography
+            variant="caption"
+            title={hex}
+            data-gui-node-id={part(nodeId, 'hex')}
+            sx={{ color: 'text.secondary', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          >
+            {hex}
+          </Typography>
+        ) : null}
+      </Box>
+      {children}
+    </Box>
+  );
+}
+
+// The parts of the Palette tab hang under it (`<inspector>.palette.primary`, `.palette.text.link`, ...): the page declares
+// the tab, the tab declares what it is made of, so the layout grid outlines every row, sample and value.
 function PaletteTab({ nodeId }: { nodeId?: string }) {
   const theme = useGuiTheme();
   const palette: Record<string, any> = theme.palette as any;
-  const qrId = nodeId ? `${nodeId}.qr` : 'theme.inspector.qr';
+  const P = part(nodeId, 'palette');
+  const qrId = P ? part(P, 'qr')! : 'theme.inspector.qr';
+  const colorRows: Array<{ key: string; label: string; preview: (id?: string) => React.ReactNode }> = [
+    { key: 'primary', label: 'Primary', preview: (id) => <Button data-gui-node-id={id} data-gui-component="button" variant="contained" color="primary" size="small">Primary action</Button> },
+    { key: 'secondary', label: 'Secondary', preview: (id) => <Button data-gui-node-id={id} data-gui-component="button" variant="contained" color="secondary" size="small">Secondary action</Button> },
+    { key: 'success', label: 'Success', preview: (id) => <Chip data-gui-node-id={id} data-gui-component="chip" label="Success" color="success" size="small" /> },
+    { key: 'warning', label: 'Warning', preview: (id) => <Chip data-gui-node-id={id} data-gui-component="chip" label="Warning" color="warning" size="small" /> },
+    { key: 'error', label: 'Error', preview: (id) => <Chip data-gui-node-id={id} data-gui-component="chip" label="Error" color="error" size="small" /> },
+    { key: 'info', label: 'Info', preview: (id) => <Chip data-gui-node-id={id} data-gui-component="chip" label="Info" color="info" size="small" /> },
+  ];
 
   return (
     <Box
@@ -352,43 +432,18 @@ function PaletteTab({ nodeId }: { nodeId?: string }) {
       >
         <ThemeQrPreview nodeId={qrId} />
       </Box>
-      <PaletteRow
-        label="Primary"
-        hex={palette.primary?.main}
-        shadeGroup={palette.primary}
-        preview={<Button variant="contained" color="primary" size="small">Primary action</Button>}
-      />
-      <PaletteRow
-        label="Secondary"
-        hex={palette.secondary?.main}
-        shadeGroup={palette.secondary}
-        preview={<Button variant="contained" color="secondary" size="small">Secondary action</Button>}
-      />
-      <PaletteRow
-        label="Success"
-        hex={palette.success?.main}
-        shadeGroup={palette.success}
-        preview={<Chip label="Success" color="success" size="small" />}
-      />
-      <PaletteRow
-        label="Warning"
-        hex={palette.warning?.main}
-        shadeGroup={palette.warning}
-        preview={<Chip label="Warning" color="warning" size="small" />}
-      />
-      <PaletteRow
-        label="Error"
-        hex={palette.error?.main}
-        shadeGroup={palette.error}
-        preview={<Chip label="Error" color="error" size="small" />}
-      />
-      <PaletteRow
-        label="Info"
-        hex={palette.info?.main}
-        shadeGroup={palette.info}
-        preview={<Chip label="Info" color="info" size="small" />}
-      />
+      {colorRows.map(({ key, label, preview }) => (
+        <PaletteRow
+          key={key}
+          nodeId={part(P, key)}
+          label={label}
+          hex={palette[key]?.main}
+          shadeGroup={palette[key]}
+          preview={preview(part(P, key, 'sample'))}
+        />
+      ))}
       <Box
+        data-gui-node-id={part(P, 'cards')}
         sx={{
           // Start the compact grid below the float so it is not indented
           // beside the QR.
@@ -400,75 +455,53 @@ function PaletteTab({ nodeId }: { nodeId?: string }) {
           minWidth: 0,
         }}
       >
-        <PaletteCell label="Text" nodeId={nodeId ? `${nodeId}.text` : undefined}>
+        <PaletteCell label="Text" nodeId={part(P, 'text')}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            <Box
-              data-gui-node-id={nodeId ? `${nodeId}.text.primary` : undefined}
-              sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, minWidth: 0 }}
-            >
+            <ValueLine nodeId={part(P, 'text', 'primary')} value={palette.text?.primary}>
               <Typography variant="body2" sx={{ minWidth: 0 }}>The quick brown fox</Typography>
-              {palette.text?.primary ? (
-                <Typography
-                  variant="caption"
-                  title={palette.text.primary}
-                  sx={{ color: 'text.secondary', fontFamily: 'monospace', flexShrink: 0 }}
-                >
-                  {palette.text.primary}
-                </Typography>
-              ) : null}
-            </Box>
-            <Box
-              data-gui-node-id={nodeId ? `${nodeId}.text.muted` : undefined}
-              sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, minWidth: 0 }}
+            </ValueLine>
+            <ValueLine nodeId={part(P, 'text', 'muted')} value={palette.text?.secondary} sampleSx={{ display: 'flex', alignItems: 'baseline', gap: 0.75 }}>
+              <Typography variant="body2" color="text.secondary">The quick brown fox</Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary', flexShrink: 0 }}>(muted)</Typography>
+            </ValueLine>
+            <ValueLine
+              nodeId={part(P, 'text', 'link')}
+              value={palette.link?.main ?? palette.primary?.main}
+              sampleSx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}
             >
-              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, minWidth: 0 }}>
-                <Typography variant="body2" color="text.secondary">The quick brown fox</Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary', flexShrink: 0 }}>(muted)</Typography>
-              </Box>
-              {palette.text?.secondary ? (
-                <Typography
-                  variant="caption"
-                  title={palette.text.secondary}
-                  sx={{ color: 'text.secondary', fontFamily: 'monospace', flexShrink: 0 }}
+              <Link
+                href="#"
+                data-gui-node-id={part(P, 'text', 'link', 'regular')}
+                data-gui-component="link"
+                onClick={(e: any) => e.preventDefault()}
+              >
+                Link
+              </Link>
+              {palette.link?.visited && (
+                <Link
+                  href="#"
+                  data-gui-node-id={part(P, 'text', 'link', 'visited')}
+                  data-gui-component="link"
+                  onClick={(e: any) => e.preventDefault()}
+                  sx={{ color: palette.link.visited }}
                 >
-                  {palette.text.secondary}
-                </Typography>
-              ) : null}
-            </Box>
-            <Box
-              data-gui-node-id={nodeId ? `${nodeId}.link` : undefined}
-              sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, minWidth: 0 }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', minWidth: 0 }}>
-                <Link href="#" onClick={(e: any) => e.preventDefault()}>Link</Link>
-                {palette.link?.visited && (
-                  <Link
-                    href="#"
-                    onClick={(e: any) => e.preventDefault()}
-                    sx={{ color: palette.link.visited }}
-                  >
-                    Visited link
-                  </Link>
-                )}
-              </Box>
-              {(palette.link?.main ?? palette.primary?.main) ? (
-                <Typography
-                  variant="caption"
-                  title={palette.link?.main ?? palette.primary?.main}
-                  sx={{ color: 'text.secondary', fontFamily: 'monospace', flexShrink: 0 }}
-                >
-                  {palette.link?.main ?? palette.primary?.main}
-                </Typography>
-              ) : null}
-            </Box>
+                  Visited link
+                </Link>
+              )}
+            </ValueLine>
           </Box>
         </PaletteCell>
-        <PaletteCell label="Icons" nodeId={nodeId ? `${nodeId}.icons` : undefined}>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
+        <PaletteCell label="Icons" nodeId={part(P, 'icons')}>
+          <Box data-gui-node-id={part(P, 'icons', 'roles')} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
             {ICON_COLOR_ROLES.map(({ label, key }) => {
               const value = key === 'text' ? palette.text?.primary : palette[key]?.main;
               return (
-                <Box key={label} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, width: 48 }}>
+                <Box
+                  key={label}
+                  data-gui-node-id={part(P, 'icons', 'roles', key)}
+                  data-gui-component="icon"
+                  sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, width: 48 }}
+                >
                   <Icon name="favorite" fontSize="1.3rem" style={{ color: value }} />
                   <Typography variant="caption" sx={{ fontSize: '0.8125rem', color: 'text.secondary', textAlign: 'center' }}>
                     {label}
@@ -477,71 +510,58 @@ function PaletteTab({ nodeId }: { nodeId?: string }) {
               );
             })}
           </Box>
-          <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', fontWeight: 700, mt: 0.5 }}>
+          <Typography
+            variant="caption"
+            data-gui-node-id={part(P, 'icons', 'heading')}
+            sx={{ display: 'block', color: 'text.secondary', fontWeight: 700, mt: 0.5 }}
+          >
             Outlined vs. filled
           </Typography>
-          <Box
-            data-gui-node-id={nodeId ? `${nodeId}.icons.outlined` : undefined}
-            sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}
-          >
+          <Box data-gui-node-id={part(P, 'icons', 'outlined')} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
             {ICON_SAMPLE_NAMES.map((name) => (
-              <Box key={name} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Box
+                key={name}
+                data-gui-node-id={part(P, 'icons', 'outlined', name)}
+                data-gui-component="icon"
+                sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+              >
                 <Icon name={name} fontSize="1.3rem" fill={0} style={{ color: palette.icon?.main }} />
                 <Icon name={name} fontSize="1.3rem" fill={1} style={{ color: palette.icon?.main }} />
               </Box>
             ))}
           </Box>
         </PaletteCell>
-        <PaletteCell nodeId={nodeId ? `${nodeId}.surfaces` : undefined}>
-          <Box data-gui-node-id={nodeId ? `${nodeId}.divider` : undefined} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>
+        <PaletteCell nodeId={part(P, 'surfaces')}>
+          <Box data-gui-node-id={part(P, 'surfaces', 'divider')} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+            <Typography variant="caption" data-gui-node-id={part(P, 'surfaces', 'divider', 'label')} sx={{ color: 'text.secondary', fontWeight: 700 }}>
               Divider
             </Typography>
-            <Divider sx={{ width: '100%' }} />
+            <Divider data-gui-node-id={part(P, 'surfaces', 'divider', 'line')} sx={{ width: '100%' }} />
           </Box>
-          <Box data-gui-node-id={nodeId ? `${nodeId}.background` : undefined} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, minWidth: 0 }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>Background</Typography>
-              {palette.background?.default ? (
-                <Typography
-                  variant="caption"
-                  title={palette.background.default}
-                  sx={{ color: 'text.secondary', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                >
-                  {palette.background.default}
-                </Typography>
-              ) : null}
-            </Box>
-            <Box sx={{ bgcolor: 'background.default', border: '1px solid', borderColor: 'divider', borderRadius: 1, px: 1.5, py: 0.75, width: '100%' }}>
+          <SurfaceToken nodeId={part(P, 'surfaces', 'background')} label="Background" hex={palette.background?.default}>
+            <Box
+              data-gui-node-id={part(P, 'surfaces', 'background', 'sample')}
+              sx={{ bgcolor: 'background.default', border: '1px solid', borderColor: 'divider', borderRadius: 1, px: 1.5, py: 0.75, width: '100%' }}
+            >
               <Typography variant="caption">Page background</Typography>
             </Box>
-          </Box>
-          <Box data-gui-node-id={nodeId ? `${nodeId}.surface` : undefined} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, minWidth: 0 }}>
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700 }}>Surface</Typography>
-              {palette.background?.paper ? (
-                <Typography
-                  variant="caption"
-                  title={palette.background.paper}
-                  sx={{ color: 'text.secondary', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                >
-                  {palette.background.paper}
-                </Typography>
-              ) : null}
-            </Box>
-            <Paper elevation={1} sx={{ px: 1.5, py: 0.75, width: '100%' }}>
+          </SurfaceToken>
+          <SurfaceToken nodeId={part(P, 'surfaces', 'surface')} label="Surface" hex={palette.background?.paper}>
+            <Paper data-gui-node-id={part(P, 'surfaces', 'surface', 'sample')} elevation={1} sx={{ px: 1.5, py: 0.75, width: '100%' }}>
               <Typography variant="caption">Card / paper surface</Typography>
             </Paper>
-          </Box>
+          </SurfaceToken>
         </PaletteCell>
       </Box>
     </Box>
   );
 }
 
-function TypographyTab() {
+// One row per type-scale step (`<inspector>.typography.h1`): its name, a live sample and its size.
+function TypographyTab({ nodeId }: { nodeId?: string }) {
   const theme = useGuiTheme();
   const typography: Record<string, any> = theme.typography as any;
+  const T = part(nodeId, 'typography');
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -549,14 +569,18 @@ function TypographyTab() {
         const style = typography[variant];
         if (!style) return null;
         return (
-          <Box key={variant} sx={{ display: 'flex', alignItems: 'baseline', gap: 2, borderBottom: '1px solid', borderColor: 'divider', pb: 1 }}>
-            <Typography variant="caption" sx={{ width: 80, flexShrink: 0, color: 'text.secondary', fontWeight: 700 }}>
+          <Box
+            key={variant}
+            data-gui-node-id={part(T, variant)}
+            sx={{ display: 'flex', alignItems: 'baseline', gap: 2, borderBottom: '1px solid', borderColor: 'divider', pb: 1 }}
+          >
+            <Typography variant="caption" data-gui-node-id={part(T, variant, 'label')} sx={{ width: 80, flexShrink: 0, color: 'text.secondary', fontWeight: 700 }}>
               {variant}
             </Typography>
-            <Typography variant={variant as any} sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <Typography variant={variant as any} data-gui-node-id={part(T, variant, 'sample')} sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               The quick brown fox
             </Typography>
-            <Typography variant="caption" sx={{ ml: 'auto', color: 'text.secondary', flexShrink: 0 }}>
+            <Typography variant="caption" data-gui-node-id={part(T, variant, 'size')} sx={{ ml: 'auto', color: 'text.secondary', flexShrink: 0 }}>
               {style.fontSize}
             </Typography>
           </Box>
@@ -601,6 +625,8 @@ function QrTokenCaption({ label, hex, nodeId }: { label: string; hex: string; no
       sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}
     >
       <Box
+        data-gui-node-id={part(nodeId, 'swatch')}
+        data-gui-component="swatch"
         sx={{
           width: 10,
           height: 10,
@@ -611,12 +637,13 @@ function QrTokenCaption({ label, hex, nodeId }: { label: string; hex: string; no
           flexShrink: 0,
         }}
       />
-      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, flexShrink: 0 }}>
+      <Typography variant="caption" data-gui-node-id={part(nodeId, 'label')} sx={{ color: 'text.secondary', fontWeight: 700, flexShrink: 0 }}>
         {label}
       </Typography>
       <Typography
         variant="caption"
         title={hex}
+        data-gui-node-id={part(nodeId, 'hex')}
         sx={{ color: 'text.secondary', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
       >
         {hex}
@@ -658,7 +685,7 @@ function ThemeQrPreview({ nodeId }: { nodeId: string }) {
         data-gui-node-id={`${nodeId}.code`}
         data-gui-component="QRme"
       />
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25, width: '100%', minWidth: 0 }}>
+      <Box data-gui-node-id={`${nodeId}.tokens`} sx={{ display: 'flex', flexDirection: 'column', gap: 0.25, width: '100%', minWidth: 0 }}>
         <QrTokenCaption label="QR ink" hex={qrFg} nodeId={`${nodeId}.ink`} />
         <QrTokenCaption label="QR paper" hex={qrBg} nodeId={`${nodeId}.paper`} />
       </Box>
@@ -695,7 +722,7 @@ export function ThemeInspectorBody({
         <Tab value="typography" label="Typography" data-gui-node-id={nodeId ? `${nodeId}.tabs.typography` : undefined} />
       </Tabs>
       <Box sx={{ px: 3, py: 2, ...contentSx }} data-gui-node-id={nodeId ? `${nodeId}.${tab}` : undefined}>
-        {tab === 'palette' ? <PaletteTab nodeId={nodeId} /> : <TypographyTab />}
+        {tab === 'palette' ? <PaletteTab nodeId={nodeId} /> : <TypographyTab nodeId={nodeId} />}
       </Box>
     </>
   );

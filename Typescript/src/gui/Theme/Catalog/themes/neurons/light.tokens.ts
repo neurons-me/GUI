@@ -72,10 +72,10 @@ const lightTokens = {
       }
     },
     "blur": {
-      "light": { "$type": "color", "$value": "rgba(34, 83, 70, 0.55);" },
-      "medium": { "$type": "color", "$value": "rgba(34, 83, 70, 0.69)" },
-      "heavy": { "$type": "color", "$value": "rgba(21, 27, 25, 0.89);" },
-      "all": { "$type": "color", "$value": "rgba(31, 38, 36, 0.98);" }
+      "light": { "$type": "color", "$value": "rgba(240, 250, 248, 0.55)" },
+      "medium": { "$type": "color", "$value": "rgba(234, 247, 245, 0.69)" },
+      "heavy": { "$type": "color", "$value": "rgba(228, 244, 241, 0.89)" },
+      "all": { "$type": "color", "$value": "rgba(222, 241, 238, 0.98)" }
     }
   },
   "semantic": {

@@ -1,5 +1,24 @@
 # Changelog
 
+## 4.6.0 (2026-12-13)
+
+- **The signed-in namespace is one QR-anchored tree** (`Namespace`, new `QrCapsule` + `qrCapsulePlan`; design in
+  `Address-Design.md` section 12): `collapsed` (the QR alone) → `railview` (press the QR: an icon track on its vertical
+  side and `GUI.Address` on its horizontal side, along the free sides of its corner) → `expanded` (`⤢`: top bar + labelled
+  LeftBar, `Collapse` back). Settings is a level of the same tree (`←`, `Position`, `Themes`) with the one QR kept as
+  the anchor; when the QR hops corner the tree re-plans with it.
+- **One route table** (`namespaceRoutes.ts` over `addressLevels.ts`): the ▾ of `GUI.Address`, the capsule and the
+  expanded LeftBar list the same siblings (`levelSiblings`), with two-way hover sync between ▾ rows and icons.
+- **Search in the QR** (capsule, expanded bar, `QR.me` card, bare landing, `⌘K` / `Ctrl+K`); the lone top-bar 🔍 and this
+  view's `ThemeLauncher` removed (Themes lives in `⚙`). Icons use the Theme launcher's Dock zoom-focus (1.3×).
+- **Surface rule:** inside .GUI the address and icon track are unboxed (`QrCapsule` `framed={false}`); over a host site
+  (`framed`) they keep a glass pill / box to stand apart from the page.
+- **New exports:** `markDisclosure` (+ `MarkBarState`, `MarkDisclosureMode`, `MarkDisclosure`), `levelSiblings`,
+  `activeLevelIndex`, `routeLeftBarElements`, `resolveRoutePath` (+ `DeclaredRoute`, `LevelSibling`,
+  `RouteLeftBarElement`), `glassSurface` / `useGlassSurface` / `ensureContrast` and the `GLASS_*` constants.
+- Tests: `qrCapsulePlan`, `addressSiblings`, `themeGlassContrast`, `nrpEdit` (unit, in `test:runtime`) and
+  `links.browser.test.mjs` sections 15–16.
+
 ## 4.5.6
 
 - **`GUI.Address`: where you are, drawn once** (`src/gui/Layout/Position/Address.tsx`, design in `Address-Design.md`). The root (the namespace, or a site's host) and the path under it, a ▾ on every level that is declared. It replaces the top bar's plain position (`TopBarPosition` + `CompactAt`, case 1: the namespace's own page, and the page's host while no .me has answered) and `WhereText` beside a site's brand (case 2: `AppShell`, the host + the app's views). Exported as `Address` (ESM, CJS, UMD), with `ADDRESS` (its measures) and `routeParts` / `routeLevel` / `linksLevel`.

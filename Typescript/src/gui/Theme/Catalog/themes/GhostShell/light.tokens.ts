@@ -1,6 +1,6 @@
 // src/themes/catalog/GhostShell/light.tokens.ts
 const lightTokens = {
-  "id": "LunaHex-light",
+  "id": "GhostShell-light",
   "extends": "global.tokens.json",
   "color": {
     "primary": { "$type": "color", "$value": "#008051" },

@@ -52,6 +52,8 @@ export type SearchFieldProps = {
    * `min(280px, 100vw - 32px)` width is unrelated to this).
    */
   collapsedSize?: number;
+  /** Start expanded (input focused) -- a search opened from elsewhere (the docked QR's Search, ⌘K) is already open. */
+  defaultExpanded?: boolean;
   maxResults?: number;
   /**
    * `dropdown` (default) shows the results list under the field.
