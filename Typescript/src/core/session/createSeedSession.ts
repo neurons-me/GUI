@@ -268,6 +268,13 @@ export interface SeedSession {
    */
   readConfirmed?<TValue = unknown>(expression: string): Promise<TValue | undefined>;
   /**
+   * Seal a value to this identity alone (AES-GCM, key derived from its own seed): what it writes where only it may read
+   * (the .GUI state, guiState.ts). The monad refuses secret-scope writes, so privacy on the ledger is ciphertext.
+   * Optional: a backend without the seed cannot offer it (the .GUI state then stays on the device).
+   */
+  sealForSelf?(value: unknown): Promise<import('./guiState').SelfSealed>;
+  openForSelf?(envelope: import('./guiState').SelfSealed): Promise<unknown>;
+  /**
    * Live read of ANOTHER identity's (or this same one's, addressed by its
    * own username) namespace value, over cleaker's own `<owner>.cleaker.
    * <path>` remote convention (modules/cleaker's binder.ts -- see

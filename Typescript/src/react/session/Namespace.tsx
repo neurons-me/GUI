@@ -37,8 +37,6 @@ import BlocksTable from '@/gui/All.This/Cleaker/Namespace/Blocks/BlocksTable';
 import { buildCleakerNamespaceUrl } from '@/gui/All.This/Cleaker/namespaceExpression';
 import {
   writeKernelThemeFacts,
-  writeSyncedThemePreference,
-  readSyncedThemePreference,
   type SeedSession,
 } from '@/core/session/createSeedSession';
 import { readMeValue } from '@/runtime/run-me';
@@ -92,7 +90,14 @@ import { useAddressAxis, TOP_BAR_TOOLBAR_PL_PX } from '@/runtime/addressAxis';
 import Address from '@/gui/Layout/Position/Address';
 import { routeParts, routeLevel, linksLevel, activeLevelIndex, routeLeftBarElements, levelSiblings, type LevelSibling } from '@/gui/Layout/Position/addressLevels';
 import { LeftBarProvider } from '@/gui-internals/Contexts/LeftSidebarContext';
-import { namespaceDeclaredRoutes, qrCapsuleLevel, guiNodeOf, guiNodeRoute } from './namespaceRoutes';
+import LeftSidebarToggleButton from '@/gui/Layout/Sidebars/LeftBar/components/LeftSidebarToggleButton/LeftSidebarToggleButton';
+import { namespaceDeclaredRoutes, identityChildren, leafChildren, qrCapsuleLevel, guiNodeOf, guiNodeRoute } from './namespaceRoutes';
+import ChildrenTree from './ChildrenTree';
+import { useQrShell } from './useQrShell';
+import { useGuiStateSync } from './useGuiStateSync';
+import { readGuiCache, storedStage, type GuiStateV1, type GuiStoredStage } from '@/core/session/guiState';
+import { focusAreaSx, focusNodeId, qrTreePosition } from './qrShell';
+import { capsuleActionItems, footerActionProps, guiLevelItems, rootLevelItems, type ShellActionHandlers } from './qrCapsuleItems';
 
 interface DirectoryUser {
   username: string;
@@ -264,25 +269,32 @@ function shortMonadId(id: string): string {
   return m ? `${m[1] ?? ''}${m[2].slice(0, 8)}…${m[2].slice(-6)}` : String(id || '');
 }
 
-// Two jobs, now genuinely different in kind:
+// Two jobs:
 // 1. Local mirror -- same "GUI.*" branch, same reasoning as
 //    writeKernelWindowLocation (createSeedSession.ts): a plain instance
 //    fact, not a synced/signed write. localStorage (this.gui's own
 //    Theme.tsx) stays the real, always-available store pre-session.
-// 2. Real sync -- once a namespace is actually authenticated,
-//    writeSyncedThemePreference makes profile.theme.id/profile.theme.mode
-//    a namespace-scoped fact (LiveOwnProfile's "signed, cross-device"
-//    shape) under the profile branch, not loose at the kernel root, and
-//    on the transition INTO authenticated, any theme already synced from
-//    a prior session (any device/origin) overrides whatever localStorage
-//    happened to have for THIS origin -- closing the exact bug where
-//    cleaker.me/netget.site/local.cleaker each kept their own independent
-//    theme choice forever, since localStorage can never cross origins no
-//    matter who writes it.
+// 2. Real sync -- once a namespace is authenticated, the identity's .GUI
+//    state (theme, QR corner, brand corner, bar modes, the shell's stage)
+//    lives in its session: ONE sealed blob at `gui` (guiState.ts), read
+//    once per sign-in and winning over this origin's localStorage (which can
+//    never cross origins), written debounced (useGuiStateSync.ts).
 // Renders nothing; pure effect.
-const ThemeKernelMirror: React.FC<{ session: SeedSession | null }> = ({ session }) => {
+type GuiStateMirrorProps = {
+  session: SeedSession | null;
+  authenticated: boolean;
+  identityHash: string | null;
+  corner: MarkCorner;
+  brand: MarkCorner | undefined;
+  bars: Record<string, string>;
+  stage: string;
+  onCorner: (c: MarkCorner) => void;
+  onBrand: (c: MarkCorner) => void;
+  onBars: (bars: Record<string, string>) => void;
+  onStage: (stage: GuiStoredStage) => void;
+};
+const ThemeKernelMirror: React.FC<GuiStateMirrorProps> = ({ session, authenticated, identityHash, corner, brand, bars, stage, onCorner, onBrand, onBars, onStage }) => {
   const { themeId, mode, setThemeId, setMode } = useThemeContext();
-  const wasAuthenticatedRef = useRef(false);
 
   // The tab's own kernel, where GUI.window.* and GUI.theme.* are written, is
   // what the Inspector's Explain asks first for GUI paths (read-only).
@@ -298,31 +310,24 @@ const ThemeKernelMirror: React.FC<{ session: SeedSession | null }> = ({ session 
     writeKernelThemeFacts(session.me, themeId, mode);
   }, [session, themeId, mode]);
 
-  // Hydrate on the anonymous -> authenticated transition only: a synced
-  // preference from a prior session (any origin) wins over this tab's own
-  // localStorage default. Never re-runs while already authenticated, so it
-  // can't fight the user's own live theme clicks during the session.
-  useEffect(() => {
-    const me = session?.me;
-    const authenticated = Boolean(me && readMeValue(me, 'identity.session.authenticated', { allowBarePath: true }));
-    const justAuthenticated = authenticated && !wasAuthenticatedRef.current;
-    wasAuthenticatedRef.current = authenticated;
-    if (!justAuthenticated || !me) return;
-
-    const synced = readSyncedThemePreference(me);
-    if (synced.themeId) setThemeId(synced.themeId);
-    if (synced.mode) setMode(synced.mode);
-  }, [session, setMode, setThemeId]);
-
-  // Push every live theme change into the synced, namespace-scoped fact --
-  // but only once authenticated (an anonymous kernel has no namespace to
-  // sync against yet, same timing claim.ts's own profile writes use).
-  useEffect(() => {
-    const me = session?.me;
-    if (!me || !themeId) return;
-    if (!readMeValue(me, 'identity.session.authenticated', { allowBarePath: true })) return;
-    writeSyncedThemePreference(me, themeId, mode);
-  }, [session, themeId, mode]);
+  // 2. The identity's .GUI state in its session (useGuiStateSync.ts, guiState.ts): theme + layout + the shell's stage,
+  // one sealed blob at `gui`, read once per sign-in (it wins), written debounced. Replaces the old local-only
+  // profile.theme.* write, which never reached the monad (verified on a disposable monad, GRO-43).
+  const current = useMemo<GuiStateV1>(() => ({
+    v: 1,
+    theme: { id: themeId || null, mode: mode === 'dark' || mode === 'light' ? mode : null },
+    layout: { corner, brand: brand ?? null, bars },
+    shell: { stage: storedStage(stage) },
+  }), [themeId, mode, corner, brand, bars, stage]);
+  const apply = useCallback((s: GuiStateV1) => {
+    if (s.theme.id) setThemeId(s.theme.id);
+    if (s.theme.mode) setMode(s.theme.mode);
+    if (s.layout.corner) onCorner(s.layout.corner);
+    if (s.layout.brand) onBrand(s.layout.brand);
+    if (Object.keys(s.layout.bars).length) onBars(s.layout.bars);
+    onStage(s.shell.stage);
+  }, [setThemeId, setMode, onCorner, onBrand, onBars, onStage]);
+  useGuiStateSync({ session, authenticated, identityHash, current, apply });
 
   return null;
 };
@@ -705,7 +710,7 @@ const CleakerKeysView: React.FC<DocumentPageProps> = ({ 'data-gui-node-id': node
     <Box
       data-gui-node-id={nodeId}
       data-gui-component={nodeComponent}
-      sx={{ p: 3, width: '100%', maxWidth: 480, boxSizing: 'border-box' }}
+      sx={{ p: 3, width: '100%', maxWidth: 920, mx: 'auto', boxSizing: 'border-box' }}
     >
       {notice && (
         <Typography variant="body2" sx={{ color: 'warning.main', mb: 1 }}>{notice}</Typography>
@@ -1597,39 +1602,13 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   }, []);
   const isNamespaceLanding = surfacePath === '/' || surfacePath === IDENTITY_ROUTE;
 
-  const [qrMenuOpen, setQrMenuOpen] = useState(false);
-  // Signed in on the namespace's own page the docked QR is a capsule's trigger (GRO-35): pressing it deploys its icons
-  // along its available sides (QrCapsule). Its Settings unfolds QR.Position into the viewport, as on the bare landing.
-  const [qrCapsuleOpen, setQrCapsuleOpen] = useState(false);
-  // GRO-37: the signed-in shell's three stages -- collapsed (the docked QR alone), railview (qrCapsuleOpen: the QR
-  // unfolded along its two available sides) and expanded (the full bars, reached with the capsule's ⤢).
-  const [shellExpanded, setShellExpanded] = useState(false);
-  // The search, opened from the docked QR's 🔍, the QR.me card's 🔍, the bare landing's 🔍, the expanded bar or ⌘K.
-  const [searchOpen, setSearchOpen] = useState(false);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && String(event.key).toLowerCase() === 'k') {
-        event.preventDefault();
-        setQrCapsuleOpen(false);
-        setSearchOpen(true);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-  // GRO-38: Settings is a level of the tree walked from the docked QR, not a screen over it. guiNode is the open node of
-  // the .GUI Settings level (null: the QR's root level). The QR stays the one anchor; its capsule advances to
-  // [← Back, Position, Themes] and the viewport draws the open node.
-  const [guiNode, setGuiNode] = useState<GuiSettingsNode | null>(null);
-  const positionUnfolded = guiNode !== null;
+  // The QR shell's state (stage, open .GUI node, card, search) lives in useQrShell (qrShell.ts, Address-Design.md §13),
+  // called below once the shell's context (entriesInRail, bareLanding) is known.
   // The landing card's address editor, handed up while the card is docked into the shell (signed in on the namespace's
   // own page): the docked QR's menu draws the pencil with it.
   const [shellAddressEditor, setShellAddressEditor] = useState<{ value: string; onChange: (typed: string) => string | undefined } | null>(null);
   const treeSearch = useQrTreeSearch();
   const facebook = useFacebookConnect(authenticated && session?.semanticNamespace ? String(session.semanticNamespace) : null);
-  useEffect(() => {
-    if (treeSearch && treeSearch.openTick > 0) setQrMenuOpen(true);
-  }, [treeSearch?.openTick]);
   const qrCellRef = useRef<HTMLElement>(null);
   const [identityCorner, setIdentityCorner] = useState<MarkCorner>(() => (
     readQrMePosition(undefined, props.identityCorner ?? 'top-left')
@@ -1659,24 +1638,20 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     writeBarMode(id, mode);
     setBarModes((prev) => ({ ...prev, [id]: mode }));
   }, []);
-  useEffect(() => {
-    if (!qrMenuOpen) return undefined;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setQrMenuOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [qrMenuOpen]);
-  useEffect(() => {
-    if (isNamespaceLanding) setQrMenuOpen(false);
-  }, [isNamespaceLanding]);
-  // A route change (an entry picked, the address walked) folds the capsule away.
-  useEffect(() => { setQrCapsuleOpen(false); }, [location.pathname]);
-  useEffect(() => {
-    if (!positionUnfolded) return undefined;
-    // Escape inside GUI.Address's ▾ closes that menu only (GRO-39), never the Settings level under it
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !(event.target instanceof Element && event.target.closest('.MuiPopover-root, .MuiMenu-root'))) setGuiNode(null); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [positionUnfolded]);
+  // The .GUI state read from the session (ThemeKernelMirror / useGuiStateSync): applied as the person's own choice.
+  const applyIdentityCorner = useCallback((corner: MarkCorner) => {
+    writeQrMePosition(corner);
+    setIdentityCorner(corner);
+  }, []);
+  const applyBarModes = useCallback((bars: Record<string, string>) => {
+    setBarModes((prev) => {
+      const next = { ...prev } as Record<string, BarMode>;
+      for (const [id, mode] of Object.entries(bars)) {
+        if (id in next && (mode === 'off' || mode === 'on' || mode === 'expanded')) { writeBarMode(id as LayoutBarId, mode); next[id] = mode; }
+      }
+      return next as typeof prev;
+    });
+  }, []);
   // The namespace the person selected (the card's typed root, a story control, or one a door already answered for).
   // Naming it is not a confirmation: until this page answers for it, the position stays `namespace @ surface`.
   const [selectedNamespace, setSelectedNamespace] = useState<string | null>(() => {
@@ -1966,11 +1941,25 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // left bar's, and the page shows the node, never a second QR card. With an app's brand (Case 2) the card stays
   // compact and the app's bars stay the app's.
   const entriesInRail = authenticated && !siteBrand && barModes.left !== 'off';
+  // The closed tree model's shell (qrShell.ts): ONE state + ONE reducer for the QR (root), ← / siblings (railview), the
+  // open .GUI node and the card; its hook owns Escape, ⌘K, the route change and the session reset.
+  const { state: qrShell, dispatch: shellDispatch, view: shellView } = useQrShell({
+    entriesInRail,
+    bareLanding,
+    pathname: location.pathname,
+    landing: isNamespaceLanding,
+    openCardTick: treeSearch?.openTick,
+    savedStage: readGuiCache(ctx?.identityHash ?? null)?.shell.stage ?? null,
+  });
+  const applySavedStage = useCallback((stage: GuiStoredStage) => shellDispatch({ type: 'sessionStart', stage }), [shellDispatch]);
+  const qrMenuOpen = qrShell.card;
+  const qrCapsuleOpen = shellView.railOpen;
+  const shellExpanded = shellView.expanded;
+  const searchOpen = qrShell.search;
+  const guiNode = qrShell.node as GuiSettingsNode | null;
+  const positionUnfolded = guiNode !== null;
   // Collapsed and railview draw no bars: the docked QR (floating at its corner) is the whole chrome.
   const barsHidden = entriesInRail && !shellExpanded;
-  useEffect(() => {
-    if (!entriesInRail) { setShellExpanded(false); setQrCapsuleOpen(false); }
-  }, [entriesInRail]);
   // Optical centre without bars (neurons.me's welcome rule): a 16px safe margin plus the device's safe areas, a little more
   // room below than above (collapsing to 0 on a short viewport so nothing clips).
   const bareLandingSx = {
@@ -2087,23 +2076,18 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   const identityOpensMenu = !isNamespaceLanding || (narrowBars && !siteBrand) || (authenticated && !siteBrand) || (bareLanding && positionUnfolded);
   // ← in the QR's capsule (or the QR itself, or Escape): one level up the tree. Signed in, the root level is the QR's
   // railview (its capsule open again); on the bare landing, the root is the centred QR.me alone.
-  const climbGuiTree = () => { setGuiNode(null); if (entriesInRail) setQrCapsuleOpen(true); };
+  const climbGuiTree = () => shellDispatch({ type: 'climb' });
   const positionBrand = (
     <BarBrandCell
       ref={qrCellRef}
       component={identityOpensMenu ? 'button' : 'div'}
       type={identityOpensMenu ? 'button' : undefined}
-      onClick={identityOpensMenu ? (entriesInRail
-        // Case 1 signed in: the QR is the capsule's trigger (with the full card open, the QR folds it first).
-        // Expanded: the QR folds the whole shell back to collapsed (GRO-37).
-        ? () => { if (qrMenuOpen) { setQrMenuOpen(false); return; } if (positionUnfolded) { climbGuiTree(); return; } if (shellExpanded) { setShellExpanded(false); setQrCapsuleOpen(false); return; } setQrCapsuleOpen((open) => !open); }
-        // the bare landing's docked QR, inside Settings: the root of the tree (back to the centred QR.me)
-        : bareLanding && positionUnfolded ? () => climbGuiTree()
-        : () => setQrMenuOpen((open) => !open)) : undefined}
+      // the QR is the tree's root: it folds what is open over it, nearest first (qrShellNext 'pressQr')
+      onClick={identityOpensMenu ? () => shellDispatch({ type: 'pressQr' }) : undefined}
       aria-label={identityOpensMenu ? 'Open .me' : undefined}
       aria-expanded={identityOpensMenu ? (entriesInRail ? (qrCapsuleOpen || shellExpanded) : qrMenuOpen) : undefined}
-      data-shell-stage={entriesInRail ? (shellExpanded ? 'expanded' : qrCapsuleOpen ? 'railview' : 'collapsed') : undefined}
-      data-qr-tree-level={positionUnfolded ? 'gui' : 'root'}
+      data-shell-stage={shellView.shellStage}
+      data-qr-tree-level={shellView.treeLevel}
       aria-haspopup={identityOpensMenu ? (entriesInRail ? 'menu' : 'dialog') : undefined}
       data-qr-capsule-trigger={entriesInRail ? (qrCapsuleOpen ? 'open' : 'closed') : undefined}
       aria-description={`${positionExpressionFull} — ${linkFacts}`}
@@ -2196,9 +2180,8 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // .GUI node walks the Settings level, anything else leaves it and routes there.
   const shellNavigate = (href: string) => {
     const node = guiNodeOf(href, GUI_SETTINGS_NODES) as GuiSettingsNode | null;
-    if (node) { setQrCapsuleOpen(false); setGuiNode(node); return; }
-    if (guiNode) setGuiNode(null);
-    navigate(href);
+    shellDispatch({ type: 'navigate', node });
+    if (!node) navigate(href);
   };
   // Lateral axis (Address-Design.md, section 11): below the top level the rail is the pages beside this one (the same set as
   // this part's ▾); at the top level the document's own bar slots stay the rail.
@@ -2212,34 +2195,23 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   const siblingIcon = (s: LevelSibling) => (typeof s.icon === 'string' ? s.icon : 'chevron_right');
   // The identity's own entries, while signed in here, are the docked QR's (GRO-35): they deploy out of it in its capsule
   // (QrCapsule, below), so the left bar does not list them a second time.
+  const shellActionHandlers: ShellActionHandlers = {
+    expand: () => shellDispatch({ type: 'expand' }),
+    settings: () => shellDispatch({ type: 'openSettings', node: 'position' }),
+    card: () => shellDispatch({ type: 'openCard' }),
+    signout: () => { shellDispatch({ type: 'collapse' }); ctx?.logout(); },
+    collapse: () => shellDispatch({ type: 'collapse' }),
+  };
   const capsuleEntries: QrCapsuleItem[] = entriesInRail
-    ? [
-        ...(qrLevel.up ? [{ id: 'back', label: 'Back', icon: 'arrow_back', component: 'action', bare: true, onSelect: () => { setQrCapsuleOpen(false); shellNavigate(qrLevel.up!); } } as QrCapsuleItem] : []),
-        { id: 'search', label: 'Search (⌘K)', icon: 'search', component: 'search', onSelect: () => { setQrCapsuleOpen(false); setSearchOpen(true); } } as QrCapsuleItem,
-        ...qrLevel.siblings.map((s): QrCapsuleItem => ({
-          id: siblingId(s),
-          label: s.text,
-          icon: siblingIcon(s),
-          component: 'link',
-          active: s.current,
-          href: s.href,
-          onSelect: () => { setQrCapsuleOpen(false); shellNavigate(s.href); },
-        })),
-      ]
+    ? rootLevelItems({ siblings: qrLevel.siblings, up: qrLevel.up, idOf: siblingId, iconOf: siblingIcon, go: shellNavigate }, () => shellDispatch({ type: 'openSearch' }))
     : [];
-  const capsuleActions: QrCapsuleItem[] = entriesInRail
-    ? [
-        { id: 'expand', label: 'Expand', icon: 'open_in_full', component: 'action', onSelect: () => { setQrCapsuleOpen(false); setShellExpanded(true); } },
-        { id: 'settings', label: 'Settings', icon: 'settings', component: 'settings', onSelect: () => { setQrCapsuleOpen(false); setGuiNode('position'); } },
-        { id: 'card', label: '.me', icon: 'qr_code_2', component: 'action', onSelect: () => { setQrCapsuleOpen(false); setQrMenuOpen(true); } },
-        { id: 'signout', label: 'Sign out', icon: 'logout', component: 'action', onSelect: () => { setQrCapsuleOpen(false); ctx?.logout(); } },
-      ]
-    : [];
+  const capsuleActions: QrCapsuleItem[] = entriesInRail ? capsuleActionItems(shellActionHandlers) : [];
   const addressLevelOf = (index: number) => index < 0
     ? (ctx ? linksLevel(ctx.openLinks, ctx.selectedLinkId, ctx.selectLink, pagePlace?.origin ?? '') : null)
     // the namespace's own landing (/.me): its ▾ is the very level the QR's capsule carries (Keys, Wallet, Profile, Contacts)
     : (entriesInRail && isNamespaceLanding && !guiPath && index === 0)
-      ? qrLevel.siblings.map(({ text, href, current }) => ({ text, href, current }))
+      // the root's ▾ lists its children (Keys, Wallet, Profile, Contacts), drawn as child nodes in the focus centre
+      ? identityChildren(shellRoutes).map(({ text, href, current }) => ({ text, href, current }))
       : routeLevel(shellRoutes, addressPathname, index);
   const addressNavigate = (href: string) => { shellNavigate(href); };
 
@@ -2366,10 +2338,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // The open Settings level of the tree (GRO-38): the capsule beside the QR lists its nodes, ← first (nearest the QR).
   // GRO-39: its siblings are the table's (levelSiblings at /.gui/<node>), the same set GUI.Address's ▾ lists for that part.
   const guiLevel = guiPath ? (levelSiblings(shellRoutes, guiPath) ?? []) : [];
-  const guiCapsule: QrCapsuleItem[] = [
-    { id: 'back', label: 'Back', icon: 'arrow_back', component: 'action', bare: true, onSelect: () => climbGuiTree() },
-    ...guiLevel.map((s): QrCapsuleItem => ({ id: siblingId(s), label: s.text, icon: siblingIcon(s), component: 'settings', active: s.current, href: s.href, onSelect: () => shellNavigate(s.href) })),
-  ];
+  const guiCapsule: QrCapsuleItem[] = guiLevelItems({ siblings: guiLevel, idOf: siblingId, iconOf: siblingIcon, go: shellNavigate }, climbGuiTree);
   // GUI.Address on the tree path (`ns / .gui / themes ▾`): every part but the last climbs up (the root leaves Settings for
   // the namespace's own page, .gui leads to its first node), the last part's ▾ is the level beside it.
   const guiAddress = positionUnfolded ? (
@@ -2387,7 +2356,13 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // Room the open node's view keeps from the anchored tree: the QR's column (its cell and the capsule along it) on the
   // QR's side, and the QR's row (the address strip) on its edge.
   const treeCorner: MarkCorner = entriesInRail ? cornerOfSlot(marksPlacement.identity, identityCorner) : identityCorner;
-  const TREE_CLEAR = 76;
+  // The User Focus Screen Area (qrShell.ts computeFocusArea, Address-Design.md §13): the free area the selected leaf is
+  // centred in, clear of the QR + railview + GUI.Address at whichever corner; on a roomy screen mirrored, so the leaf sits
+  // at the SAME centre x / top y on every route and in every corner (the tree moves around it).
+  const focusPad = focusAreaSx(treeCorner);
+  const focusLeaf = guiPath ?? location.pathname;
+  const focusTree = qrTreePosition(focusLeaf);
+  const FOCUS_COLUMN = '34rem';
 
   return (
     <GuiCapabilitiesContext.Provider value={capabilityResolution}>
@@ -2395,6 +2370,9 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     <Box data-gui-node-id={GUI_ROOT_ID} data-gui-component="GUI">
       {/* GRO-38: on the bare landing in Settings the centred QR.me has docked into its corner: the page under the open node
           is hidden (not only covered), so exactly one QR is on screen. display: contents keeps the layout untouched. */}
+      {/* GRO-39/GRO-42: ONE hover link for the capsules (their ▾ and icons), the Layout's bars and the page inside the
+          Layout (the identity root's children); the Layout's own provider shares this one (LeftSidebarContext). */}
+      <LeftBarProvider>
       <Box data-namespace-page="" aria-hidden={bareLanding && positionUnfolded ? true : undefined} sx={{ display: 'contents', ...(bareLanding && positionUnfolded ? { '& > *': { visibility: 'hidden' } } : null) }}>
       <Layout
         // `elementsLeftSx.pl`: the left bar's expand tab hangs ~5px outside the bar (EDGE_OVERHANG in LeftSidebarToggleButton), over
@@ -2404,6 +2382,17 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           // the signed-in shell's expanded stage is the bar open, with its labels
           initialView: entriesInRail || barModes.left === 'expanded' ? 'expanded' : 'rail',
           brand: marks.leftBrand,
+          // Signed in (GRO-42): the expanded bar's < chevron goes back to railview, the tree still open; the footer's
+          // Collapse and the QR press are what fold it. Same control, same place as the bar's own arrow.
+          ...(entriesInRail ? {
+            toggle: ({ view }: { view: string }) => (
+              <LeftSidebarToggleButton
+                expanded={view !== 'rail'}
+                onToggle={() => shellDispatch({ type: 'toRailview' })}
+                placement={marks.leftBrand && !narrowBars ? 'edge' : 'inline'}
+              />
+            ),
+          } : {}),
           togglePlacement: marksPlacement.brand === 'left.footer' ? 'footer' : 'header',
           ...collapsedBarHandleProps({
             narrow: narrowBars,
@@ -2453,7 +2442,9 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           elements: [
             // Expanded (GRO-37): what the docked QR's capsule carries, written out with labels at the head of the bar.
             ...(entriesInRail ? [
-              { type: 'action', props: { label: 'Search', icon: 'search', onClick: () => setSearchOpen(true), 'data-gui-node-id': 'GUI.window.layout.bars.left.search', 'data-gui-component': 'search' } },
+              { type: 'action', props: { label: 'Search', icon: 'search', onClick: () => shellDispatch({ type: 'openSearch' }), 'data-gui-node-id': 'GUI.window.layout.bars.left.search', 'data-gui-component': 'search' } },
+              // a child of the identity root (Keys, Wallet, Profile, Contacts): ← climbs back to the root, as in the capsule
+              ...(qrLevel.up ? [{ type: 'action', props: { label: 'Back', icon: 'arrow_back', onClick: () => shellNavigate(qrLevel.up!), 'data-gui-node-id': 'GUI.window.layout.bars.left.back', 'data-gui-component': 'action' } } as LeftBarElement] : []),
               // GRO-39: the same level the docked QR carries (levelSiblings, the active part's ▾), never a second list
               ...qrLevel.siblings.map((s): LeftBarElement => ({ type: 'link', props: { id: siblingId(s), label: s.text, icon: siblingIcon(s), to: s.href, 'data-gui-node-id': 'GUI.window.layout.bars.left.' + siblingId(s) } })),
             ] as LeftBarElement[] : (siblingRail ?? [...barSlots.start, ...resolved.map((r) => r.element), ...barSlots.end])),
@@ -2472,11 +2463,9 @@ const GUI: React.FC<NamespaceProps> = (props) => {
             // Signed in here Themes live in ⚙ Settings (QR.Position / .themes): no orphan Theme launcher in the bar
             // (GRO-37); the bar closes with the QR's own actions and the way back to collapsed.
             ...(entriesInRail ? [
-              // Settings opens from collapsed: the docked QR floats at its corner, the one anchor over the view (t158u)
-              { type: 'action', props: { label: 'Settings', icon: 'settings', onClick: () => { setShellExpanded(false); setGuiNode('position'); }, 'data-gui-component': 'settings' } },
-              { type: 'action', props: { label: '.me', icon: 'qr_code_2', onClick: () => setQrMenuOpen(true), 'data-gui-node-id': 'GUI.window.layout.bars.left.footer.me' } },
-              { type: 'action', props: { label: 'Sign out', icon: 'logout', onClick: () => ctx?.logout() } },
-              { type: 'action', props: { label: 'Collapse', icon: 'close_fullscreen', onClick: () => { setShellExpanded(false); setQrCapsuleOpen(false); } } },
+              // Settings opens from collapsed: the docked QR floats at its corner, the one anchor over the view (t158u).
+              // The same action table as the capsule's (qrCapsuleItems.ts SHELL_ACTIONS).
+              ...footerActionProps(shellActionHandlers).map((props) => ({ type: 'action', props })),
             ] as LeftBarElement[] : [
               { type: 'action', props: { label: 'Theme', element: <ThemeLauncher />, tooltip: false } } as LeftBarElement,
             ]),
@@ -2489,10 +2478,56 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         }}
         RightBar={bareLanding || barModes.right === 'off' || barsHidden ? false : { initialView: barModes.right === 'expanded' ? 'expanded' : 'rail' }}
       >
-        <ThemeKernelMirror session={session} />
+        {/* GRO-43: the leaf's children, in the margin opposite the QR's rail (outside the focus box; hidden when narrow) */}
+        {barsHidden && entriesInRail ? (
+          <ChildrenTree
+            routes={leafChildren(shellRoutes, focusLeaf, { landing: isNamespaceLanding && !guiPath })}
+            side={treeCorner.endsWith('left') ? 'right' : 'left'}
+            leaf={focusLeaf}
+            onNavigate={(href) => { if (href.includes('#')) navigate(href); else shellNavigate(href); }}
+          />
+        ) : null}
+        <ThemeKernelMirror
+          session={session}
+          authenticated={authenticated}
+          identityHash={ctx?.identityHash ?? null}
+          corner={identityCorner}
+          brand={brandAt}
+          bars={barModes as Record<string, string>}
+          stage={qrShell.stage}
+          onCorner={applyIdentityCorner}
+          onBrand={moveBrandCorner}
+          onBars={applyBarModes}
+          onStage={applySavedStage}
+        />
         {/* The page is the namespace: the tab's icon is its QR. With an app's brand (app view) the brand is the icon
             (SiteBrand sets it). props.favicon === false leaves the page's own. */}
         <NamespaceFavicon value={positionQrValue} enabled={props.favicon !== false && !siteBrand} />
+        {/* Collapsed / railview: the page is the selected leaf, drawn in the User Focus Screen Area (one stable focus
+            position, its children unfolding downward), never under the QR, its railview or GUI.Address. The two boxes are
+            always there (display: contents with the bars shown) so signing in or expanding never remounts the page. */}
+        <Box
+          data-gui-node-id={barsHidden ? 'GUI.window.layout.focus' : undefined}
+          data-gui-component={barsHidden ? 'focus' : undefined}
+          data-gui-focus-stage={barsHidden ? '' : undefined}
+          data-gui-tree-corner={barsHidden ? treeCorner : undefined}
+          sx={barsHidden ? { position: 'fixed', inset: 0, overflowY: 'auto', overscrollBehavior: 'contain', boxSizing: 'border-box', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', ...focusPad } : { display: 'contents' }}
+        >
+          <Box
+            data-gui-node-id={barsHidden ? focusNodeId(location.pathname) : undefined}
+            data-gui-component={barsHidden ? 'focus' : undefined}
+            data-gui-focus-node={barsHidden ? (focusTree.leaf ?? '.me') : undefined}
+            data-gui-focus-depth={barsHidden ? focusTree.depth : undefined}
+            sx={barsHidden ? {
+              width: '100%', maxWidth: FOCUS_COLUMN, minWidth: 0,
+              '& > *': { marginLeft: 'auto !important', marginRight: 'auto !important', paddingTop: '0 !important', marginTop: '0 !important', maxWidth: '100%', boxSizing: 'border-box' },
+              // a page's own first block (the keychain's card) starts at the focus top too, not 24px under it
+              '& > * > :first-of-type': { paddingTop: '0 !important', marginTop: '0 !important' },
+              // the .me root as a leaf: its node starts at the focus position and unfolds its tree centred below it
+              '& [data-landing-node]': { paddingTop: '0 !important', alignItems: 'center', textAlign: 'center' },
+              '& [data-landing-node] > *': { alignSelf: 'center !important', justifyContent: 'center !important' },
+            } : { display: 'contents' }}
+          >
         <Routes>
           {/* Every page is declared by the GUI document and rendered through the
               same renderer mount(spec) uses. */}
@@ -2506,6 +2541,8 @@ const GUI: React.FC<NamespaceProps> = (props) => {
             element={<UnknownPath layers={doorLayers} location={pageOrigin} />}
           />
         </Routes>
+          </Box>
+        </Box>
       </Layout>
       </Box>
       {!bareLanding && marks.float && <FloatingMark corner={marks.float.corner}>{marks.float.element}</FloatingMark>}
@@ -2517,7 +2554,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           title="Search (⌘K)"
           data-gui-node-id="GUI.window.layout.landing.search"
           data-gui-component="search"
-          onClick={() => setSearchOpen(true)}
+          onClick={() => shellDispatch({ type: 'openSearch' })}
           sx={{
             position: 'fixed',
             zIndex: (theme: any) => theme.zIndex?.appBar ?? 1100,
@@ -2543,7 +2580,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           title="Settings"
           data-gui-node-id="GUI.window.layout.landing.settings"
           data-gui-component="settings"
-          onClick={() => setGuiNode('position')}
+          onClick={() => shellDispatch({ type: 'openSettings', node: 'position' })}
           sx={{
             position: 'fixed',
             zIndex: (theme: any) => theme.zIndex?.appBar ?? 1100,
@@ -2571,6 +2608,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           data-namespace-unfolded=""
           data-gui-tree-node={guiNode ?? undefined}
           data-gui-tree-corner={treeCorner}
+          data-gui-focus-stage=""
           sx={{
             position: 'fixed',
             inset: 0,
@@ -2582,18 +2620,19 @@ const GUI: React.FC<NamespaceProps> = (props) => {
             boxSizing: 'border-box',
             display: 'flex',
             justifyContent: 'center',
-            pt: treeCorner.startsWith('top') ? 'max(' + TREE_CLEAR + 'px, calc(env(safe-area-inset-top) + ' + TREE_CLEAR + 'px))' : 'max(16px, env(safe-area-inset-top))',
-            pb: treeCorner.startsWith('bottom') ? 'max(' + TREE_CLEAR + 'px, calc(env(safe-area-inset-bottom) + ' + TREE_CLEAR + 'px))' : 'max(16px, env(safe-area-inset-bottom))',
-            pl: treeCorner.endsWith('left') ? 'max(' + TREE_CLEAR + 'px, calc(env(safe-area-inset-left) + ' + TREE_CLEAR + 'px))' : 'max(12px, env(safe-area-inset-left))',
-            pr: treeCorner.endsWith('right') ? 'max(' + TREE_CLEAR + 'px, calc(env(safe-area-inset-right) + ' + TREE_CLEAR + 'px))' : 'max(12px, env(safe-area-inset-right))',
+            alignItems: 'flex-start',
+            // the same User Focus Screen Area as the pages' (computeFocusArea): the open node sits where any leaf sits
+            ...focusPad,
           }}
         >
           <Box
             data-gui-node-id={'GUI.window.layout.unfolded.' + (guiNode ?? 'position')}
             data-gui-component="settings"
             data-namespace-node={guiNode ?? undefined}
+            data-gui-focus-node={guiNode ?? 'position'}
+            data-gui-focus-depth={focusTree.depth}
             // the node's own scroll: its box is the room the anchored tree leaves, so nothing scrolls under the QR's row
-            sx={{ width: '100%', maxWidth: '34rem', minWidth: 0, maxHeight: '100%', alignSelf: 'stretch', overflowY: 'auto', overscrollBehavior: 'contain', scrollbarWidth: 'thin' }}
+            sx={{ width: '100%', maxWidth: FOCUS_COLUMN, minWidth: 0, maxHeight: '100%', alignSelf: 'stretch', overflowY: 'auto', overscrollBehavior: 'contain', scrollbarWidth: 'thin' }}
           >
             <CleakerQrMenu key={guiNode ?? 'position'} placement="unfolded" initialView="position" section={guiNode ?? 'position'} floatingMark {...qrMenuCommon} />
           </Box>
@@ -2603,8 +2642,6 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         // The bare landing's QR docks to its corner while Settings is open: the same anchor (qrCellRef), the one QR on screen.
         <FloatingMark corner={identityCorner}>{positionBrand}</FloatingMark>
       )}
-      {/* GRO-39: the capsules' own hover link (their ▾ and icons share it; Layout's LeftBar has its own) */}
-      <LeftBarProvider>
       {(bareLanding || entriesInRail) && positionUnfolded && (
         <QrCapsule
           key="gui"
@@ -2623,7 +2660,9 @@ const GUI: React.FC<NamespaceProps> = (props) => {
       {entriesInRail && !unfolded && (
         <QrCapsule
           open={qrCapsuleOpen && !qrMenuOpen}
-          onClose={() => setQrCapsuleOpen(false)}
+          // sticky tree: a press outside never folds it (only the QR, or Escape, does)
+          dismissOnOutside={false}
+          onClose={() => shellDispatch({ type: 'escape' })}
           anchorRef={qrCellRef}
           corner={cornerOfSlot(marksPlacement.identity, identityCorner)}
           entries={capsuleEntries}
@@ -2634,7 +2673,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
       )}
       </LeftBarProvider>
       {searchOpen && (
-        <ClickAwayListener onClickAway={() => setSearchOpen(false)}>
+        <ClickAwayListener onClickAway={() => shellDispatch({ type: 'closeSearch' })}>
           <Box
             data-gui-node-id="GUI.window.layout.search"
             data-gui-component="search"
@@ -2660,7 +2699,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
               netgetMonadOrigin={props.netgetMonadOrigin}
               defaultExpanded
               nodeId="GUI.window.layout.search.field"
-              onExpandedChange={(expanded) => { if (!expanded) setSearchOpen(false); }}
+              onExpandedChange={(expanded) => { if (!expanded) shellDispatch({ type: 'closeSearch' }); }}
             />
           </Box>
         </ClickAwayListener>
@@ -2672,16 +2711,16 @@ const GUI: React.FC<NamespaceProps> = (props) => {
             if (qrCellRef.current && target instanceof Node && qrCellRef.current.contains(target)) return;
             if (target instanceof Element && target.closest('[data-gui-node-id="GUI.window.layout.landing.settings"]')) return;
             if (isMenuBoundsChrome(target)) return;
-            setQrMenuOpen(false);
+            shellDispatch({ type: 'closeCard' });
           }}
         >
           <Box sx={{ position: 'fixed', zIndex: (theme: any) => (theme.zIndex?.modal ?? 1300) + 1, ...panelPositionFor(marksPlacement.identity, identityCorner) }}>
             <CleakerQrMenu
               placement="menu"
               {...qrMenuCommon}
-              onClose={() => setQrMenuOpen(false)}
-              onSignOut={authenticated ? () => { ctx?.logout(); setQrMenuOpen(false); } : undefined}
-              onSearch={() => { setQrMenuOpen(false); setSearchOpen(true); }}
+              onClose={() => shellDispatch({ type: 'closeCard' })}
+              onSignOut={authenticated ? () => { ctx?.logout(); shellDispatch({ type: 'closeCard' }); } : undefined}
+              onSearch={() => { shellDispatch({ type: 'closeCard' }); shellDispatch({ type: 'openSearch' }); }}
             >
               <MeLoginStatus
                 nodeId="GUI.window.layout.marks.identity.menu"
@@ -2699,7 +2738,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
                     editableRootValue: shellAddressEditor.value,
                     onEditableRootChange: (typed: string) => {
                       const error = shellAddressEditor.onChange(typed);
-                      if (!error) setQrMenuOpen(false);
+                      if (!error) shellDispatch({ type: 'closeCard' });
                       return error;
                     },
                   } : null),
@@ -2710,7 +2749,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
                     nodeId="GUI.window.layout.marks.identity.menu"
                     username={String(session.semanticNamespace).split('.')[0] || String(session.semanticNamespace)}
                     namespace={String(session.semanticNamespace)}
-                    onNavigate={(to) => { setQrMenuOpen(false); navigate(to); }}
+                    onNavigate={(to) => { shellDispatch({ type: 'closeCard' }); navigate(to); }}
                     access="edit"
                     hide={(rel) => hideKeysInTree(rel, isRootOwnerView(String(session.semanticNamespace), namespaceRootLabel, hasIdentityVault(namespaceRootLabel)))}
                     showNamespaceKeys={isRootOwnerView(String(session.semanticNamespace), namespaceRootLabel, hasIdentityVault(namespaceRootLabel))}
@@ -2721,9 +2760,9 @@ const GUI: React.FC<NamespaceProps> = (props) => {
                     showEntries={!entriesInRail}
                   />
                 ) : undefined}
-                onNavigate={(to) => { setQrMenuOpen(false); navigate(to); }}
-                onLogout={() => { ctx?.logout(); setQrMenuOpen(false); }}
-                onSignIn={() => { setQrMenuOpen(false); if (location.pathname !== '/') navigate('/'); }}
+                onNavigate={(to) => { shellDispatch({ type: 'closeCard' }); navigate(to); }}
+                onLogout={() => { ctx?.logout(); shellDispatch({ type: 'closeCard' }); }}
+                onSignIn={() => { shellDispatch({ type: 'closeCard' }); if (location.pathname !== '/') navigate('/'); }}
                 signInNamespace={namespaceRootLabel || undefined}
               />
             </CleakerQrMenu>
@@ -2798,18 +2837,16 @@ const PersonalEntryPage: React.FC<DocumentPageProps> = ({
     <Box
       data-gui-node-id={nodeId}
       data-gui-component={nodeComponent}
-      sx={{ px: { xs: 3, sm: 6 }, py: { xs: 5, sm: 8 }, pt: { xs: 10, sm: 8 }, maxWidth: 706, mx: 'auto', boxSizing: 'border-box' }}
+      sx={{ px: { xs: 3, sm: 6 }, py: { xs: 5, sm: 8 }, pt: { xs: 10, sm: 8 }, maxWidth: 706, mx: 'auto', boxSizing: 'border-box', textAlign: 'center' }}
     >
-      <Typography variant="overline" sx={{ opacity: 0.55, letterSpacing: '0.12em', display: 'block', fontFamily: 'monospace', textTransform: 'none' }}>
-        {namespace ? `${namespace}.${entry?.id ?? ''}` : `.${entry?.id ?? ''}`}
-      </Typography>
-      <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
-        {entry?.label ?? ''}
+      {/* GUI.Address already says where this is: no page title. Kept for assistive tech and as the node's name. */}
+      <Typography component="h1" data-gui-node-id={nodeId + '.title'} sx={{ position: 'absolute', width: '1px', height: '1px', margin: '-1px', padding: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 }}>
+        {namespace ? `${namespace}.${entry?.id ?? ''} — ${entry?.label ?? ''}` : entry?.label ?? ''}
       </Typography>
       {entry?.id === 'profile' && session && username ? (
-        <Box sx={{ mt: 3, '& > *': { alignItems: 'flex-start !important' } }}><LiveOwnProfile session={session} username={username} /></Box>
+        <Box sx={{ mb: 3, '& > *': { alignItems: 'center !important' } }}><LiveOwnProfile session={session} username={username} /></Box>
       ) : null}
-      <Typography variant="body2" sx={{ mt: 3, color: 'text.secondary' }}>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
         Nothing is drawn for this branch yet.
       </Typography>
     </Box>

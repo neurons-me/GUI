@@ -43,7 +43,7 @@
 import * as React from 'react';
 import { Box, Typography } from '@/gui/Atoms';
 import type { KeyLocalAvailability, KeychainKey, KeychainView } from './keychainState';
-import ServiceKeysSection from './ServiceKeysSection';
+import ServiceKeysSection, { CONTENT_GRID_COLUMNS } from './ServiceKeysSection';
 import type { ServiceId } from './serviceKeyVault';
 
 export interface PendingLocalRegistration {
@@ -245,7 +245,7 @@ export default function Keys({
   );
 
   return (
-    <Box data-gui-component="Keys" sx={{ maxWidth: 440, mx: 'auto', p: { xs: 2, sm: 3 }, display: 'flex', flexDirection: 'column', gap: 2, ...sx }}>
+    <Box data-gui-component="Keys" sx={{ maxWidth: view === 'list' ? 880 : 440, mx: 'auto', width: '100%', boxSizing: 'border-box', p: { xs: 2, sm: 3 }, display: 'flex', flexDirection: 'column', gap: 2, ...sx }}>
       <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
         <Typography variant="h6">Keychain</Typography>
         <Typography variant="caption" sx={{ color: 'text.secondary', fontFamily: 'monospace' }}>@{handle}</Typography>
@@ -304,12 +304,15 @@ function KeyListView({
   onNavigate: (view: KeychainView, targetId?: string | null) => void;
   onRetryRegistration: (publicKeyRaw: string) => void;
 }) {
+  // GRO-43 (t185u): the leaf's content as cards in a responsive grid (one card per key, "+ Add key" + recovery as their
+  // own tile); a pending registration spans the row.
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+    <Box data-content-grid="keys" sx={{ display: 'grid', gridTemplateColumns: CONTENT_GRID_COLUMNS, gap: 1.25, alignItems: 'start' }}>
       {pendingLocalRegistrations.map((pending) => (
         <Box
           key={pending.publicKeyRaw}
           sx={{
+            gridColumn: '1 / -1',
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1,
             px: 1.5, py: 1, borderRadius: 1.5, border: '1px solid', borderColor: 'error.main',
           }}
@@ -367,14 +370,16 @@ function KeyListView({
         </Panel>
       ))}
 
-      <PrimaryButton onClick={() => onNavigate('add-key')}>+ Add key</PrimaryButton>
-      <Typography
-        component="button" type="button" onClick={() => onNavigate('recover')}
-        variant="caption"
-        sx={{ border: 'none', bgcolor: 'transparent', color: 'text.secondary', cursor: 'pointer', textAlign: 'center' }}
-      >
-        Lost every key on every device? Recover with your recovery phrase
-      </Typography>
+      <Box data-content-card="add-key" data-content-section="add-key" data-content-label="Add key" sx={{ display: 'flex', flexDirection: 'column', gap: 1, p: 1.75, borderRadius: 1.5, border: '1px dashed', borderColor: 'divider', boxSizing: 'border-box' }}>
+        <PrimaryButton onClick={() => onNavigate('add-key')}>+ Add key</PrimaryButton>
+        <Typography
+          component="button" type="button" onClick={() => onNavigate('recover')}
+          variant="caption"
+          sx={{ border: 'none', bgcolor: 'transparent', color: 'text.secondary', cursor: 'pointer', textAlign: 'center' }}
+        >
+          Lost every key on every device? Recover with your recovery phrase
+        </Typography>
+      </Box>
     </Box>
   );
 }

@@ -65,8 +65,8 @@ export function namespaceDeclaredRoutes(
 
 /**
  * What the docked QR's vertical capsule lists (railview), the lateral axis: the siblings of the active level (exactly
- * the active part's ▾). On the namespace's own landing (or a path with no declared level) the QR's root level is the
- * identity's own pages, none of them current. `up`: the parent the bare ← climbs to (null at the top level).
+ * the active part's ▾). Signed in, the namespace's own landing (the identity root) lists no pages: Keys, Wallet,
+ * Profile and Contacts are its children, drawn in the focus centre. A path with no declared level lists them. `up`: the parent the bare ← climbs to (null at the top level).
  */
 export function qrCapsuleLevel(
   routes: readonly DeclaredRoute[],
@@ -75,6 +75,13 @@ export function qrCapsuleLevel(
 ): { siblings: LevelSibling[]; at: number; up: string | null } {
   const at = options.landing ? -1 : activeLevelIndex(routes, pathname);
   const level = at < 0 ? null : levelSiblings(routes, pathname, at);
+  // GRO-42 (tree model, t180u): signed in, the identity's own pages are CHILDREN of the identity root (/.me), not its
+  // siblings. At the root the lateral axis lists none of them (they are drawn as child nodes in the focus centre);
+  // on one of them the level is ← (back to the root) + its siblings (the identity's pages).
+  if (options.landing) return { siblings: [], at: -1, up: null };
+  if (level && at === 0 && routes.some((r) => r.group === 'identity' && clean(r.route) === level.find((x) => x.current)?.route)) {
+    return { siblings: level, at, up: '/.me' };
+  }
   if (!level) {
     const top = routes
       .filter((r) => r.group === 'identity' && depth(r.route) === 1)
@@ -86,4 +93,28 @@ export function qrCapsuleLevel(
   const parent = '/' + segs.slice(0, at).join('/');
   const branch = routes.find((r) => clean(r.route) === parent && r.href);
   return { siblings: level, at, up: branch ? clean(branch.href!) : parent };
+}
+
+/** The identity root's children: Keys, Wallet, Profile, Contacts (group 'identity'), none current. */
+export function identityChildren(routes: readonly DeclaredRoute[]): LevelSibling[] {
+  return routes
+    .filter((r) => r.group === 'identity' && depth(r.route) === 1)
+    .map((r) => ({ text: r.label || clean(r.route).slice(1), href: r.href ? clean(r.href) : clean(r.route), route: clean(r.route), current: false, ...(r.icon !== undefined ? { icon: r.icon } : {}) }));
+}
+
+/** A child of the leaf, for the children tree beside the focus box (GRO-43): one level deep, its own children only counted (folded). */
+export type LeafChild = { text: string; href: string; route: string; folded: number };
+
+/**
+ * Where the leaf's content navigates to: its children. The identity root (the namespace's own landing) has Keys, Wallet,
+ * Profile and Contacts; any other leaf, the declared routes one level under it. Grandchildren are folded (counted).
+ */
+export function leafChildren(routes: readonly DeclaredRoute[], pathname: string, options: { landing?: boolean } = {}): LeafChild[] {
+  const under = (p: string) => routes.filter((r) => { const c = clean(r.route); return c.startsWith(p === '/' ? '/' : p + '/') && depth(c) === depth(p) + 1; });
+  if (options.landing) {
+    return identityChildren(routes).map((c) => ({ text: c.text, href: c.href, route: c.route, folded: under(c.route).length }));
+  }
+  const p = clean(pathname);
+  if (p === '/') return [];
+  return under(p).map((r) => ({ text: r.label || clean(r.route).split('/').pop() || '', href: r.href ? clean(r.href) : clean(r.route), route: clean(r.route), folded: under(clean(r.route)).length }));
 }

@@ -262,7 +262,7 @@ tree. It never disappears and is never drawn twice (not in Settings either).
 
 | Stage | How you get there | What is on screen |
 |---|---|---|
-| `collapsed` (every sign-in starts here) | — / `Collapse` in the expanded bar | the QR alone, floating at its corner; no top bar, no rail |
+| `collapsed` (a sign-in starts here only when the identity saved it, see 14) | — / `Collapse` in the expanded bar | the QR alone, floating at its corner; no top bar, no rail |
 | `railview` | press the QR (again, `Esc`, a press outside or a route change folds it) | the QR's two free sides unfold (`QrCapsule`, planned by `qrCapsulePlan.ts`): the vertical side is one icon track (`Search`, `Keys`, `Wallet`, `Profile`, `Contacts` · `⤢`, `⚙`, `.me`, `Sign out`), the horizontal side is `GUI.Address` (the `me://` URI) |
 | `expanded` | `⤢` in the capsule | the full shell: top bar + LeftBar expanded with labels (`Search`, the identity's pages; `Settings`, `.me`, `Sign out`, `Collapse` at the foot) |
 
@@ -297,3 +297,73 @@ tree. It never disappears and is never drawn twice (not in Settings either).
 - Code: `src/gui/All.This/Cleaker/Corner/QrCapsule.tsx`, `qrCapsulePlan.ts`, `src/react/session/Namespace.tsx`,
   `namespaceRoutes.ts`, `src/gui/Layout/Position/addressLevels.ts`, `Address.tsx`. Tests: `tests/qrCapsulePlan.test.ts`,
   `tests/addressSiblings.test.ts`, `tests/integration/links.browser.test.mjs` (sections 15–16).
+
+
+## 13. The closed tree model and the User Focus Screen Area (2026-12-13)
+
+The shell is ONE tree, drawn in four parts that never disagree:
+
+| Part | Is | Code |
+|---|---|---|
+| **QR** | the **root**. Every level climbs (sums up) into it, and it carries the final `.me` expression (its value, its perimeter). | `qrShellNext` `pressQr` / `climb` |
+| **GUI.Address (`me://`)** | the **path**, root → selected leaf. Every part climbs to that level; the last part's ▾ is the level beside the leaf, live hover-synced with the railview. | `addressLevels.ts`, `namespaceRoutes.ts` |
+| **Railview** | **← (the parent)** + **the siblings of the current level**, at any depth (the root level, the .GUI level…), climbing one level per ← until it folds into the QR. | `qrCapsuleItems.ts` `rootLevelItems` / `guiLevelItems` |
+| **User Focus Screen Area** | the **leaf** (the last part of `me://`), always at **one stable focus position**, unfolding its children downward. Navigating moves the tree around that position, never the leaf. | `computeFocusArea`, `data-gui-focus-stage` / `data-gui-focus-node` |
+
+**State and transitions (`src/react/session/qrShell.ts`, pure).** One state `{ stage: 'collapsed' | 'railview' | 'expanded', node, card, search }` and one reducer
+`qrShellNext(state, event, { entriesInRail, bareLanding })` for every surface: `pressQr`, `expand`, `collapse`, `openSettings(node)`, `climb`, `navigate(node|null)`, `escape`, `routeChange`, `openCard` / `closeCard`, `openSearch` / `closeSearch`, `sessionReset`.
+- **The tree stays open (sticky stage).** Once the person opens it (railview or expanded), a place followed, a route change, ←, a .GUI node, the search and the card all leave the stage as it is, so the eye keeps one tree while navigating (and over another app: Cleaker unmounts or overlays, and the tree is the quick way around). Only the QR's own press, Escape at the root level, the footer's Collapse or the session ending fold it; a press outside the railview no longer does. The railview's Settings level opened from the expanded bars shows as railview (the bars are under the unfolded view).
+- **Expanded → railview (GRO-42, t179u).** Sticky means the tree stays OPEN, not stuck in expanded. The expanded bar's `<` chevron goes back to **railview** with the tree open (`toRailview`); it no longer narrows the bar to its 72px icon rail while the shell stays expanded. Following a place from the expanded bars keeps expanded (as in 4.6.0). The footer's Collapse and the QR press still fold to collapsed.
+- **The identity root and its children (GRO-42, t180u).** Signed in, `/.me` is the identity root. Its lateral axis (railview capsule, expanded LeftBar) carries only the starting icons: Search · Expand · Settings · .me · Sign out. Keys, Wallet, Profile, Contacts are the root's **children**, drawn as child nodes in the focus centre above the keys' `+`, keeping the ids `GUI.window.layout.bars.left.<keys|wallet|profile|contacts>`. GUI.Address's ▾ on `.me` lists those children and shares the hover link with them. Selecting a child advances: on `/wallet` (or `/keychain`, `/profile`, `/contacts`) the leaf is centred, and the rail / expanded bar show ← (back to `/.me`) · Search · the siblings Keys, Wallet, Profile, Contacts.
+- The QR press folds what is open over it, nearest first: the card → a .GUI node (climb to the root level, tree open) → the expanded bars (→ collapsed) → toggles railview.
+- ← / the QR / Escape out of a .GUI node land on the QR's root level (its railview signed in; the centred QR.me on the bare landing). ← at the root level keeps the tree open.
+- Escape inside GUI.Address's ▾ (a portalled menu) never reaches the tree. Otherwise it closes the nearest: search → card → .GUI node (climb) → at the root level the railview folds into the QR (the second Escape of a climb from Settings).
+- Arriving at the landing closes the card; leaving the signed-in shell resets the stage.
+- `useQrShell.ts` owns the global listeners (Escape, ⌘K, route change, session reset). QrCapsule's own capture-phase Escape dispatches the same climb through its `onClose`, so both handlers say one thing.
+- `qrCapsuleItems.ts` builds each level's items and holds the ONE action table (`SHELL_ACTIONS`): the capsule carries Expand · Settings · .me · Sign out, the expanded footer Settings · .me · Sign out · Collapse.
+
+**The focus area (`computeFocusArea(corner, viewport)`).** The free screen area left by the docked QR, its capsule column and GUI.Address row (`FOCUS_CLEAR = 76px` from the QR's side and edge, plus safe areas).
+- On a roomy viewport (≥ 720 × 480) the clearance is **mirrored** on the opposite sides, so the focus position (centre x, top y) is identical in all 4 corners: hopping the QR moves the tree, not the leaf.
+- On a phone only the QR's own side/edge is cleared (the far sides keep 12px), still never under the QR.
+- The shell applies it as a responsive style (focusAreaSx(corner): media queries at 720px wide / 480px high), so a resize never re-renders the shell.
+- **No page titles.** GUI.Address already says where the leaf is (and the URL bar mirrors it), so /.me has no ".ME" heading and no second namespace title, and the identity's pages (wallet, profile, contacts) no "ns.wallet / Wallet" heading: the node keeps a visually hidden h1 (and its data-gui-node-id) for assistive tech. Leaf content is centred like /.me; a page's first block (the keychain's card) starts at the focus top.
+- The same area holds the pages in collapsed/railview (`GUI.window.layout.focus` → `GUI.window.layout.focus.<leaf>`) and an open .GUI node (`GUI.window.layout.unfolded` → `.unfolded.<node>`): one 34rem column, centred, top-aligned at the focus top. The expanded stage keeps the Layout's own content area (the bars take the room).
+- Measured on `:8790` at 1280×800: the focus node sits at x 368–912 (centre 640), top 76 on `/.me`, `/wallet`, `/keychain`, `/profile`, `/contacts`, `/.gui/position`, `/.gui/themes` and with the QR at top-left, bottom-right and bottom-left, never overlapping the QR, the railview or GUI.Address.
+- Tests: `tests/qrShell.test.ts` (transitions, climb to the root, Escape, signed in vs bare landing, the focus geometry in all 4 corners, the shared action table).
+
+
+## 14. The .GUI state in the .me session, the leaf as content, the children tree (GRO-43, 2026-12-13)
+
+**Sign-in opens the tree.** Signed in on the namespace's own page the shell starts in `railview` (the QR with its entries
+displayed), unless the identity's own saved state says `collapsed`. `expanded` is never restored (an excursion: it opens
+as railview). The bare landing and host sites (`siteBrand`) never auto-open. Event: `sessionStart {stage}` (qrShell.ts);
+`sessionReset` is the sign-out only.
+
+**The state lives under the username.** One versioned blob at the path `gui` of the signed-in namespace (guiState.ts):
+
+    gui = { v: 1, theme: { id, mode }, layout: { corner, brand, bars }, shell: { stage } }
+
+- Private by sealing: the monad refuses every secret-scope (`_`) write (`SECRET_SCOPE_LOCAL_ONLY`), so the blob is sealed
+  to the identity itself (AES-GCM under a key derived from its own seed, label `<username>#gui-state`; session
+  `sealForSelf` / `openForSelf`). The ledger holds ciphertext; only the owner opens it, on any device.
+- Written with `signAndWrite` (the old `profile.theme.*` write only reached the tab's kernel and was lost on logout;
+  verified on a disposable monad, tests/guiState.live.test.ts). `profile.theme.*` is still read as a fallback for the theme.
+- An unknown higher `v` is ignored and never overwritten.
+
+**Precedence.** First paint from localStorage (no flicker). On sign-in ONE reconciliation: the session's blob wins
+(applied, cache updated); empty → seeded from what the device shows. Then every change is cached at once and written
+`800 ms later as one signed write, only when it differs (loop guard); `pagehide` flushes. Signed out: localStorage alone.
+The device cache is scoped by identity (`this.gui:state:<identityHash>`), so another account never inherits it.
+
+**The leaf is content.** A leaf's list/section content is drawn as cards in a responsive grid inside the focus box
+(`CONTENT_GRID_COLUMNS`): /keychain = one card per key, "+ Add key" + recovery as its own tile, one card per service key
+(status in its header, fields and passphrase inside). The root's children (Keys, Wallet, Profile, Contacts) stay the
+quick icons.
+
+**The children tree.** The leaf's children, names only, one level deep (grandchildren folded ▸), in the margin OPPOSITE
+the QR's rail (rail left → tree right, and mirrored), outside the focus box (it never moves), hidden below 960 px (the
+children stay in GUI.Address's ▾). Ids `GUI.window.layout.children.<name>`. An internal navigator: hovering an entry
+focuses the content (the matching card/section scrolls into view inside the focus box and is outlined, smooth unless
+prefers-reduced-motion); clicking navigates (a child route becomes the leaf; a section goes to `<leaf>#<id>`). Child
+routes share the hover route with GUI.Address's ▾ and the content's child nodes; sections are the content's
+`data-content-section` elements, and hovering a card lights its entry back.

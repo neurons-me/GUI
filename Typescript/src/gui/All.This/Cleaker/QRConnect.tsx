@@ -25,6 +25,7 @@ import { endpointForRoot } from '@/react/session/remoteRoot';
 import { linkQrValue } from '@/react/linkQr';
 import { hasIdentityVault } from '@/core/identity/localIdentityVault';
 import IdentityTree from './IdentityTree';
+import IdentityIconRow from './IdentityIconRow';
 import { useFacebookConnect } from './Keys/useFacebookConnect';
 import MeLoginStatus from './MeLoginStatus';
 import CleakerQrMenu, { type CleakerQrMenuProps } from './Corner/CleakerQrMenu';
@@ -236,14 +237,18 @@ function LandingSignedInNode({
       data-landing-node=""
       sx={{ px: { xs: 3, sm: 6 }, py: { xs: 5, sm: 8 }, pt: { xs: 10, sm: 8 }, width: '100%', maxWidth: 706, mx: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 1 }}
     >
-      <Typography variant="overline" sx={{ opacity: 0.55, letterSpacing: '0.12em', display: 'block' }}>
-        .me
-      </Typography>
-      <Typography variant="h4" component="h1" data-gui-node-id={`${nodeId}.node.namespace`} sx={{ fontWeight: 600, wordBreak: 'break-word', fontFamily: 'monospace', color: 'primary.main' }}>
+      {/* The namespace is GUI.Address's root: no ".me" heading and no second title on the page. The node stays (hidden
+          visually) for assistive tech and as the node's name. */}
+      <Typography variant="h4" component="h1" data-gui-node-id={`${nodeId}.node.namespace`} sx={{ position: 'absolute', width: '1px', height: '1px', margin: '-1px', padding: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 }}>
         {namespace}
       </Typography>
-      {profile ? <Box sx={{ alignSelf: 'flex-start', '& > *': { alignItems: 'flex-start !important' } }}>{profile}</Box> : null}
-      <Box sx={{ mt: 3, display: 'flex', justifyContent: 'flex-start' }}>
+      {profile ? <Box sx={{ alignSelf: 'center', '& > *': { alignItems: 'center !important' } }}>{profile}</Box> : null}
+      {/* GRO-42 (t180u): Keys, Wallet, Profile, Contacts are the identity root's CHILDREN: drawn here, in the focus
+          centre, as the tree unfolding from the root, above the keys' "+". Each follows its route (Keys -> /keychain). */}
+      <Box data-identity-children="" sx={{ mt: 2, display: 'flex', justifyContent: 'center' }}>
+        {inRouter ? <RoutedChildren /> : <IdentityIconRow nodeId={nodeId} shellNodeIds onNavigate={() => {}} />}
+      </Box>
+      <Box sx={{ mt: 3, display: 'flex', justifyContent: 'center' }}>
         {inRouter ? <RoutedTree render={tree} /> : tree(() => {})}
       </Box>
       {facebook.pagesNotice ? (
@@ -253,6 +258,11 @@ function LandingSignedInNode({
       ) : null}
     </Box>
   );
+}
+
+function RoutedChildren() {
+  const navigate = useNavigate();
+  return <IdentityIconRow nodeId="" shellNodeIds onNavigate={(to) => navigate(to)} />;
 }
 
 function RoutedTree({ render }: { render: (onNavigate: (to: string) => void) => React.ReactNode }) {

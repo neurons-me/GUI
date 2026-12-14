@@ -41,11 +41,18 @@ export const LeftBarProvider: React.FC<{ children: React.ReactNode; initialView?
   initialView = 'rail',
 }) => {
   const [view, setView] = useState<LeftSidebarView>(initialView);
-  const [hoveredRoute, setHovered] = useState<string | null>(null);
+  const [ownHovered, setHovered] = useState<string | null>(null);
+  // GRO-42: a Layout nested in the shell's own provider (the QR capsule's hover link) shares that ONE hover link, so the
+  // page inside the Layout (the identity root's children) and the capsule's GUI.Address light each other. The bar view
+  // stays this provider's own.
+  const parent = React.useContext(LeftSidebarContext);
+  const hoveredRoute = parent ? parent.hoveredRoute : ownHovered;
+  const parentSet = parent?.setHoveredRoute;
   const setHoveredRoute = React.useCallback((href: string | null) => {
+    if (parentSet) { parentSet(href); return; }
     const next = normalizeRoute(href);
     setHovered((prev) => (prev === next ? prev : next));
-  }, []);
+  }, [parentSet]);
   const value = React.useMemo(() => ({ view, setView, hoveredRoute, setHoveredRoute }), [view, hoveredRoute, setHoveredRoute]);
   return (
     <LeftSidebarContext.Provider value={value}>

@@ -11,6 +11,7 @@ import Box from '@/gui/Atoms/Box/Box';
 import Icon from '@/gui/Atoms/Icon/Icon';
 import NodeTip from './NodeTip';
 import { useDockRow } from './useDockRow';
+import { normalizeRoute, useHoverRoute } from '@/gui-internals/Contexts/LeftSidebarContext';
 import { NODE_ICON, NODE_SIZE, nodePx } from './treeMetrics';
 
 export const PERSONAL_ENTRIES = [
@@ -35,9 +36,16 @@ export interface IdentityIconRowProps {
   };
   /** When set (a live search), only these personal entries stay visible. */
   visibleIds?: readonly PersonalEntryId[] | null;
+  /**
+   * Signed in on the identity root (GRO-42): the entries are the root's children, drawn in the focus centre. Each keeps
+   * the data-gui-node-id it had in the shell's bar (GUI.window.layout.bars.left.<id>) and shares the hover link with
+   * GUI.Address's ▾ on the root.
+   */
+  shellNodeIds?: boolean;
 }
 
-export default function IdentityIconRow({ nodeId, onNavigate: navigate, unfold, visibleIds }: IdentityIconRowProps) {
+export default function IdentityIconRow({ nodeId, onNavigate: navigate, unfold, visibleIds, shellNodeIds = false }: IdentityIconRowProps) {
+  const { hoveredRoute, setHoveredRoute } = useHoverRoute();
   // Theme collection hover: Dock magnification (see useDockRow / dockMagnify.ts).
   const dock = useDockRow(nodePx());
   return (
@@ -78,10 +86,15 @@ export default function IdentityIconRow({ nodeId, onNavigate: navigate, unfold, 
             aria-label={entry.label}
             aria-expanded={unfolds ? expanded : undefined}
             onClick={() => (unfolds ? unfold!.onToggle(entry.id) : navigate(entry.to))}
-            data-gui-node-id={`${nodeId}.${entry.id}`}
+            data-gui-node-id={shellNodeIds ? 'GUI.window.layout.bars.left.' + entry.id : nodeId + '.' + entry.id}
+            data-child-href={entry.to}
+            data-hover-synced={shellNodeIds && hoveredRoute && normalizeRoute(entry.to) === hoveredRoute ? 'true' : undefined}
+            onPointerEnter={shellNodeIds ? () => setHoveredRoute(entry.to) : undefined}
+            onPointerLeave={shellNodeIds ? () => setHoveredRoute(null) : undefined}
             sx={{
               display: 'flex', alignItems: 'center', justifyContent: 'center', width: NODE_SIZE, height: NODE_SIZE, boxSizing: 'border-box', p: 0, border: '1px solid', borderColor: expanded ? 'primary.main' : 'divider', borderRadius: 1,
               background: 'transparent', color: expanded ? 'primary.main' : 'inherit', cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' },
+              '&[data-hover-synced="true"]': { bgcolor: 'action.hover', borderColor: 'primary.main' },
               '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 1 },
             }}
           >

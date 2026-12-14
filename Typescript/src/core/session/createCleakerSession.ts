@@ -22,6 +22,7 @@ import type { CleakerNode, IdentityLinkProof, IdentityLinkTarget, MeKernel } fro
 import type { RuntimeAdapter } from '@/runtime/adapter';
 import { enlist, openLinksOf, rememberRoot, rootOf } from './heldIdentities';
 import { createMeRuntime, readMeValue, writeMeValue } from '@/runtime/run-me';
+import { importSelfKey, openWithKey, sealWithKey, type SelfSealed } from './guiState';
 import { deriveCompoundSeed } from '@/gui/All.This/Cleaker/signedRequest';
 import {
   DEFAULT_MONAD_TRANSPORT_ORIGIN,
@@ -487,6 +488,14 @@ export function createCleakerSession(options: CleakerSessionOptions): SeedSessio
     // the public half of from claim time (see modules/monad's
     // records.ts:rawEd25519PublicKeyToPem, and the cross-package
     // compatibility test in modules/monad's crossPackageSigning.test.ts).
+    // The .GUI state's sealing to oneself (guiState.ts): a key from the identity's own seed under its own label, so it
+    // is the same on every device the identity opens on and never the signing key.
+    async sealForSelf(value: unknown) {
+      return sealWithKey(await importSelfKey(await deriveBranchProofSeed(kernelSeedHex, username + '#gui-state')), value);
+    },
+    async openForSelf(envelope: SelfSealed) {
+      return openWithKey(await importSelfKey(await deriveBranchProofSeed(kernelSeedHex, username + '#gui-state')), envelope);
+    },
     async signPayload(message: string): Promise<string> {
       const branchSeed = await deriveBranchProofSeed(kernelSeedHex, username);
       const { privateKey } = await importEd25519SigningKey(branchSeed);

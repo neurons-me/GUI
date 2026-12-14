@@ -46,12 +46,19 @@ export default function ServiceKeysSection({ namespace, focusedService = null, f
           API credentials for other services. Encrypted on this device with your passphrase; never shown again after saving.
         </Typography>
       </Box>
-      {SERVICE_DEFINITIONS.map((def) => (
-        <ServiceKeyCard key={def.id} namespace={namespace} def={def} focused={focusedService === def.id} />
-      ))}
+      {/* GRO-43 (t185u): one card per service (Twitch, OBS WebSocket, ...) in a responsive grid, its status in the header
+          and its fields (and passphrase) inside it. */}
+      <Box data-content-grid="service-keys" sx={{ display: 'grid', gridTemplateColumns: CONTENT_GRID_COLUMNS, gap: 1.25, alignItems: 'start' }}>
+        {SERVICE_DEFINITIONS.map((def) => (
+          <ServiceKeyCard key={def.id} namespace={namespace} def={def} focused={focusedService === def.id} />
+        ))}
+      </Box>
     </Box>
   );
 }
+
+/** The leaf content grid (GRO-43): as many >= 200px cards per row as the focus box fits, one column on a phone. */
+export const CONTENT_GRID_COLUMNS = 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))';
 
 export const SAVED_PLACEHOLDER = '••••••';
 
@@ -162,6 +169,7 @@ export function ServiceKeyCard({ namespace, def, focused = false, fieldPath, fie
   return (
     <Box
       ref={ref} id={`service-${def.id}`} data-service={def.id} data-key-access={access}
+      data-content-section={tone === 'card' ? def.id : undefined} data-content-label={tone === 'card' ? def.name : undefined}
       sx={keyCardShellSx(tone, focused)}
     >
       {header}

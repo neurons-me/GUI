@@ -89,7 +89,7 @@ console.log('addressSiblings: ok');
 
 // GRO-39: the namespace view's ONE table (namespaceRoutes.ts): the identity's pages, the .GUI branch and the document's
 // pages, read by GUI.Address's ▾, the docked QR's capsule and the LeftBar through the same levelSiblings.
-import { namespaceDeclaredRoutes, qrCapsuleLevel, guiNodeOf } from '../src/react/session/namespaceRoutes';
+import { namespaceDeclaredRoutes, qrCapsuleLevel, guiNodeOf, identityChildren } from '../src/react/session/namespaceRoutes';
 {
   const PERSONAL = [
     { id: 'keys', label: 'Keys', to: '/keychain', icon: 'key' },
@@ -112,7 +112,8 @@ import { namespaceDeclaredRoutes, qrCapsuleLevel, guiNodeOf } from '../src/react
     assert.deepEqual(menu.filter((x) => x.current).map((x) => x.text), [label], path + ': ▾ current');
     const cap = qrCapsuleLevel(ns, path);
     assert.deepEqual(cap.siblings.map((x) => [x.text, x.href, x.current]), menu.map((x) => [x.text, x.href, !!x.current]), path + ': capsule === ▾');
-    assert.equal(cap.up, null);
+    // GRO-42 (t180u): an identity page is a CHILD of the identity root: ← climbs back to /.me
+    assert.equal(cap.up, '/.me');
     assert.deepEqual(routeLeftBarElements(ns, path).map((e) => [e.props.label, e.props.to, e.props.active]), menu.map((x) => [x.text, x.href, !!x.current]), path + ': LeftBar === ▾');
     assert.equal(cap.siblings[four.indexOf(label)].icon, PERSONAL[four.indexOf(label)].icon);
   }
@@ -132,10 +133,12 @@ import { namespaceDeclaredRoutes, qrCapsuleLevel, guiNodeOf } from '../src/react
   assert.equal(guiNodeOf('/.gui', GUI), 'position');
   assert.equal(guiNodeOf('/.gui/nope', GUI), null);
   assert.equal(guiNodeOf('/wallet', GUI), null);
-  // the landing: the QR's root level is the identity's pages, none current, nothing to climb
+  // the landing (identity root, GRO-42 t180u): no lateral pages -- Keys, Wallet, Profile, Contacts are its children,
+  // drawn in the focus centre; nothing to climb
   const landing = qrCapsuleLevel(ns, '/.me', { landing: true });
-  assert.deepEqual(landing.siblings.map((x) => [x.text, x.current]), four.map((t) => [t, false]));
+  assert.deepEqual(landing.siblings, []);
   assert.equal(landing.up, null);
+  assert.deepEqual(identityChildren(ns).map((x) => [x.text, x.current]), four.map((t) => [t, false]));
   // site pages stay their own set at the top level; deeper levels are unchanged and ← climbs to the parent
   assert.deepEqual(view('/users').map((x) => x[0]), ['.me', 'users', 'blockchain', 'netget', 'GUI']);
   assert.deepEqual(view('/GUI/layout').map((x) => x[0]), ['themes', 'layout']);

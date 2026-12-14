@@ -117,7 +117,9 @@ async function openAddressEditor(page) {
   if (!(await edit.count())) {
     const docked = page.locator('[data-gui-node-id="GUI.window.layout.bars.left.identity"]');
     if (await docked.count()) {
-      await docked.first().click().catch(() => {});
+      // GRO-43: signed in the tree already opens as railview; the QR is pressed only when it is folded
+      const isOpen = () => page.evaluate(() => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') === 'open');
+      if (!(await isOpen())) await docked.first().click().catch(() => {});
       // GRO-35: the docked QR deploys its capsule; the pencil is on the full card its .me opens.
       if (await until(page, () => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') === 'open', null, 1500)) {
         await page.locator('[data-qr-capsule-item="card"]').click().catch(() => {});
@@ -468,10 +470,10 @@ async function main() {
       // each control does one thing (GRO-37: signed in here the shell starts collapsed -- the docked QR alone -- and its
       // capsule's ⤢ opens the expanded stage, the full bars): the bar's arrow never navigates, the QR folds the shell back
       const noBars = await page.evaluate(() => ({ top: !!document.querySelector('[data-gui-node-id="GUI.window.layout.bars.top"]'), left: !!document.querySelector('aside.LeftSidebar'), stage: document.querySelector('[data-gui-node-id="GUI.window.layout.bars.left.identity"]')?.getAttribute('data-shell-stage') }));
-      check('6.9a signed in, the shell starts collapsed: no top bar, no left bar, the QR alone', !noBars.top && !noBars.left && noBars.stage === 'collapsed', JSON.stringify(noBars));
+      check('6.9a signed in, the shell starts open as railview (GRO-43): no top bar, no left bar, the QR with its entries displayed', !noBars.top && !noBars.left && noBars.stage === 'railview', JSON.stringify(noBars));
       await page.evaluate(() => { window.history.pushState({}, '', '/users'); window.dispatchEvent(new PopStateEvent('popstate')); });
       await page.waitForTimeout(400);
-      await page.click(BRAND);
+      if (await page.evaluate(() => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') !== 'open')) await page.click(BRAND);
       await until(page, () => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') === 'open', null, 3000);
       await page.locator('[data-qr-capsule-item="expand"]').click().catch(() => {});
       await until(page, () => !!document.querySelector('aside.LeftSidebar'), null, 3000);
@@ -486,7 +488,9 @@ async function main() {
       await page.click('button[aria-label="Collapse sidebar"]');
       await page.waitForTimeout(300);
       const afterArrow = await page.evaluate(() => ({ state: document.querySelector('button[aria-label="Expand sidebar"]')?.getAttribute('aria-label') || null, path: window.location.pathname }));
-      check('6.10 the arrow folds the bar to its rail and does not navigate', pathBeforeArrow === '/users' && afterArrow.state === 'Expand sidebar' && afterArrow.path === '/users', afterArrow.state + ', path ' + pathBeforeArrow + ' -> ' + afterArrow.path);
+      // GRO-42 (t179u): signed in, the expanded bar's < chevron goes back to railview, the tree still open (not folded)
+      const chev = await page.evaluate(() => ({ stage: document.querySelector('[data-gui-node-id="GUI.window.layout.bars.left.identity"]')?.getAttribute('data-shell-stage') || null, cap: document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') || null, bars: !!document.querySelector('aside.LeftSidebar') }));
+      check('6.10 the expanded < chevron goes back to railview with the tree open, and does not navigate', pathBeforeArrow === '/users' && chev.stage === 'railview' && chev.cap === 'open' && !chev.bars && afterArrow.path === '/users', JSON.stringify(chev) + ', path ' + pathBeforeArrow + ' -> ' + afterArrow.path);
       await page.keyboard.press('Shift');
       await page.focus(BRAND);
       const outline = await page.evaluate((brandSelector) => getComputedStyle(document.querySelector(brandSelector)).outlineStyle, BRAND);
@@ -953,6 +957,122 @@ async function main() {
       await context.close();
     }
 
+    // ── 17. GRO-43: the children tree beside the leaf, the leaf's content as cards, the stage restored ─────────────
+    {
+      const SHOTS = (process.env.HOME || '.') + '/gro43-shots';
+      const FOCUS = '[data-gui-focus-node]';
+      const TREE = '[data-gui-component="ChildrenTree"]';
+      const rectOf = (page, sel) => page.evaluate((s) => {
+        const e = document.querySelector(s);
+        if (!e) return null;
+        const r = e.getBoundingClientRect();
+        return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), visible: getComputedStyle(e).display !== 'none' && r.width > 0 };
+      }, sel);
+      const stageOf = (page) => page.evaluate(() => document.querySelector('[data-gui-node-id="GUI.window.layout.bars.left.identity"]')?.getAttribute('data-shell-stage') || null);
+      const treeInfo = (page) => page.evaluate((t) => {
+        const n = document.querySelector(t);
+        return n ? { side: n.getAttribute('data-children-side'), entries: [...n.querySelectorAll('button[data-gui-node-id]')].map((b) => b.getAttribute('data-gui-node-id').replace('GUI.window.layout.children.', '')), lit: [...n.querySelectorAll('[data-hover-synced="true"]')].map((b) => b.getAttribute('data-gui-node-id')) } : null;
+      }, TREE);
+      const a = fakeMonad({ origin: 'http://a.test', namespace: 'a.test' });
+      const { context, page } = await open(browser, harness, [a], { viewport: { width: 1280, height: 800 } });
+      await signIn(page, 'ana', 'secret-a');
+      await until(page, (t) => !!document.querySelector(t), TREE, 4000);
+      await page.waitForTimeout(500);
+      const t1 = await treeInfo(page), f1 = await rectOf(page, FOCUS), r1 = await rectOf(page, TREE);
+      check('17.1 1280, QR top-left: the tree opens (railview) and the children tree sits on the right, outside the focus box (368-912), names only',
+        (await stageOf(page)) === 'railview' && !!t1 && t1.side === 'right' && JSON.stringify(t1.entries) === '["keychain","wallet","profile","contacts"]'
+        && !!f1 && f1.left === 368 && f1.right === 912 && !!r1 && r1.visible && r1.left >= f1.right, JSON.stringify({ t1, f1, r1 }));
+      await page.screenshot({ path: SHOTS + '/root-1280-qr-left.png' });
+      await page.locator('[data-gui-node-id="GUI.window.layout.children.wallet"]').hover();
+      await page.waitForTimeout(350);
+      const lit = await page.evaluate(() => [...document.querySelectorAll('[data-identity-children] [data-hover-synced="true"]')].map((e) => e.getAttribute('data-gui-node-id')));
+      const f2 = await rectOf(page, FOCUS);
+      check('17.2 hovering Wallet in the children tree lights the Wallet child node in the content; the focus box does not move',
+        JSON.stringify(lit) === '["GUI.window.layout.bars.left.wallet"]' && !!f2 && f2.left === f1.left && f2.right === f1.right, JSON.stringify({ lit, f2 }));
+      await page.locator('[data-identity-children] [data-gui-node-id="GUI.window.layout.bars.left.profile"]').hover();
+      await page.waitForTimeout(350);
+      const t3 = await treeInfo(page);
+      check('17.3 hovering Profile in the content lights its entry in the children tree', !!t3 && JSON.stringify(t3.lit) === '["GUI.window.layout.children.profile"]', JSON.stringify(t3 && t3.lit));
+      await page.mouse.move(640, 790);
+      await page.setViewportSize({ width: 1000, height: 800 });
+      await page.waitForTimeout(400);
+      const f4 = await rectOf(page, FOCUS), r4 = await rectOf(page, TREE);
+      check('17.4 1000: the children tree still fits beside the focus box, never over it', !!r4 && r4.visible && !!f4 && r4.left >= f4.right, JSON.stringify({ f4, r4 }));
+      await page.screenshot({ path: SHOTS + '/root-1000-qr-left.png' });
+      await page.setViewportSize({ width: 900, height: 800 });
+      await page.waitForTimeout(300);
+      const r5 = await rectOf(page, TREE);
+      check('17.5 900: no room beside the focus box, the children tree is hidden (the children stay in GUI.Address ▾)', !!r5 && !r5.visible, JSON.stringify(r5));
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.waitForTimeout(300);
+      // the leaf's content as cards; the tree as its internal navigator
+      await page.locator('[data-gui-node-id="GUI.window.layout.children.keychain"]').click().catch(() => {});
+      await until(page, () => window.location.pathname === '/keychain', null, 3000);
+      await until(page, () => document.querySelectorAll('[data-content-section]').length >= 2, null, 6000);
+      await page.waitForTimeout(400);
+      const kc = await page.evaluate((t) => ({
+        path: window.location.pathname,
+        grids: [...document.querySelectorAll('[data-content-grid]')].map((g) => ({ id: g.getAttribute('data-content-grid'), display: getComputedStyle(g).display, cols: getComputedStyle(g).gridTemplateColumns.split(' ').length })),
+        sections: [...document.querySelectorAll('[data-content-section]')].map((e) => e.getAttribute('data-content-section')),
+        entries: [...(document.querySelector(t)?.querySelectorAll('button[data-gui-node-id]') || [])].map((b) => b.getAttribute('data-gui-node-id').replace('GUI.window.layout.children.', '')),
+      }), TREE);
+      check('17.6 /keychain: the leaf\'s content is cards in a grid (service keys side by side), each card an entry of the children tree',
+        kc.path === '/keychain' && kc.grids.some((g) => g.id === 'service-keys' && g.display === 'grid' && g.cols >= 2) && kc.sections.length >= 2 && kc.sections.every((s) => kc.entries.includes(s)), JSON.stringify(kc));
+      await page.screenshot({ path: SHOTS + '/keychain-1280-qr-left.png' });
+      const lastSection = kc.sections[kc.sections.length - 1];
+      if (lastSection) {
+        await page.evaluate(() => { const s = document.querySelector('[data-gui-focus-stage]'); if (s) s.scrollTop = 0; });
+        await page.locator('[data-gui-node-id="GUI.window.layout.children.' + lastSection + '"]').hover();
+        await page.waitForTimeout(900);
+      }
+      const hf = await page.evaluate((id) => {
+        const el = document.querySelector('[data-content-section="' + id + '"]');
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { focused: el.getAttribute('data-content-focused'), outline: getComputedStyle(el).outlineStyle, inView: r.top < window.innerHeight && r.bottom > 0 };
+      }, lastSection || '');
+      check('17.7 hovering a card\'s entry in the children tree focuses it: outlined and scrolled into view in the focus box',
+        !!hf && hf.focused === 'true' && hf.outline === 'solid' && hf.inView, JSON.stringify({ lastSection, hf }));
+      await page.screenshot({ path: SHOTS + '/keychain-1280-hover-focus.png' });
+      await page.mouse.move(640, 790);
+      // a stage left collapsed is restored collapsed at the next sign-in (the identity's own .GUI state)
+      await page.evaluate(() => { window.history.pushState({}, '', '/'); window.dispatchEvent(new PopStateEvent('popstate')); });
+      await page.waitForTimeout(400);
+      if ((await stageOf(page)) === 'railview') await page.keyboard.press('Escape');
+      await page.waitForTimeout(1200);
+      const folded = await stageOf(page);
+      const cached = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('this.gui:state:')).map((k) => JSON.parse(localStorage.getItem(k) || 'null')?.shell?.stage));
+      check('17.8 the stage the identity leaves (collapsed) is kept in its own .GUI state, cached under the identity (the next sign-in starts from it)', folded === 'collapsed' && JSON.stringify(cached) === '["collapsed"]', JSON.stringify({ folded, cached }));
+      await context.close();
+    }
+    // ── 17b. QR in a right corner: the children tree mirrors to the left ──────────────────────────────────────────
+    {
+      const SHOTS = (process.env.HOME || '.') + '/gro43-shots';
+      const a = fakeMonad({ origin: 'http://a.test', namespace: 'a.test' });
+      const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      await context.addInitScript(() => { try { localStorage.setItem('GUI.window.layout.qr.position', 'top-right'); localStorage.setItem('cleaker:corner', 'top-right'); } catch { /* storage off */ } });
+      await routeMonads(context, [a]);
+      const page = await context.newPage();
+      await page.goto(harness.origin + '/links.html?ns=a.test&transport=' + encodeURIComponent('http://a.test'));
+      await openSignIn(page);
+      await until(page, () => !!document.querySelector('input[type=password]'), null, 6000);
+      await signIn(page, 'ana', 'secret-a');
+      await until(page, () => !!document.querySelector('[data-gui-component="ChildrenTree"]'), null, 4000);
+      await page.waitForTimeout(500);
+      const m = await page.evaluate(() => {
+        const t = document.querySelector('[data-gui-component="ChildrenTree"]');
+        const f = document.querySelector('[data-gui-focus-node]');
+        const rt = t && t.getBoundingClientRect(), rf = f && f.getBoundingClientRect();
+        return { side: t && t.getAttribute('data-children-side'), corner: document.querySelector('[data-gui-tree-corner]')?.getAttribute('data-gui-tree-corner'), tRight: rt && Math.round(rt.right), fLeft: rf && Math.round(rf.left), fRight: rf && Math.round(rf.right) };
+      });
+      check('17.9 QR top-right: the children tree mirrors to the left margin, outside the focus box, which stays at 368-912', m.side === 'left' && /right/.test(m.corner || '') && m.tRight <= m.fLeft && m.fLeft === 368 && m.fRight === 912, JSON.stringify(m));
+      await page.screenshot({ path: SHOTS + '/root-1280-qr-right.png' });
+      await page.setViewportSize({ width: 1000, height: 800 });
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: SHOTS + '/root-1000-qr-right.png' });
+      await context.close();
+    }
+
     // ── 15. Signed in on the namespace's own page the shell unfolds: QR as brand, entries in the left bar, no 2nd card (GRO-33) ───
     {
       const a = fakeMonad({ origin: 'http://a.test', namespace: 'a.test' });
@@ -974,8 +1094,18 @@ async function main() {
         };
       });
       check('15.1 no QR.me card on the page: the QR is the bar\'s brand', inA && !shell.card && !shell.qrOnPage && shell.docked, JSON.stringify(shell));
-      check('15.3 Keys, Wallet, Profile, Contacts are not the left bar\'s nor a row on the page (they are the docked QR\'s)', inA && shell.rail.length === 0 && !shell.rowOnPage, shell.rail.join(',') || 'none in the bar');
+      // GRO-42 (t180u): Keys, Wallet, Profile, Contacts are the identity root's children: drawn in the focus centre
+      check('15.3 Keys, Wallet, Profile, Contacts are the identity root\'s children in the focus centre, not the left bar\'s', inA && shell.rail.length === 4 && shell.rowOnPage, shell.rail.join(',') || 'none on the page');
       check('15.4 the page is the identity node', inA && shell.node === 'ana.a.test', shell.node);
+
+      // GRO-43: signed in, the tree starts open (railview, its entries displayed); folded here so the GRO-35 checks below
+      // start from the QR alone, as they did
+      const startStage = await page.evaluate(() => document.querySelector('[data-gui-node-id="GUI.window.layout.bars.left.identity"]')?.getAttribute('data-shell-stage') || null);
+      check('15.4b signed in, the shell starts open as railview', startStage === 'railview', String(startStage));
+      if (startStage === 'railview') {
+        await page.keyboard.press('Escape');
+        await until(page, () => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') !== 'open', null, 2000);
+      }
 
       // GRO-35: the docked QR deploys its icons in the Theme launcher's capsule, along the sides open from its corner.
       const CAP = '[data-qr-capsule]';
@@ -1015,8 +1145,9 @@ async function main() {
       await page.waitForTimeout(450);
       const c1 = await capsule();
       const allItems = c1 ? c1.tracks.flatMap((t) => t.items) : [];
-      check('15.5 pressing the docked QR deploys its capsule: Search first, the four entries, then Expand, Settings, .me, Sign out, each once', !!c1 && c1.state === 'open' && c1.expanded === 'true' && allItems[0] === 'search'
-        && ['search', 'expand', 'keys', 'wallet', 'profile', 'contacts', 'settings', 'card', 'signout'].every((k) => allItems.filter((x) => x === k).length === 1), JSON.stringify(c1 && c1.tracks.map((t) => [t.side, t.items])));
+      // GRO-42 (t180u): at the identity root the capsule carries only the starting icons (Search, Expand, Settings, .me, Sign out)
+      check('15.5 pressing the docked QR deploys its capsule: at the root Search first, then Expand, Settings, .me, Sign out, each once (the four children are in the centre)', !!c1 && c1.state === 'open' && c1.expanded === 'true' && allItems[0] === 'search'
+        && ['search', 'expand', 'settings', 'card', 'signout'].every((k) => allItems.filter((x) => x === k).length === 1) && !['keys', 'wallet', 'profile', 'contacts', 'back'].some((k) => allItems.includes(k)), JSON.stringify(c1 && c1.tracks.map((t) => [t.side, t.items])));
       const strip = await page.evaluate(() => {
         const el = document.querySelector('[data-qr-capsule-address]');
         if (!el) return null;
@@ -1051,11 +1182,11 @@ async function main() {
           menu: [...document.querySelectorAll('[data-address-level-menu=".me"] [data-address-level-item]')].map((e) => e.getAttribute('data-address-level-item')),
           capsule: [...document.querySelectorAll('[data-qr-capsule] [data-qr-capsule-item][data-gui-component="link"]')].map((e) => e.getAttribute('aria-label')),
         }));
-        check('16.0 /.me: GUI.Address has a ▾ on .me and it lists the SAME entries as the QR capsule (Keys, Wallet, Profile, Contacts)', JSON.stringify(me.menu) === JSON.stringify(['Keys', 'Wallet', 'Profile', 'Contacts']) && JSON.stringify(me.capsule) === JSON.stringify(me.menu), JSON.stringify(me));
+        check('16.0 /.me: GUI.Address has a ▾ on .me listing the root\'s children (Keys, Wallet, Profile, Contacts); the root capsule lists none of them', JSON.stringify(me.menu) === JSON.stringify(['Keys', 'Wallet', 'Profile', 'Contacts']) && JSON.stringify(me.capsule) === '[]', JSON.stringify(me));
         await page.locator('[data-address-level-menu=".me"] [data-address-level-item="Keys"]').hover();
         await page.waitForTimeout(350);
-        const hs = await page.evaluate(() => [...document.querySelectorAll('[data-qr-capsule-item][data-hover-synced="true"]')].map((e) => e.getAttribute('data-qr-capsule-item')));
-        check('16.0b /.me: hovering "Keys" in the ▾ lights the Keys icon', JSON.stringify(hs) === '["keys"]', JSON.stringify(hs));
+        const hs = await page.evaluate(() => [...document.querySelectorAll('[data-identity-children] [data-hover-synced="true"]')].map((e) => e.getAttribute('data-gui-node-id')));
+        check('16.0b /.me: hovering "Keys" in the ▾ lights the Keys child node in the centre', JSON.stringify(hs) === '["GUI.window.layout.bars.left.keys"]', JSON.stringify(hs));
         await page.keyboard.press('Escape');
         await page.waitForTimeout(250);
         await page.keyboard.press('Escape');
@@ -1064,17 +1195,18 @@ async function main() {
 
       await trigger.click().catch(() => {});
       await until(page, () => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') === 'open', null, 3000);
-      await page.locator('[data-qr-capsule-item="wallet"]').click().catch(() => {});
+      // GRO-42 (t180u): Wallet is a child node in the centre at the root
+      await page.locator('[data-identity-children] [data-gui-node-id="GUI.window.layout.bars.left.wallet"]').click().catch(() => {});
       const routed = await until(page, () => location.pathname === '/wallet' && !!document.querySelector('[data-gui-node-id="GUI.window.layout.content.wallet"]'), null, 3000);
       const walletText = routed ? (await page.evaluate(() => ((document.querySelector('[data-qr-capsule-address]') || document.querySelector('header') || {}).textContent || '').replace(/\s+/g, ' '))) : await page.evaluate(() => location.pathname + ' ' + document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') + ' ' + [...document.querySelectorAll('[data-qr-capsule-item]')].map((b) => b.getAttribute('data-qr-capsule-item')).join(','));
       const foldedOnRoute = await page.evaluate(() => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule'));
 
-      check('15.8 a capsule entry opens its page, GUI.Address follows, and the capsule folds', routed && /wallet/.test(walletText) && foldedOnRoute === 'closed', walletText || 'route did not follow the entry');
+      check('15.8 a capsule entry opens its page, GUI.Address follows, and the tree STAYS open (sticky stage)', routed && /wallet/.test(walletText) && foldedOnRoute === 'open', walletText || 'route did not follow the entry');
 
       // GRO-39 (Address-Design.md §11): on /wallet the docked QR's capsule and GUI.Address's ▾ on wallet are ONE level --
       // levelSiblings over the namespace's one route table: Keys, Wallet, Profile, Contacts, Wallet active in both.
       if (routed) {
-        await trigger.click().catch(() => {});
+        // the tree is still open (15.8): the QR would fold it
         await until(page, () => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') === 'open', null, 3000);
         await page.waitForTimeout(450);
         await page.locator('[data-qr-capsule-address] [data-address-level="wallet"]').first().click().catch(() => {});
@@ -1173,6 +1305,9 @@ async function main() {
           && !touchR(s.qr, s.track) && !touchR(s.qr, s.addr) && !touchR(s.track, s.addr)
           && !touchR(s.view, s.qr) && !touchR(s.view, s.track) && !touchR(s.view, s.addr);
       };
+      // the pointer that pressed Settings rests over the capsule: its Dock zoom would magnify an icon into the address strip
+      await page.mouse.move(640, 600);
+      await page.waitForTimeout(450);
       const g0 = await treeShape();
       const startCorner = g0.corner || 'top-left';
       check('15.9a Settings keeps the docked QR as the one anchor and advances its capsule to the .GUI level (← beside the QR, Position, Themes), GUI.Address on the tree path, the view clear of it all',
@@ -1291,7 +1426,8 @@ async function main() {
       await page.keyboard.press('Escape');
       await page.waitForTimeout(300);
       // GRO-37: Search is the QR's: the capsule's 🔍 and ⌘K open the search; the card's 🔍 sits above its gear
-      await trigger.click().catch(() => {});
+      // sticky tree: the card's Escape left it open, so the QR would fold it
+      if ((await page.evaluate(() => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule'))) !== 'open') await trigger.click().catch(() => {});
       await until(page, () => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') === 'open', null, 3000);
       await page.locator('[data-qr-capsule-item="search"]').click().catch(() => {});
       const palette = await until(page, () => !!document.querySelector('[data-search-palette] input') && document.activeElement === document.querySelector('[data-search-palette] input'), null, 3000);
@@ -1302,7 +1438,7 @@ async function main() {
       await page.keyboard.press('Escape');
       await until(page, () => !document.querySelector('[data-search-palette]'), null, 3000);
       check('15.12 the capsule 🔍 opens the search (focused), Escape closes it, ⌘K opens it too', palette && paletteGone && viaKey, 'capsule: ' + palette + ', closed: ' + paletteGone + ', ⌘K: ' + viaKey);
-      await trigger.click().catch(() => {});
+      if ((await page.evaluate(() => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule'))) !== 'open') await trigger.click().catch(() => {});
       await until(page, () => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') === 'open', null, 3000);
       await page.locator('[data-qr-capsule-item="card"]').click().catch(() => {});
       await until(page, () => !!document.querySelector('[data-cleaker-panel] [data-cleaker-search]'), null, 3000);
@@ -1317,7 +1453,8 @@ async function main() {
       await page.keyboard.press('Escape');
       await until(page, () => !document.querySelector('[data-search-palette]'), null, 3000);
       // expanded: the full shell, the labelled bar, no orphan Theme launcher and no lone 🔍 in the top bar
-      await trigger.click().catch(() => {});
+      // sticky tree: the card's Escape left it open, so the QR would fold it
+      if ((await page.evaluate(() => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule'))) !== 'open') await trigger.click().catch(() => {});
       await until(page, () => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') === 'open', null, 3000);
       await page.locator('[data-qr-capsule-item="expand"]').click().catch(() => {});
       await until(page, () => !!document.querySelector('aside.LeftSidebar'), null, 3000);
@@ -1325,11 +1462,14 @@ async function main() {
       const exp = await page.evaluate(() => ({
         top: !!document.querySelector('[data-gui-node-id="GUI.window.layout.bars.top"]'),
         address: /ana\.a\.test/.test(((document.querySelector("header") || {}).textContent || "") + ((document.querySelector('[data-gui-node-id="GUI.window.layout.bars.left.position"]') || { getAttribute: () => '' }).getAttribute('data-position-expression') || "")),
-        labels: ['search', 'keys', 'wallet', 'profile', 'contacts'].filter((k) => !!document.querySelector('[data-gui-node-id="GUI.window.layout.bars.left.' + k + '"]')),
+        path: location.pathname,
+        labels: ['search', 'keys', 'wallet', 'profile', 'contacts'].filter((k) => !!document.querySelector('aside.LeftSidebar [data-gui-node-id="GUI.window.layout.bars.left.' + k + '"]')),
+        children: [...document.querySelectorAll('[data-identity-children] [data-gui-node-id]')].length,
         topSearch: !!document.querySelector('[data-gui-node-id="GUI.window.layout.bars.top.search"]'),
         theme: !!document.querySelector('[data-gui-node-id="GUI.window.layout.bars.left.footer.theme"]'),
       }));
-      check('15.14 ⤢ expanded: top bar with GUI.Address, labelled bar (Search, Keys, Wallet, Profile, Contacts), no Theme launcher, no top-bar 🔍', exp.top && exp.address && exp.labels.length === 5 && !exp.topSearch && !exp.theme, JSON.stringify(exp));
+      // GRO-42 (t180u): at the root the expanded bar lists only the starting items (Search); the children are in the centre
+      check('15.14 ⤢ expanded: top bar with GUI.Address, labelled bar with the starting Search (at the root no Keys/Wallet/Profile/Contacts: they are the centre\'s children), no Theme launcher, no top-bar 🔍', exp.top && exp.address && (exp.path === '/.me' || exp.path === '/' ? exp.labels.join(',') === 'search' && exp.children === 4 : exp.labels.length === 5) && !exp.topSearch && !exp.theme, JSON.stringify(exp));
 
       // top-right: the same capsule deploys down and to the LEFT (or, with no room beside the QR, all down).
       await context.close();

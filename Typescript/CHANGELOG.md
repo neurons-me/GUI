@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Closed tree model of the QR shell (Address-Design.md §13): QR = root, GUI.Address = path, railview = ← + siblings, User Focus Screen Area = the leaf. New pure `qrShell.ts` (state + `qrShellNext` reducer + `computeFocusArea`), `useQrShell.ts` (global listeners) and `qrCapsuleItems.ts` (level items + one shared action table); `Namespace.tsx` reads the shell state and dispatches events instead of loose booleans.
+- Pages in collapsed/railview and open .GUI nodes sit in one centred focus area, stable across routes and QR corners.
+- Sticky QR tree: once opened (railview or expanded) it stays open through navigation, climbing, search and the card; only the QR press, Escape at the root level, Collapse or the session ending fold it (a press outside no longer does).
+- No ".ME" heading on /.me and no "ns.wallet / Wallet" titles on the identity pages (GUI.Address already says it; visually hidden h1 kept); leaf content centred, keychain starts at the focus top.
+- New `tests/qrShell.test.ts` in `test:runtime`.
+- Expanded → railview: the expanded bar's `<` chevron returns to railview with the tree open (new `toRailview` event) instead of narrowing the bar to an icon rail while staying expanded. Collapse and the QR press still fold to collapsed; navigating from expanded keeps expanded.
+- Identity root: at `/.me` signed in, the railview capsule and the expanded LeftBar keep only the starting icons; Keys, Wallet, Profile, Contacts move to the focus centre as the root's children (same `data-gui-node-id`s, hover-synced with GUI.Address's ▾ on `.me`). On an identity page the rail / expanded bar show ← (back to `/.me`) + the siblings.
+- One hover link: the shell's `LeftBarProvider` now wraps the Layout, and the Layout's own provider shares its parent's hover route, so the page inside the Layout and the capsule's GUI.Address light each other.
+- **.GUI state in the .me session (GRO-43, Address-Design.md §14):** theme, QR corner, brand corner, bar modes and the shell's stage are one versioned blob at `gui` under the signed-in username (`guiState.ts`, `useGuiStateSync` replacing ThemeKernelMirror's sync). Sealed to the identity (AES-GCM from its own seed, new optional session `sealForSelf`/`openForSelf`) because the monad refuses secret-scope writes; written with `signAndWrite` (debounced 800 ms, one write, loop guard, pagehide flush); one reconciliation per sign-in (session wins; empty → seeded from the device); identity-scoped localStorage cache. Fixes: the old `profile.theme.*` write never reached the monad (still read as fallback).
+- Sign-in on the namespace view opens the tree as railview (new `sessionStart` event); a saved `collapsed` is respected, `expanded` restores as railview; bare landing and host sites unchanged.
+- Leaf content as cards: /keychain keys, the Add key + recovery tile and the service keys (Twitch, OBS WebSocket, …) in a responsive grid in the focus box.
+- Children tree (`ChildrenTree`, `leafChildren`): the leaf's children in the margin opposite the QR's rail; hover focuses the matching card/section (scroll + outline), click navigates; hidden below 960 px.
+- Tests: `tests/guiState.test.ts` (in `test:runtime`), `qrShell` sessionStart cases, live `tests/guiState.live.test.ts` (disposable monad), links updates.
+
 ## 4.6.0 (2026-12-13)
 
 - **The signed-in namespace is one QR-anchored tree** (`Namespace`, new `QrCapsule` + `qrCapsulePlan`; design in
