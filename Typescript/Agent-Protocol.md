@@ -257,3 +257,33 @@ current code and pass only when its requirement holds.
 5. **The app's session after approval** (who, where, what, how long, how it is kept): [App-Session-Contract.md](App-Session-Contract.md).
 Plus, carried from the custody contract: transport details (popup handshake, return channel, browser support) and the
 exact first resource (the domain list) with its server-side projection.
+
+
+## 12. Amendment, 2026-12-13: device and extension custody, keys as grants
+
+**Status:** recorded 2026-12-13, consistent with all.this `docs/AgentsInTheTree.md` §3a and
+[Identity-Custody-Contract.md](Identity-Custody-Contract.md) §11. Sections 1–11 above stay as written; this says
+what changes.
+
+- **Where the agent lives.** Not only the `cleaker.me` origin: custody comes in three tiers, best available first —
+  (1) a device daemon (a monad of the person's), (2) the cleaker browser extension, (3) the tab (`this.gui`, legacy).
+- **Which key signs, and how it is registered.** Sections 3 (R8) and 5 (R10–R12) proposed a new registered "agent
+  key". For tiers 1–2 that registration is the existing grant: the owner writes `nodeGrants.<id>` with the
+  executor's public key (scoped per site, see the point after next) (monad `claim/writeGrants.ts`), signed with the claim key. Writes from that key carry
+  `grantId` inside the signed body and are attributed to the executor under the grant. Grants never cover
+  `nodeGrants.*`, `keys.*`, `keychain.*`, so a device cannot raise its own authority; grave operations still need
+  the claim key (later, several devices together). The `me-proof/2` envelope (R7) is not used by this path yet.
+- **One grant per cleaked site, never the whole tree (2026-12-13, round 5).** Signing in writes no grant. Cleaking a site
+  while signed in makes the extension write `nodeGrants.<device-id>-<site-slug> = { executorPublicKey, nodePath:
+  "apps.<site-slug>", operations: ["write"], expiresAt: now + 30 days }`, signed with the claim key (the person types
+  the secret again for that one act; the seed is never kept). The slug writes dots as `__DOT__`
+  (`website.com` → `apps.website__DOT__com`). A page's write is allowed only under its own site's grant and only under
+  `apps.<site-slug>`: the extension refuses any other path before it shows a window or signs, and the monad refuses it
+  independently (`NOT_GRANTED`; `nodePathCovers`). Uncleak revokes that grant (`revokedAt`, secret again); an expired or
+  revoked grant answers `GRANT_NOT_FOUND`. A stolen executor key can therefore write only under the sites the person
+  cleaked, until each grant expires.
+- **R2, R5, R6 apply to the extension as written:** origin from `sender.origin` / `sender.url`; an extension-owned
+  approval window that renders the canonical payload; approval bound to payload hash + nonce + origin + TTL, single
+  use, delivered once to that origin. Keys are non-extractable CryptoKeys in the extension's IndexedDB.
+- **Still open:** identity proofs (claim / sign-in) from tiers 1–2 — the extension's key is an executor key, not the
+  identity's — and the daemon transport (native messaging on the same machine, or a networked monad).

@@ -268,6 +268,37 @@ Dated evidence for gates 2 and 5 (what the code does, not requirements):
 [verifier map](evidence/2026-11-10-server-verifier-map.md); proposal built on them:
 [Identity-Proof-Migration.md](Identity-Proof-Migration.md).
 
+## 11. Amendment, 2026-12-13: custody tiers, the extension, grants
+
+Status: **design change, recorded 2026-12-13**, consistent with all.this `docs/AgentsInTheTree.md` §3a (custody on
+devices the person controls). It changes where custody lives; sections 1–10 still state the requirements each place
+must meet. Nothing here is deployed.
+
+- **Three custody tiers, best available first.** (1) A **device daemon**: a monad of the person's (their computer or
+  a Pi; TS monad today, Rust later) holds the keys and approves. (2) The **cleaker browser extension**: keys in the
+  extension's own origin. (3) The **tab**: the `.me` runtime in the page (`this.gui`), as today. The GUI detects and
+  uses the best one. The trusted `cleaker.me` origin of sections 1–6 is no longer the only custodian.
+- **The tab tier is legacy.** It is the in-page authority section 2 describes, kept only until tiers 1–2 exist where
+  the person signs in. It must not be called isolated (section 10, decision 5).
+- **The extension is a product boundary inside this contract now** (it was "outside this cut" in section 8). Its key
+  is an Ed25519 key generated as a **non-extractable** WebCrypto key in the extension origin's IndexedDB, never in
+  `chrome.storage`. It is **not** the identity key: the owner registers it as a **grant**, an owner-signed
+  `nodeGrants.<id> = { executorPublicKey, nodePath, operations: ["write"] }` (monad `claim/writeGrants.ts`). The
+  extension signs writes with `grantId` inside the signed body; a grant never covers `nodeGrants.*`, `keys.*` or
+  `keychain.*`; revoking is the owner rewriting the record with `revokedAt`. No separate "agent key" mechanism.
+  **The grant is scoped per cleaked site, not whole-tree** (round 5, 2026-12-13): sign-in writes none; cleaking site X
+  while signed in writes `nodeGrants.<device-id>-<site-slug>` with `nodePath: "apps.<site-slug>"` (dots as `__DOT__`),
+  `operations: ["write"]` and `expiresAt` 30 days out, signed with the claim key (the secret is asked again for that
+  act and never kept). Uncleak revokes it. A stolen executor key reaches only `apps.<site-slug>` of the sites cleaked, and
+  only until expiry; the monad enforces the path and the expiry, the extension refuses other paths before signing.
+- **Approval and origin rules (unchanged in substance, now for the extension too).** The requesting origin is the
+  browser's (`sender.origin`), never a message field. The approval window is the extension's own page and renders
+  the exact canonical payload it will sign (namespace, path, value, grant, origin), never page-formatted text.
+  Approval is bound to that payload's hash, a nonce, the origin and a TTL; single use; the signature is delivered once
+  to that origin. Typed operations only (no `sign(bytes)`). The extension answers only sites the person cleaked,
+  each one an optional host permission for that origin alone.
+- Prototype: `modules/cleaker/Extension` (phase 1, uncommitted).
+
 ## References
 
 - [Runtime Contract](Runtime-Contract.md): existing GUI runtime API, not a custody
