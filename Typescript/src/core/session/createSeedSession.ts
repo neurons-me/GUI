@@ -256,7 +256,7 @@ export interface SeedSession {
    * reason signPayload is: a session backend that can't sign (no
    * signPayload) can't offer this either.
    */
-  signAndWrite?<TValue = unknown>(expression: string, value: TValue): Promise<MonadWriteResult>;
+  signAndWrite?<TValue = unknown>(expression: string, value: TValue, options?: { namespace?: string }): Promise<MonadWriteResult>;
   /**
    * The read-side counterpart to signAndWrite — a genuine, disclosure-
    * checked read against this session's own monad/namespace (never the

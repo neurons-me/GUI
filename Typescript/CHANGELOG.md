@@ -15,6 +15,7 @@
 - Leaf content as cards: /keychain keys, the Add key + recovery tile and the service keys (Twitch, OBS WebSocket, …) in a responsive grid in the focus box.
 - Children tree (`ChildrenTree`, `leafChildren`): the leaf's children in the margin opposite the QR's rail; hover focuses the matching card/section (scroll + outline), click navigates; hidden below 960 px.
 - Tests: `tests/guiState.test.ts` (in `test:runtime`), `qrShell` sessionStart cases, live `tests/guiState.live.test.ts` (disposable monad), links updates.
+- **signAndWrite namespace option (GRO-43):** `session.signAndWrite(expression, value, { namespace })` signs and writes into another namespace (the root an identity owns, say) with the same key and identityHash: the head is read from that namespace, which goes in the signed fields and the body, and the request is addressed to it. The client does not check ownership (the monad refuses a non-owner with `NAMESPACE_WRITE_FORBIDDEN`, 403); the value is mirrored into the local kernel only when the target is the active namespace. No option: unchanged. Tests: `tests/signAndWriteNamespace.test.ts` (in `test:runtime`) and `tests/signAndWriteNamespace.live.test.ts` (disposable monad: owner accepted, non-owner 403).
 
 ## 4.6.0 (2026-12-13)
 

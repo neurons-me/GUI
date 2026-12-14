@@ -529,28 +529,35 @@ export function createCleakerSession(options: CleakerSessionOptions): SeedSessio
     // closure variables `write` and `open`/`claim` already share), so this
     // can never sign or target a namespace other than the one THIS session
     // is actually bound to.
-    async signAndWrite<TValue = unknown>(expression: string, value: TValue): Promise<MonadWriteResult> {
-      if (!activeNamespace) {
+    //
+    // Optional { namespace }: write into ANOTHER namespace (the root this identity owns, say) with the same key and
+    // identityHash. The head is read from THAT namespace and it goes in the signed fields and the body. The client does
+    // not check ownership: the monad decides on every signed write (a non-owner is refused). The value is mirrored into
+    // the local kernel only when the target is the active namespace. No option: exactly as before.
+    async signAndWrite<TValue = unknown>(expression: string, value: TValue, options: { namespace?: string } = {}): Promise<MonadWriteResult> {
+      const explicitNamespace = options?.namespace ? normalizeMonadSemanticNamespace(String(options.namespace).trim()) : '';
+      if (!explicitNamespace && !activeNamespace) {
         throw new SeedSessionError('NAMESPACE_REQUIRED', 'An active namespace is required for signAndWrite.');
       }
-      const semanticNamespace = normalizeMonadSemanticNamespace(activeNamespace);
+      const semanticNamespace = explicitNamespace || normalizeMonadSemanticNamespace(activeNamespace as string);
+      const other = Boolean(explicitNamespace) && explicitNamespace !== normalizeMonadSemanticNamespace(String(activeNamespace || ''));
       const { expectedHeadHash } = await monad.fetchWriteHead({ semanticNamespace, transportOrigin });
       const signedFields = { operation: 'write', expression, value, identityHash, namespace: semanticNamespace, expectedHeadHash };
       const signedPayload = normalizeProofMessage(signedFields);
       const branchSeed = await deriveBranchProofSeed(kernelSeedHex, username);
       const { privateKey } = await importEd25519SigningKey(branchSeed);
       const signature = await signEd25519Proof(privateKey, signedPayload);
-      const result = await this.write(expression, value, {
-        signature,
-        signedPayload,
-        body: { namespace: semanticNamespace, expectedHeadHash },
-      });
+      const writeOptions = { signature, signedPayload, body: { namespace: semanticNamespace, expectedHeadHash } };
+      // another namespace: the request is addressed to THAT namespace too (write() always targets the active one)
+      const result = other
+        ? await monad.writeNamespace({ semanticNamespace, expression, value, identityHash, ...writeOptions })
+        : await this.write(expression, value, writeOptions);
       // Mirror the now-CONFIRMED value into the local kernel so reactive
       // consumers (useMeValue, the Inspector's me.explain()) observe the
       // same destination this write just durably reached — this mirroring
       // only ever runs after a real write() has already succeeded; it is
       // never itself the persistence mechanism (that's the line above).
-      try { writeMeValue(me, expression, value); } catch { /* local mirror is best-effort */ }
+      if (!other) { try { writeMeValue(me, expression, value); } catch { /* local mirror is best-effort */ } }
       return result;
     },
     // The read-side counterpart: a genuine GET against this session's own
