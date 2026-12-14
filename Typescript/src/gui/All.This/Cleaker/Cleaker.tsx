@@ -73,6 +73,8 @@ export type CleakerProps = {
   hideBarItems?: string[];
   /** The app's brand, apart from the person's QR. See NamespaceProps.brand. */
   brand?: NamespaceProps['brand'];
+  /** This page is a site over the namespace (Case 2), not its door. See NamespaceProps.site. Applied with the document. */
+  site?: boolean;
   /** The person's corner for their QR. See NamespaceProps.identityCorner. */
   identityCorner?: NamespaceProps['identityCorner'];
   /** The semantic path the position label shows ('/' = the namespace's root). See NamespaceProps.semanticPath. */
@@ -103,7 +105,7 @@ export type CleakerProps = {
   onOfferDocument?: (offered: boolean) => void;
 };
 
-export default function Cleaker({ sx, namespace: namespaceProp, transport, resolveSeedFromCredentials, document, pages, footerExtras, hideBarItems, brand, identityCorner, semanticPath, namespaceSource, capabilities, capabilityScope, offerDocument, onOfferDocument }: CleakerProps) {
+export default function Cleaker({ sx, namespace: namespaceProp, transport, resolveSeedFromCredentials, document, pages, footerExtras, hideBarItems, brand, site, identityCorner, semanticPath, namespaceSource, capabilities, capabilityScope, offerDocument, onOfferDocument }: CleakerProps) {
   const found = useOptionalMe();
   const namespace = String(namespaceProp || '').trim();
   const username = readMeUsername(found?.me);
@@ -151,6 +153,7 @@ export default function Cleaker({ sx, namespace: namespaceProp, transport, resol
         pages={pages}
         hideBarItems={hideBarItems}
         brand={brand}
+        site={site}
         identityCorner={identityCorner}
         semanticPath={semanticPath}
         namespaceSource={namespaceSource}
@@ -172,6 +175,7 @@ function OfferedNamespace({
   pages,
   hideBarItems,
   brand,
+  site,
   capabilities,
   capabilityScope,
   offerDocument,
@@ -209,6 +213,7 @@ function OfferedNamespace({
       pages={offer ? pages : undefined}
       hideBarItems={offer ? hideBarItems : undefined}
       brand={offer ? brand : undefined}
+      site={offer ? site : undefined}
       capabilities={offer ? capabilities : undefined}
       capabilityScope={offer ? capabilityScope : undefined}
     />

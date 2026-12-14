@@ -80,7 +80,7 @@ import { PERSONAL_ENTRIES } from '@/gui/All.This/Cleaker/IdentityIconRow';
 import { LiveOwnProfile } from '@/gui/All.This/Cleaker/QRConnect';
 import { isMenuBoundsChrome } from '@/gui/All.This/Cleaker/Corner/menuSize';
 import { readBrandPosition, readQrMePosition, writeBrandPosition, writeQrMePosition } from '@/gui/Layout/Position/qrMePosition';
-import { documentBarModes, readBarModes, writeBarMode, type BarMode, type LayoutBarId } from '@/gui/Layout/Position/barMode';
+import { documentBarModes, readBarModes, readStoredBarModes, writeBarMode, type BarMode, type LayoutBarId } from '@/gui/Layout/Position/barMode';
 import MeLoginStatus from '@/gui/All.This/Cleaker/MeLoginStatus';
 import { placeAfterHost, positionExpression as composePosition, shownNamespace, cardNamespace, unresolvedPosition, drawnPosition, isBoundToPage } from '@/react/positionExpression';
 import { requireCleakerEndpoint, deriveNamespaceRootLabel, LANDING_ID, type DocumentPageProps } from './documentPages';
@@ -160,6 +160,13 @@ export interface NamespaceProps {
    * namespace, the brand is not drawn: the QR leads the left bar and the whole position is written in the top bar.
    */
   brand?: { label: string; icon?: string; glyph?: string; logo?: string };
+  /**
+   * This page is a site over the namespace (Case 2, Address-Design.md §2) even when its own origin answers for that
+   * namespace: netget's panel is the /netget site of the namespace it serves, not the namespace's door. The brand is
+   * drawn, the namespace sits beside the QR, and the side bars start off: the QR (its Settings: position, themes, bars)
+   * and the site's address beside its brand are the chrome. A bar the person turned on stays on (their stored choice).
+   */
+  site?: boolean;
   /**
    * A namespace the shell should start by showing (the card's typed root, a story control). Naming it is not a
    * confirmation: until this page answers for it, the position stays `namespace @ surface`.
@@ -1634,6 +1641,17 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     setBrandAt(corner);
   }, []);
   const [barModes, setBarModes] = useState(() => readBarModes(undefined, documentBarModes()));
+  // A site (props.site) starts without side bars; what the person stored still wins. Re-applied when it changes (the
+  // document, and with it `site`, can be offered after the shell mounted).
+  useEffect(() => {
+    const stored = readStoredBarModes();
+    const authored = documentBarModes();
+    setBarModes((prev) => ({
+      ...prev,
+      left: stored.left ?? (props.site ? 'off' : authored.left),
+      right: stored.right ?? (props.site ? 'off' : authored.right),
+    }));
+  }, [props.site]);
   const chooseBarMode = useCallback((id: LayoutBarId, mode: BarMode) => {
     writeBarMode(id, mode);
     setBarModes((prev) => ({ ...prev, [id]: mode }));
@@ -1917,7 +1935,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // namespace, the shell is the namespace's door (no site brand). When the shown namespace is another name
   // (for example cleaker.me typed at localhost:6006), the same shell is a site with .GUI: the brand appears
   // and the namespace sits beside the QR.
-  const pageIsTheNamespace = Boolean(positionIdentity) && isBoundToPage({
+  const pageIsTheNamespace = !props.site && Boolean(positionIdentity) && isBoundToPage({
     namespace: positionIdentity,
     pageOrigin,
     root: {
@@ -2171,6 +2189,18 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // own pages and the .GUI branch (/.gui -> /.gui/position, /.gui/themes). GUI.Address (up + ▾), the docked QR's capsule
   // and the LeftBar (lateral) all read it through levelSiblings. Case 2 (an app's brand) keeps the document's own table.
   const shellRoutes = useMemo(() => namespaceDeclaredRoutes(declaredRoutes, PERSONAL_ENTRIES, GUI_SETTINGS_NODES), [declaredRoutes]);
+  // A site's own address (props.site) lists the site's pages only: the routes its document declares, not the
+  // namespace's (Users, Keys, …), which stay the QR's.
+  const siteRoutes = useMemo(() => {
+    if (!props.site || !props.document) return declaredRoutes;
+    const own = new Set(flattenGuiDocument(props.document as any).map((e) => e.route).filter(Boolean).map(String));
+    const mine = declaredRoutes.filter((r) => own.has(r.route));
+    return mine.length ? mine : declaredRoutes;
+  }, [props.site, props.document, declaredRoutes]);
+  const siteTopLevel = useMemo(
+    () => siteRoutes.filter((r) => r.route.split('/').filter(Boolean).length === 1).map((r) => ({ text: r.label || r.route.slice(1), href: r.route, current: false })),
+    [siteRoutes],
+  );
   // Inside Settings the open .GUI node IS where the address stands (`…/.gui/themes`): a node of the namespace's tree,
   // walked from the QR, not a browser route (the page under it stays where it was).
   const guiPath = guiNode ? guiNodeRoute(guiNode) : null;
@@ -2246,6 +2276,9 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // The position split between the marks, when the app has a brand: who beside the QR (the username on top while signed
   // in, the namespace below), @where beside the brand. Text only where the bar shows text; icons only, the marks alone.
   const splitParts = splitPosition(positionExpression || '');
+  // Where the site is: the position's `@where`, or, for a page that is a site over the namespace it answers for
+  // (props.site, whose position collapses to the namespace), the page's own host.
+  const siteWhere = splitParts.where || (props.site ? (pagePlace?.host || (typeof window !== 'undefined' ? window.location.host : '')) : '');
   const splitWho = whoLines(splitParts.who, authenticated && session?.semanticNamespace ? String(session.semanticNamespace).split('.')[0] : null);
   // The corner QR is its own control (the menu, off the landing). The text beside it, shown while the bar is
   // open, is a separate link to the identity page. They are never one element: a joined cell would nest or
@@ -2263,13 +2296,20 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         </Box>
       ) : undefined,
       brand: siteBrand ? <SiteBrand label={siteBrand.label} icon={siteBrand.icon} glyph={siteBrand.glyph} logo={siteBrand.logo} to="/" compact={marksPlacement.brand !== 'left.brand'} floating={typeof marksPlacement.brand === 'string' && marksPlacement.brand.startsWith('float:')} /> : undefined,
-      brandText: siteBrand && splitParts.where ? (
+      brandText: siteBrand && siteWhere ? (
         // Case 2 (a site with .GUI): the site's own address beside its brand, from its host (Address-Design.md).
         <Address
           data-gui-node-id="GUI.window.layout.marks.brand.where"
-          root={{ kind: 'host', text: pagePlace?.host || splitParts.where, href: location.pathname !== '/' ? '/' : null }}
+          root={{ kind: 'host', text: pagePlace?.host || siteWhere, href: location.pathname !== '/' ? '/' : null }}
           parts={routeParts(location.pathname, location.hash)}
-          levelOf={(i) => (i < 0 ? null : routeLevel(declaredRoutes, location.pathname, i))}
+          levelOf={(i) => {
+            const own = i < 0 ? null : routeLevel(siteRoutes, location.pathname, i);
+            if (own || !props.site) return own;
+            // A site's place its document does not declare (its root, or the semantic /netget a door maps to): the ▾
+            // on the last part lists the site's own top-level pages, so the address is how you move (no rail).
+            const lastIndex = routeParts(location.pathname, location.hash).length - 1;
+            return i === lastIndex && siteTopLevel.length > 1 ? siteTopLevel : null;
+          }}
           onNavigate={(href) => { navigate(href); }}
           title={positionExpressionFull}
         />
