@@ -980,7 +980,7 @@ async function main() {
       await page.waitForTimeout(500);
       const t1 = await treeInfo(page), f1 = await rectOf(page, FOCUS), r1 = await rectOf(page, TREE);
       check('17.1 1280, QR top-left: the tree opens (railview) and the children tree sits on the right, outside the focus box (368-912), names only',
-        (await stageOf(page)) === 'railview' && !!t1 && t1.side === 'right' && JSON.stringify(t1.entries) === '["keychain","wallet","profile","contacts"]'
+        (await stageOf(page)) === 'railview' && !!t1 && t1.side === 'right' && JSON.stringify(t1.entries) === '["keychain","wallet","profile","contacts","chains"]'
         && !!f1 && f1.left === 368 && f1.right === 912 && !!r1 && r1.visible && r1.left >= f1.right, JSON.stringify({ t1, f1, r1 }));
       await page.screenshot({ path: SHOTS + '/root-1280-qr-left.png' });
       await page.locator('[data-gui-node-id="GUI.window.layout.children.wallet"]').hover();
@@ -1182,7 +1182,7 @@ async function main() {
           menu: [...document.querySelectorAll('[data-address-level-menu=".me"] [data-address-level-item]')].map((e) => e.getAttribute('data-address-level-item')),
           capsule: [...document.querySelectorAll('[data-qr-capsule] [data-qr-capsule-item][data-gui-component="link"]')].map((e) => e.getAttribute('aria-label')),
         }));
-        check('16.0 /.me: GUI.Address has a ▾ on .me listing the root\'s children (Keys, Wallet, Profile, Contacts); the root capsule lists none of them', JSON.stringify(me.menu) === JSON.stringify(['Keys', 'Wallet', 'Profile', 'Contacts']) && JSON.stringify(me.capsule) === '[]', JSON.stringify(me));
+        check('16.0 /.me: GUI.Address has a ▾ on .me listing the root\'s children (Keys, Wallet, Profile, Contacts, Chains); the root capsule lists none of them', JSON.stringify(me.menu) === JSON.stringify(['Keys', 'Wallet', 'Profile', 'Contacts', 'Chains']) && JSON.stringify(me.capsule) === '[]', JSON.stringify(me));
         await page.locator('[data-address-level-menu=".me"] [data-address-level-item="Keys"]').hover();
         await page.waitForTimeout(350);
         const hs = await page.evaluate(() => [...document.querySelectorAll('[data-identity-children] [data-hover-synced="true"]')].map((e) => e.getAttribute('data-gui-node-id')));
@@ -1218,7 +1218,7 @@ async function main() {
           menuIds: [...document.querySelectorAll('[data-address-level-menu="wallet"] [data-address-level-item]')].map((e) => e.getAttribute('data-gui-node-id')),
           open: document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule'),
         }));
-        const four = JSON.stringify([['Keys', false], ['Wallet', true], ['Profile', false], ['Contacts', false]]);
+        const four = JSON.stringify([['Keys', false], ['Wallet', true], ['Profile', false], ['Contacts', false], ['Chains', false]]); // GRO-46: Chains is the 5th
         check('16.1 /wallet: GUI.Address ▾ on wallet and the QR capsule list the SAME siblings (Keys, Wallet, Profile, Contacts), Wallet active in both, every ▾ entry a .GUI node, the capsule still open',
           JSON.stringify(wl.menu) === four && JSON.stringify(wl.capsule) === four && wl.menuIds.every((id) => /^GUI\.window\.layout\.marks\.identity\.capsule\.address\.path\.level\.0\./.test(id || '')) && wl.open === 'open', JSON.stringify(wl));
 
@@ -1469,7 +1469,7 @@ async function main() {
         theme: !!document.querySelector('[data-gui-node-id="GUI.window.layout.bars.left.footer.theme"]'),
       }));
       // GRO-42 (t180u): at the root the expanded bar lists only the starting items (Search); the children are in the centre
-      check('15.14 ⤢ expanded: top bar with GUI.Address, labelled bar with the starting Search (at the root no Keys/Wallet/Profile/Contacts: they are the centre\'s children), no Theme launcher, no top-bar 🔍', exp.top && exp.address && (exp.path === '/.me' || exp.path === '/' ? exp.labels.join(',') === 'search' && exp.children === 4 : exp.labels.length === 5) && !exp.topSearch && !exp.theme, JSON.stringify(exp));
+      check('15.14 ⤢ expanded: top bar with GUI.Address, labelled bar with the starting Search (at the root no Keys/Wallet/Profile/Contacts: they are the centre\'s children), no Theme launcher, no top-bar 🔍', exp.top && exp.address && (exp.path === '/.me' || exp.path === '/' ? exp.labels.join(',') === 'search' && exp.children === 5 : exp.labels.length === 5) && !exp.topSearch && !exp.theme, JSON.stringify(exp));
 
       // top-right: the same capsule deploys down and to the LEFT (or, with no room beside the QR, all down).
       await context.close();

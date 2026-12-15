@@ -93,6 +93,7 @@ import { LeftBarProvider } from '@/gui-internals/Contexts/LeftSidebarContext';
 import LeftSidebarToggleButton from '@/gui/Layout/Sidebars/LeftBar/components/LeftSidebarToggleButton/LeftSidebarToggleButton';
 import { namespaceDeclaredRoutes, identityChildren, leafChildren, qrCapsuleLevel, guiNodeOf, guiNodeRoute } from './namespaceRoutes';
 import ChildrenTree from './ChildrenTree';
+import ChainsView from './ChainsView';
 import { useQrShell } from './useQrShell';
 import { useGuiStateSync } from './useGuiStateSync';
 import { readGuiCache, storedStage, type GuiStateV1, type GuiStoredStage } from '@/core/session/guiState';
@@ -541,6 +542,32 @@ const CleakerBlockchainView: React.FC<DocumentPageProps> = ({ sx, cleakerEndpoin
         namespaceLabel={namespaceRootLabel}
         data-gui-node-id={`${nodeId}.table`}
       />
+    </Box>
+  );
+};
+
+// The /chains leaf (GRO-46): the trees, keys, audiences and chains of writes of the roots this reader has -- the
+// visited root (through the same transport choice as the shell's own root reading) and, signed in, the link's own
+// root if it is another one. Public GET reads only (chainsRead.ts); what a sealed value shows is the model's rule.
+const CleakerChainsView: React.FC<DocumentPageProps> = ({ cleakerEndpoint, 'data-gui-node-id': nodeId = 'GUI.window.layout.content.chains', 'data-gui-component': nodeComponent = 'Chains' }) => {
+  const resolvedEndpoint = requireCleakerEndpoint(cleakerEndpoint);
+  const ctx = useOptionalSeedSessionContext();
+  const session = ctx?.session ?? null;
+  const authenticated = ctx?.authenticated ?? false;
+  const connectionSeams = React.useContext(ConnectionSeamsContext);
+  const transports = useMemo(() => {
+    const visited = pickRootTransport({
+      label: deriveNamespaceRootLabel(resolvedEndpoint),
+      resolvedEndpoint,
+      page: typeof window !== 'undefined' ? { origin: window.location.origin, hostname: window.location.hostname } : null,
+    }).cleakerEndpoint;
+    const own = authenticated && session?.transportOrigin ? [String(session.transportOrigin)] : [];
+    return [visited, ...own];
+  }, [resolvedEndpoint, authenticated, session]);
+  const viewer = useMemo(() => (authenticated && session?.identityHash ? [String(session.identityHash)] : []), [authenticated, session]);
+  return (
+    <Box data-gui-node-id={nodeId} data-gui-component={nodeComponent} sx={{ width: '100%', boxSizing: 'border-box', py: 1 }}>
+      <ChainsView transports={transports} viewerIdentityHashes={viewer} fetchImpl={connectionSeams.fetchImpl} data-gui-node-id={nodeId + '.view'} />
     </Box>
   );
 };
@@ -2903,6 +2930,7 @@ const DOCUMENT_PAGES: Record<string, React.ComponentType<any>> = {
   Url: CleakerUrlView,
   Keys: CleakerKeysView,
   Keychain: CleakerKeysView, // legacy name
+  Chains: CleakerChainsView,
   Netget: CleakerNetgetView,
   Claim: CleakerNetgetClaimView,
   Sign: CleakerNetgetAdminSignView,

@@ -87,6 +87,19 @@ export type { MarkCorner, MarkSlot, MarksPlacement, MarkBarState, MarkDisclosure
 // The page places it (placeMarks, from the person's corner: readQrMePosition / writeQrMePosition).
 export { default as CleakerMark } from '@/gui/All.This/Cleaker/Corner/CleakerMark';
 export type { CleakerMarkProps, CleakerMarkTrigger } from '@/gui/All.This/Cleaker/Corner/CleakerMark';
+// Is the cleaker browser extension here? Framework-free detector (chrome.runtime + the extension's id), a hook, and the one
+// small "Instalar cleaker" action the QR.me panel shows when it is not. Presence only: installed, version, protocol.
+export {
+  detectCleakerExtension,
+  CLEAKER_EXTENSION_DEV_ID,
+  CLEAKER_EXTENSION_INSTALL_URL,
+  CLEAKER_EXTENSION_PROTOCOL,
+} from '@/core/extension/detectCleakerExtension';
+export type { CleakerExtensionDetection, CleakerExtensionOptions } from '@/core/extension/detectCleakerExtension';
+export { useCleakerExtension } from '@/react/useCleakerExtension';
+export type { CleakerExtensionState } from '@/react/useCleakerExtension';
+export { default as CleakerExtensionAction } from '@/gui/All.This/Cleaker/Corner/CleakerExtensionAction';
+export type { CleakerExtensionActionProps } from '@/gui/All.This/Cleaker/Corner/CleakerExtensionAction';
 export { readQrMePosition, writeQrMePosition, readBrandPosition, writeBrandPosition } from '@/gui/Layout/Position/qrMePosition';
 export { NamespaceRoutePanel } from '@/gui/Layout/Position/NamespaceRoute';
 // Where you are, drawn once: root (namespace or site host) + path, a ▾ per declared level (Address-Design.md).

@@ -350,16 +350,15 @@ export default function QRme({
   const pageBg = theme.palette.background.default ?? theme.palette.background.paper;
   const readable = (color: string, ...fallbacks: string[]): string =>
     firstContrasting(pageBg, 3, [color, ...fallbacks], theme.palette.text.primary, false);
-  const statusDotColor = readable(
-    status === 'checking'
-      ? theme.palette.warning.main
-      : status === 'error'
-        ? theme.palette.error.main
-        : status === 'confirmed'
-          ? theme.palette.success.main
-          : theme.palette.text.disabled,
-    theme.palette.text.secondary,
-  );
+  // The status hue is kept when the theme's main shade is too light for the page: its darker shade is tried before the
+  // neutral fallback (a light theme's success.main failed 3:1 and a confirmed dot drew grey, i.e. "never green").
+  const statusPalette = status === 'checking' ? theme.palette.warning
+    : status === 'error' ? theme.palette.error
+    : status === 'confirmed' ? theme.palette.success
+    : null;
+  const statusDotColor = statusPalette
+    ? readable(statusPalette.main, statusPalette.dark, theme.palette.text.secondary)
+    : readable(theme.palette.text.disabled, theme.palette.text.secondary);
   const [perimeterShown, setPerimeterShown] = React.useState<string | undefined>(undefined);
   // Set when the whole address does not fit the bottom and right edges (see the fit effect); null = one run, bottom then right.
   const [perimeterSplit, setPerimeterSplit] = React.useState<PerimeterSplit | null>(null);

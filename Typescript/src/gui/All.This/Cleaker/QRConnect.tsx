@@ -15,6 +15,7 @@ import ConnectFailure from './ConnectFailure';
 import { connectTrace } from '@/react/session/connectTrace';
 import { positionExpression as composePosition, cardNamespace, unresolvedPosition } from '@/react/positionExpression';
 import { useQRConnect } from './useQRConnect';
+import { isLoopbackOrigin } from '@/react/loopback';
 import { buildCleakerNamespaceUrl } from '@/gui/All.This/Cleaker/namespaceExpression';
 import { formatNrpEdit, parseNrpEdit } from '@/react/nrpEdit';
 import { setActiveNamespaceRoot, splitTypedNamespace } from '@/gui/All.This/Cleaker/signedRequest';
@@ -654,6 +655,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
     channelEnabled: !qrStatus && qrActive && secureContextOk,
     // Once a session is open the namespace is whatever it claimed/opened: no way around to offer.
     failureEnabled: !qrStatus && !authenticated,
+    loopbackDoor: typeof window !== 'undefined' && isLoopbackOrigin(window.location.origin) && isLoopbackOrigin(resolvedEndpoint),
   });
   const remoteRoot = conn.remoteRoot;
   const shownStatus = qrStatus ?? conn.status;

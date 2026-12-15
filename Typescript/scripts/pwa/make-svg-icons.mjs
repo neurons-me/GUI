@@ -1,17 +1,22 @@
 // Rasterizes the QR.me SVG icon (qrme-svg.mjs) into the install icons, with the colours of the theme that draws the
 // light-blue QR.me Sui picked: MUI dark (primary #90caf9). Output: a candidates folder, never public/pwa directly.
-//   node scripts/pwa/make-svg-icons.mjs [--out DIR] [--theme mui] [--mode dark]
+//   node scripts/pwa/make-svg-icons.mjs [--out DIR] [--theme mui] [--mode dark] [--style flat|emboss|glass|depth|keys|framed]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
-import { qrMeIconColors, qrMeIconSvg } from './qrme-svg.mjs';
+import { qrMeIconColors, qrMeIconSvg, qrMeIconSvg3d } from './qrme-svg.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > -1 ? process.argv[i + 1] : d; };
 const out = path.resolve(arg('out', '/Users/suign/gro49-pwa-icon-candidates/gui-svg'));
 const themeId = arg('theme', 'mui');
 const mode = arg('mode', 'dark');
+// --style: the icon's look in the edge-to-edge layout (qrMeIconSvg3d): flat (default, Sui t284u: the flat QR.me with
+// the big .me), or emboss|glass|depth|keys. Every file uses it, the maskable one too (full-bleed: Chrome on macOS shows
+// the maskable icon in the Dock). --style framed: the older layout (qrMeIconSvg, one-module quiet zone, small .me).
+const style = arg('style', 'flat');
+const draw = (size, variant) => (style === 'framed' ? qrMeIconSvg({ size, colors, variant }) : qrMeIconSvg3d({ size, style, colors }));
 
 // The theme's tokens, read from the GUI's theme catalog (read-only).
 const dir = { mui: 'MUI', 'neurons.me': 'neurons', luna: 'LunaHex', seafoam: 'Seafoam', cherrybyte: 'CherryByte', 'ghost.shell': 'GhostShell', 'prince-of-darkness': 'PrinceOfDarkness', 'mdrn.church': 'MdrnChurch' }[themeId] || themeId;
@@ -69,7 +74,7 @@ const files = [
 ];
 const browser = await chromium.launch({ channel: 'chromium', headless: true });
 for (const [name, size, variant] of files) {
-  const svg = qrMeIconSvg({ size, colors, variant });
+  const svg = draw(size, variant);
   if (name.endsWith('.svg')) { fs.writeFileSync(path.join(out, name), svg + '\n'); console.log('wrote', path.join(out, name)); continue; }
   const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
   await page.setContent('<body style="margin:0;background:transparent">' + svg.replace('<svg ', '<svg style="display:block" ') + '</body>');
@@ -78,7 +83,7 @@ for (const [name, size, variant] of files) {
   console.log('wrote', path.join(out, name));
 }
 await browser.close();
-fs.writeFileSync(path.join(out, 'icon-maskable.svg'), qrMeIconSvg({ size: 512, colors, variant: 'maskable' }) + '\n');
+fs.writeFileSync(path.join(out, 'icon-maskable.svg'), draw(512, 'maskable') + '\n');
 fs.writeFileSync(path.join(out, 'colors.json'), JSON.stringify({ themeId, mode, palette, colors }, null, 2) + '\n');
 console.log('theme', themeId, mode, JSON.stringify(colors));
 

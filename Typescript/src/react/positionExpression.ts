@@ -45,6 +45,11 @@
 // namespace: it is part of the SURFACE (where the page is), after the `@`, never before it.
 
 import { surfaceOf, type PagePlace } from 'cleaker';
+import { isLoopbackHostname } from './loopback';
+
+function hostnameOfOrigin(origin: string): string {
+  try { return new URL(String(origin || '')).hostname.toLowerCase(); } catch { return ''; }
+}
 
 /** `scheme://host[:port]` of a URL string, lowercased; '' when it is not one. */
 export function originOf(url: string): string {
@@ -239,6 +244,12 @@ export function positionExpression(input: {
   const bound = isBoundToPage({ namespace: ns, pageOrigin: page.origin, root: input.root });
   // bound: the host IS the namespace, so it is written once, with what the place adds after it (nothing at the root)
   if (bound) {
+    // A page on this machine bound to the namespace its local monad answered (jabellae.<localroot> at 127.0.0.1:8790):
+    // the host is not the namespace's name, it is only this machine's door, and the page's own path is the GUI's
+    // surface, not a node of the namespace. One namespace is drawn, with its semantic path; the transport stays in
+    // `full` (hover, copy). A namespace that IS the loopback host (`localhost` at localhost:6006) keeps the rule below.
+    const pageHost = hostnameOfOrigin(page.origin);
+    if (isLoopbackHostname(pageHost) && !under(norm(ns), norm(pageHost))) return { compact: base, full, bound: true };
     const rest = placeAfterHost(page);
     const compact = !rest ? base : !path ? `${ns}${rest}` : `${base} @ ${surfaceToken(page)}`;
     return { compact, full, bound: true };

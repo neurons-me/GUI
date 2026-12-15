@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { probeMonadSurface } from '@/runtime/monads';
+import { isLoopbackOrigin } from '@/react/loopback';
 
 export type CleakerRootSeed = {
   /** The namespace being read (`acme.test`): a name, never a destination. */
@@ -87,6 +88,11 @@ export function pickRootTransport(input: {
     const host = String(page.hostname || '').trim().toLowerCase();
     if (host === ns) return { label, cleakerEndpoint: page.origin };
     if (host.endsWith(`.${ns}`)) return { label, cleakerEndpoint: page.origin, expectNamespace: ns };
+  }
+  // A page on this machine reading a monad on this machine (the page itself or another loopback port): that monad is
+  // the root's authority, and the namespace is what it ANSWERS (bindingFactsAfter), so no name is expected of it.
+  if (page && isLoopbackOrigin(page.origin) && isLoopbackOrigin(input.resolvedEndpoint)) {
+    return { label, cleakerEndpoint: new URL(input.resolvedEndpoint).origin };
   }
   return { label, cleakerEndpoint: input.resolvedEndpoint };
 }

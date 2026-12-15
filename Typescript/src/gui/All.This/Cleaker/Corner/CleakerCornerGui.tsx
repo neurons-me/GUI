@@ -18,6 +18,7 @@ import CleakerQrMenu, { panelPositionFor } from './CleakerQrMenu';
 import { useCornerNamespace, type CornerProbeState } from './useCornerNamespace';
 import { isMenuBoundsChrome } from './menuSize';
 import MeLoginStatus from '@/gui/All.This/Cleaker/MeLoginStatus';
+import CleakerExtensionAction, { type CleakerExtensionActionProps } from './CleakerExtensionAction';
 import QRConnect, { LandingSignedInTree } from '@/gui/All.This/Cleaker/QRConnect';
 import { SeedSessionProvider, useOptionalSeedSessionContext } from '@/react/session/SeedSessionProvider';
 import { readBrandPosition, readQrMePosition, writeBrandPosition, writeQrMePosition } from '@/gui/Layout/Position/qrMePosition';
@@ -104,7 +105,7 @@ const QR_STATUS: Record<CornerProbeState, 'idle' | 'checking' | 'confirmed' | 'o
 /** What a view of a namespace route is given when it opens over a page. */
 export type CleakerRouteProps = NamespaceRouteProps;
 
-export function CleakerIdentityMenu({
+function IdentityMenuBody({
   namespace,
   endpoint,
   username,
@@ -163,6 +164,16 @@ export function CleakerIdentityMenu({
       signInNamespace={namespace}
       tree={tree}
     />
+  );
+}
+
+/** The identity menu, and under it -- only while the cleaker extension is not detected -- one small "Instalar cleaker" action. */
+export function CleakerIdentityMenu({ extension, ...props }: React.ComponentProps<typeof IdentityMenuBody> & { extension?: CleakerExtensionActionProps | false }) {
+  return (
+    <>
+      <IdentityMenuBody {...props} />
+      {extension === false ? null : <CleakerExtensionAction {...(extension || {})} />}
+    </>
   );
 }
 

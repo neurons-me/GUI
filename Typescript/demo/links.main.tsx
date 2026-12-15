@@ -13,8 +13,12 @@ import { createRoot } from 'react-dom/client';
 import Theme from '@/gui/Theme/Theme';
 import { Me } from '@/react/Me';
 import Cleaker from '@/gui/All.This/Cleaker/Cleaker';
+import { isLoopbackHostname } from '@/react/loopback';
 
 const params = new URLSearchParams(window.location.search);
+// Opened on this machine with no link in the URL (the local preview): the page's own origin is the door, and the
+// namespace is whatever the monad behind it answers (Cleaker's loopbackDoor). The tests always pass ?ns&transport.
+const LOOPBACK_PAGE = isLoopbackHostname(window.location.hostname);
 // The identity card is a page of the namespace, at /.me; start there so the form is what the test drives.
 if (window.location.pathname !== '/.me') window.history.replaceState(null, '', `/.me${window.location.search}`);
 
@@ -25,8 +29,8 @@ function App() {
     <Theme>
       <Me>
         <Cleaker
-          namespace={params.get('ns') || 'a.test'}
-          transport={params.get('transport') || 'http://a.test'}
+          namespace={params.get('ns') || (LOOPBACK_PAGE ? 'localhost' : 'a.test')}
+          transport={params.get('transport') || (LOOPBACK_PAGE ? undefined : 'http://a.test')}
           semanticPath={semanticPath}
           namespaceSource="declared"
         />

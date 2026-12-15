@@ -19,6 +19,8 @@ export const PERSONAL_ENTRIES = [
   { id: 'wallet', label: 'Wallet', to: '/wallet', icon: 'account_balance_wallet' },
   { id: 'profile', label: 'Profile', to: '/profile', icon: 'person' },
   { id: 'contacts', label: 'Contacts', to: '/contacts', icon: 'contacts' },
+  // GRO-46: the trees, keys, audiences and chains of writes the reader can see (me://<ns>/chains).
+  { id: 'chains', label: 'Chains', to: '/chains', icon: 'account_tree' },
 ] as const;
 
 export type PersonalEntryId = (typeof PERSONAL_ENTRIES)[number]['id'];

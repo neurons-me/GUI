@@ -38,7 +38,7 @@
 import * as React from 'react';
 import { useOptionalMe } from '@/react/useMe';
 import { readMeUsername } from '@/react/meIdentity';
-import { namespaceAddress } from '@/react/namespaceAddress';
+import { namespaceAddress, loopbackDoor } from '@/react/namespaceAddress';
 import { SeedSessionProvider, useOptionalSeedSessionContext, type ResolveSeedFromCredentials, type SeedSessionContextValue } from '@/react/session/SeedSessionProvider';
 import Namespace, { type NamespaceProps } from '@/react/session/Namespace';
 import type { GuiDocument } from '@/runtime/guiDocument';
@@ -130,12 +130,19 @@ export default function Cleaker({ sx, namespace: namespaceProp, transport, resol
     );
   }
 
-  const cleakerEndpoint = namespaceAddress({
+  const pageOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+  // A page on this machine reading a monad on this machine (loopbackDoor): that monad is the door, and the namespace is
+  // what it answers -- a declared namespace (?ns=) is not the authority there, so it acts as the address (provisional
+  // until the monad answers). Sign-in then completes the typed name under the answered root: <username>.<localroot>.
+  // On cleaker.me or any other non-loopback page this is '' and nothing changes.
+  const localDoor = loopbackDoor({ namespaceOrigin: namespaceConfig.transport.origin, transport, pageOrigin });
+  const cleakerEndpoint = localDoor || namespaceAddress({
     namespaceOrigin: namespaceConfig.transport.origin,
     transport,
-    pageOrigin: typeof window !== 'undefined' ? window.location.origin : '',
+    pageOrigin,
   });
-  const transportOrigin = transport || cleakerEndpoint;
+  const transportOrigin = localDoor || transport || cleakerEndpoint;
+  const effectiveNamespaceSource = localDoor ? 'address' : namespaceSource;
 
   return (
     <SeedSessionProvider
@@ -156,7 +163,7 @@ export default function Cleaker({ sx, namespace: namespaceProp, transport, resol
         site={site}
         identityCorner={identityCorner}
         semanticPath={semanticPath}
-        namespaceSource={namespaceSource}
+        namespaceSource={effectiveNamespaceSource}
         footerExtras={footerExtras}
         capabilities={capabilities}
         capabilityScope={capabilityScope}

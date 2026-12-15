@@ -1,3 +1,4 @@
+import { nrpEndpointFor } from '@/react/loopback';
 import type { NRPExpression, NRPNode } from './NRPExpression';
 
 /**
@@ -185,7 +186,8 @@ export type NRPResolver = {
  * The local entry uses the actual browser hostname so the user sees
  * their real machine name rather than a generic alias.
  *
- * Always wss:// — never a plain ws:// fallback. The NRP contract this
+ * Always wss:// — never a plain ws:// fallback, except the page's OWN door when the page itself is on loopback
+ * (localhost / 127.x / *.localhost; react/loopback.ts nrpEndpointFor), where a local monad speaks plain ws://. The NRP contract this
  * session settled on is "me:// only opens over secure transport, or it
  * doesn't open" (matching why the page itself now redirects http to https
  * server-side — see setNginxConfigRoutes.ts's forceHttpsRedirect). Guessing
@@ -196,9 +198,13 @@ export type NRPResolver = {
  * than a failure the user should see.
  */
 export function makeDefaultResolvers(localHostname?: string): NRPResolver[] {
-  const host = localHostname ?? (typeof window !== 'undefined' ? window.location.hostname : 'localhost');
+  const page = typeof window !== 'undefined' ? window.location : null;
+  const host = localHostname ?? (page ? page.hostname : 'localhost');
+  // The page's own door on loopback is the one exception (nrpEndpointFor): ws://host:port there, decided from the
+  // browser's own location; a named host (localHostname) is never treated as local.
+  const localWs = localHostname ? 'wss://' + localHostname + '/nrp' : nrpEndpointFor(page);
   return [
-    { label: host,        ws: `wss://${host}/nrp`,    kind: 'local'  },
+    { label: host,        ws: localWs,                kind: 'local'  },
     { label: 'cleaker.me', ws: 'wss://cleaker.me/nrp', kind: 'public' },
   ];
 }

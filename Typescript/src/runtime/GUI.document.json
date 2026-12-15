@@ -272,6 +272,13 @@
                     "route": "/contacts",
                     "requires": "session"
                   },
+                  "chains": {
+                    "label": "Chains",
+                    "component": "Chains",
+                    "route": "/chains",
+                    "needs": "monad",
+                    "note": "Trees, keys as threads, audiences and the chain of signed writes of every root this reader can read. Public reads only."
+                  },
                   "netget": {
                     "label": "Netget",
                     "component": "Netget",

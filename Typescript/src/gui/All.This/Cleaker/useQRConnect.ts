@@ -24,7 +24,8 @@ import { connectTrace, layerEntries, doorIsUp } from '@/react/session/connectTra
 import type { DoorLayers } from '@/react/session/doorLayers';
 import type { CleakerRootStatus } from '@/react/session/verifiedCleakerRoot';
 
-export type ConnectionStatus = 'idle' | 'checking' | 'confirmed' | 'error' | 'off';
+import { connectionStatusOf, type ConnectionStatus } from './connectionStatus';
+export type { ConnectionStatus };
 
 /** What is known about this page's own door, and how to read it again. */
 export type CleakerDoor = {
@@ -73,6 +74,11 @@ export type CleakerConnectionInput = {
   channelEnabled: boolean;
   /** False once a session is open: the failure card is not offered then. */
   failureEnabled: boolean;
+  /**
+   * The page and the endpoint it reads are both on loopback (connectionStatus.ts): the local root is green from the
+   * monad's own checks, and its NRP channel is not required.
+   */
+  loopbackDoor?: boolean;
 };
 
 const STATE_LABEL: Record<ResolutionState, string> = {
@@ -98,6 +104,7 @@ export function useQRConnect({
   channelExpression,
   channelEnabled,
   failureEnabled,
+  loopbackDoor = false,
 }: CleakerConnectionInput) {
   const seams = React.useContext(ConnectionSeamsContext);
   const useChannel = seams.useChannel ?? useBeatle;
@@ -169,15 +176,14 @@ export function useQRConnect({
   // ── The status the QR shows ───────────────────────────────────────────────────────────────────────────────────
   // The door's state and the shared context's re-verification are facts about THIS page's own gateway. Another host is
   // answered by that host alone, so neither applies to it: its channel decides.
-  const status: ConnectionStatus =
-    attempting ? 'checking'
-    : !remoteRoot && door.off ? 'off'
-    : !remoteRoot && door.checking ? 'checking'
-    : channelState === 'error' || channelState === 'invalid' ? 'error'
-    : channelState === 'parsing' || channelState === 'connecting' || channelState === 'resolving' ? 'checking'
-    : channelState === 'connected' || channelState === 'streaming'
-      ? (remoteRoot ? 'confirmed' : sharedRootStatus === 'error' ? 'error' : sharedRootStatus === 'checking' ? 'checking' : 'confirmed')
-      : 'idle';
+  const status: ConnectionStatus = connectionStatusOf({
+    attempting,
+    remoteRoot,
+    door: { off: door.off, checking: door.checking, monad: door.layers?.monad ?? null },
+    channelState,
+    sharedRootStatus,
+    loopbackDoor,
+  });
   const statusLabel = status === 'idle' ? ''
     : status === 'off' ? 'No .me here'
     : status === 'error' ? 'Could not connect'

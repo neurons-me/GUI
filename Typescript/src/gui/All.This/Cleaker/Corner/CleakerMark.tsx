@@ -20,6 +20,7 @@ import { morphRectOf, panelPositionFor } from './CleakerQrMenu';
 import { prefersReducedMotion } from '@/gui/Theme/motion';
 import { isMenuBoundsChrome, opticalCenterBox, readVisibleViewport, centerPad } from './menuSize';
 import { CleakerIdentityMenu, CornerQrMenu, CornerSession } from './CleakerCornerGui';
+import type { CleakerExtensionActionProps } from './CleakerExtensionAction';
 import { useCornerNamespace, type CornerProbeState } from './useCornerNamespace';
 import { BarBrandCell, QrBadge } from '@/gui/Layout/Position/Position';
 import { NamespaceRoutePanel } from '@/gui/Layout/Position/NamespaceRoute';
@@ -89,6 +90,12 @@ export type CleakerMarkProps = {
   /** The panel's surface: `solid` (default) or the theme-reactive `glass` (glassSurface), to match a glass origin. */
   surface?: 'solid' | 'glass';
   trigger?: (t: CleakerMarkTrigger) => React.ReactNode;
+  /**
+   * The cleaker browser extension: the panel asks whether it is installed (chrome.runtime, the extension's id) and, if not,
+   * offers "Instalar cleaker" -- a link to `installUrl` (default: the extension's README; the Chrome Web Store once published).
+   * `false` turns it off. Nothing is shown once the extension is detected.
+   */
+  extension?: CleakerExtensionActionProps | false;
   'data-gui-node-id'?: string;
 };
 
@@ -131,6 +138,7 @@ export default function CleakerMark({
   originRef,
   surface = 'solid',
   trigger,
+  extension,
   'data-gui-node-id': nodeId = 'GUI.window.layout.marks.identity',
 }: CleakerMarkProps) {
   const storage = storageProp === undefined ? (typeof localStorage !== 'undefined' ? localStorage : null) : storageProp;
@@ -259,6 +267,7 @@ export default function CleakerMark({
                 qr={identityQr}
                 onClose={close}
                 goRoute={goRoute}
+                extension={extension}
               />
             </CornerQrMenu>
           </Box>

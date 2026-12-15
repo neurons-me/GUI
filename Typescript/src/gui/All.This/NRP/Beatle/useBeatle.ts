@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseNRPExpression } from './NRPExpression';
+import { isKeepAliveMessage, startKeepAlive } from './channelKeepAlive';
 import type {
   BeatleMessage,
   MsgNrpOpen,
@@ -36,11 +37,15 @@ export function useBeatle(
   const declaredSpacesRef = useRef<readonly string[]>(options.declaredSpaces ?? []);
   declaredSpacesRef.current = options.declaredSpaces ?? [];
   const ws = useRef<WebSocket | null>(null);
+  // Stops the idle keep-alive of the open socket (channelKeepAlive.ts): a proxy closes a silent channel at 60 s.
+  const stopKeepAlive = useRef<(() => void) | null>(null);
 
   const patch = (state: ResolutionState, extra?: Partial<NamespaceChannel>) =>
     setChannel(prev => ({ ...prev, state, ...extra }));
 
   const close = useCallback(() => {
+    stopKeepAlive.current?.();
+    stopKeepAlive.current = null;
     if (ws.current) {
       ws.current.onclose = null;
       ws.current.close();
@@ -115,12 +120,17 @@ export function useBeatle(
           timestamp: Date.now(),
         };
         socket.send(JSON.stringify(msg));
+        stopKeepAlive.current?.();
+        stopKeepAlive.current = startKeepAlive(socket);
       };
 
       socket.onmessage = (event) => {
         let msg: BeatleMessage;
         try { msg = JSON.parse(event.data as string) as BeatleMessage; }
         catch { return; }
+
+        // The keep-alive's pong: traffic for the proxy, nothing for the channel or its listeners.
+        if (isKeepAliveMessage(msg)) return;
 
         onMessage?.(msg);
 
@@ -148,13 +158,14 @@ export function useBeatle(
             // rather than 'error' too.
             patch(msg.code === 'invalid_namespace_shape' ? 'invalid' : 'error', { error: msg.payload });
             break;
-          // ping/pong/data: no state change
+          // data: no state change (ping/pong never get here)
         }
       };
 
       socket.onerror = () => patch('error', { error: 'WebSocket error' });
 
       socket.onclose = () => {
+        if (ws.current === socket) { stopKeepAlive.current?.(); stopKeepAlive.current = null; }
         setChannel(prev =>
           prev.state !== 'idle' && prev.state !== 'error'
             ? { ...prev, state: 'disconnected' }

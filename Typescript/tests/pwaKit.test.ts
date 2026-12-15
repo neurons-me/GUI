@@ -100,7 +100,7 @@ async function main() {
   await assert.rejects(() => ask('/assets/never-seen.js') as Promise<any>, /offline/, 'a build file never seen is not made up');
   online = true;
   assert.equal((await ask('/', { mode: 'navigate' })).body, '<html>shell</html>');
-  // The QR.me SVG icon (scripts/pwa/qrme-svg.mjs): valid SVG, drawn in the theme's colours, maskable filling the Dock squircle.
+  // The QR.me SVG icon (scripts/pwa/qrme-svg.mjs): valid SVG, drawn in the theme's colours, no frames, maskable filling the Dock squircle.
   {
     const S = await import('../scripts/pwa/qrme-svg.mjs');
     const muiDark = { mode: 'dark', primary: '#90caf9', primaryLight: 'rgb(166, 212, 250)', primaryDark: 'rgb(100, 141, 174)', background: '#121214', paper: '#161618', section: '#1a1a1a', textPrimary: '#ffffff' };
@@ -112,11 +112,12 @@ async function main() {
       assert.equal((svg.match(/<svg/g) || []).length, 1);
       assert.ok(!/NaN|undefined/.test(svg), variant + ': no NaN/undefined');
       const open = (svg.match(/<(rect|path|stop|feGaussianBlur|linearGradient|filter|defs|title)\b/g) || []).length;
-      assert.ok(open > 5, variant + ': has drawn shapes');
+      assert.ok(open >= 4, variant + ': has drawn shapes');
+      assert.ok(!/stroke|filter|rx=|linearGradient/.test(svg), variant + ': no frame, ring, rim, glow or rounded tile');
+      assert.equal((svg.match(/<rect\b/g) || []).length, 1, variant + ': one background rect, nothing else boxed');
     }
     const any = S.qrMeIconSvg({ size: 512, colors: c1 });
     assert.ok(any.includes('fill="#90caf9"'), 'modules use the theme primary (MUI dark light blue)');
-    assert.ok(any.includes('fill="#161618"'), 'slab uses the theme paper');
     assert.ok(any.includes('fill="#121214"'), 'tile uses the theme background');
     const luna = S.qrMeIconSvg({ size: 512, colors: c2 });
     assert.ok(luna.includes('fill="#a692f4"') && !luna.includes('#90caf9'), 'another theme gives its own colours');
@@ -126,11 +127,31 @@ async function main() {
     assert.ok(S.qrMeIconDataUri({ colors: c1 }).startsWith('data:image/svg+xml'));
     assert.equal(S.QRME_MODULES.rows.length, 37);
     const gAny = S.qrMeIconGeometry({ variant: 'any' }), gMask = S.qrMeIconGeometry({ variant: 'maskable' });
-    assert.ok(gAny.slabFrac >= 0.75, 'the mark fills most of the canvas');
-    // maskable: as big as the macOS Dock squircle allows (a round launcher mask trims the ring's corners), with a margin
-    assert.ok(gMask.outerFrac >= 0.8 && gMask.outerFrac <= 0.85, 'maskable: the mark fills the squircle, with a margin');
+    assert.ok(gAny.quietModules <= 1.01 && gAny.codeFrac > 0.94, 'any: the code edge to edge, one-module quiet zone');
+    // maskable: Chrome uses it in the macOS Dock (squircle mask): big, with the finder corners kept inside the squircle
+    assert.ok(gMask.codeFrac >= 0.8 && gMask.codeFrac <= 0.86, 'maskable: the code fills the squircle, with a margin');
     const mask = S.qrMeIconSvg({ size: 512, colors: c1, variant: 'maskable' });
-    assert.ok(/<rect width="512" height="512"( rx="0")? fill="#121214"/.test(mask), 'maskable: full-bleed background');
+    assert.ok(/<rect width="512" height="512" fill="#121214"/.test(mask), 'maskable: full-bleed background');
+    // the 3D app icon (qrMeIconSvg3d): edge to edge, no drawn frame, depth from light (gradients, bevel, shadows)
+    for (const style of ['emboss', 'glass', 'depth', 'keys']) {
+      const svg = S.qrMeIconSvg3d({ size: 512, style });
+      assert.ok(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"') && svg.trim().endsWith('</svg>'), style + ': is an SVG document');
+      assert.ok(!/NaN|undefined/.test(svg), style + ': no NaN/undefined');
+      assert.ok(svg.includes('Gradient') && svg.includes('<filter'), style + ': lit with gradients and filters');
+      assert.ok(!/stroke=/.test(svg), style + ': no outline, ring or frame');
+      assert.ok(svg.includes('M0 ') || svg.includes('x="0"') || /M-0\.\d+ /.test(svg) || /x="[0-9.]+"/.test(svg), style + ': draws modules');
+    }
+    assert.ok(S.ICON3D_ME.px >= 1.35, 'the .me is big (bitmap pixel >= 1.35 modules)');
+    assert.ok(S.ICON3D_ME.margin >= 0.75 * S.ICON3D_ME.px, 'the .me keeps its air (cleared margin >= 0.75 of a .me pixel)');
+    // the default install icon (Sui t284u): flat theme colours, edge to edge, the big .me
+    {
+      const flat = S.qrMeIconSvg3d({ size: 512, style: 'flat', colors: c1 });
+      assert.ok(flat.startsWith('<svg xmlns="http://www.w3.org/2000/svg"') && flat.trim().endsWith('</svg>') && !/NaN|undefined/.test(flat), 'flat: an SVG document');
+      assert.ok(!/Gradient|<filter|stroke=|rx=/.test(flat), 'flat: no gradient, filter, outline or rounded tile');
+      assert.equal((flat.match(/<rect\b/g) || []).length, 1, 'flat: one background rect');
+      assert.ok(flat.includes('fill="#121214"') && flat.includes('fill="' + c1.ink + '"'), 'flat: theme background and ink');
+      assert.ok(/M-0\.\d+ -0\.\d+h/.test(flat), 'flat: edge to edge (the first module starts at the canvas corner)');
+    }
     console.log('pwaKit: qrme svg ok');
   }
 
