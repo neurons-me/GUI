@@ -13,6 +13,7 @@
 // Not in this cut (stated): an unlock secret over the stored key or the pending seed (they are protected by the origin
 // and the device only), lock, recovery, rotation, several devices.
 import MeKernel from 'this.me';
+import { agentKeyId, signV2 as codecSignV2 } from 'this.me';
 import { PROOF_V2, base64urlBytes, buildV2Bytes, newRequestId, type V2Fields, type V2RegisterFields } from './protocol';
 
 const DB = 'me-agent';
@@ -147,15 +148,13 @@ async function remove(identityHash: string): Promise<void> {
   db.close();
 }
 
+/** The agent key id: this.me proof codec's agentKeyId (first 32 hex of sha256("me-agent-key:" + raw key)). */
 async function keyIdOf(agentKey: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`me-agent-key:${agentKey}`)));
-  return Array.from(digest.slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
+  return agentKeyId(agentKey);
 }
 
 export async function signV2(identity: AgentIdentity, fields: V2Fields): Promise<{ bytes: string; signature: string }> {
-  const bytes = buildV2Bytes(fields);
-  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'Ed25519' }, identity.privateKey, new TextEncoder().encode(bytes)));
-  return { bytes, signature: base64urlBytes(sig) };
+  return codecSignV2(identity.privateKey, fields); // this.me proof codec: buildV2Bytes + Ed25519 over the UTF-8 bytes
 }
 
 export type RegistrationBody = {

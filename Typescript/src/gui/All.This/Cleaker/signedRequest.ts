@@ -8,19 +8,17 @@
 // GatewayCapabilityModel.md) — useCleakerAuth.ts's signedFetch is a thin
 // React-ref-backed wrapper around the same functions exported here.
 
-import MeKernel from 'this.me';
+import MeKernel, { canonicalJson, sha256Hex as codecSha256Hex } from 'this.me';
 import cleaker from 'cleaker';
 import sha3 from 'js-sha3';
 
 const { keccak256 } = sha3;
 const COMPOUND_SEED_DOMAIN = 'me.seed/compound:v1::';
 
-// Canonical JSON (sorted keys) for tamper-proof request fingerprinting.
-export function canonicalJson(obj: Record<string, unknown>): string {
-  return JSON.stringify(
-    Object.fromEntries(Object.entries(obj).sort(([a], [b]) => a.localeCompare(b))),
-  );
-}
+// Canonical JSON for tamper-proof request fingerprinting: this.me's proof codec (keys sorted at every level by UTF-16
+// code unit), the same encoding every signer and verifier imports. For the request challenge's fixed keys (method,
+// path, query, bodyHash, nonce, timestamp) the bytes are the same as the old top-level localeCompare sort.
+export { canonicalJson };
 
 // Canonical form of a request's query string — binds the signature to WHICH
 // resource/operation the query selects (e.g. "/logs?type=access" vs
@@ -70,9 +68,7 @@ export function genNonce(): string {
 // identity authorized a call to this endpoint right now", not "authorized this
 // value". Hashed even for empty bodies (GETs) so the challenge shape is uniform.
 export async function sha256Hex(data: string): Promise<string> {
-  const bytes = new TextEncoder().encode(data);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+  return codecSha256Hex(data); // this.me proof codec
 }
 
 // Step 1 of the gateway-first flow: the physical hostname IS the namespace —

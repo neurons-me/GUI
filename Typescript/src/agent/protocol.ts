@@ -10,10 +10,31 @@
 // REPORTED IT to the agent, the audience (the resource server), the identity and the key. Old proofs are not
 // reinterpreted: the tag is inside the signed bytes.
 
+// The signed bytes themselves (canonical JSON, v2 bytes and their parser, sha256) are NOT defined here: they belong to
+// this.me's proof codec, the one codec the agent that signs and the servers that verify (netget, monad) all import.
+import {
+  EMPTY_BODY_SHA256,
+  PROOF_V2,
+  PROOF_V2_TAG,
+  base64urlEncode,
+  buildV2Bytes,
+  canonicalJson,
+  parseV2Bytes,
+  sha256Hex as codecSha256Hex,
+  utf8Bytes,
+  type V2CallFields,
+  type V2Fields,
+  type V2Proof,
+  type V2ReadFields,
+  type V2RegisterFields,
+} from 'this.me';
+
+export { EMPTY_BODY_SHA256, PROOF_V2, PROOF_V2_TAG, buildV2Bytes, canonicalJson, parseV2Bytes };
+export type { V2CallFields, V2Fields, V2Proof, V2ReadFields, V2RegisterFields };
+
 export const AGENT_PROTOCOL = 'me-agent/1';
 
-/** sha256('') -- a read carries no body; the gateway hashes the empty body the same way. */
-export const EMPTY_BODY_SHA256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+/** A read carries no body: its bodyHash is EMPTY_BODY_SHA256 (this.me proof codec). */
 
 /** The one operation of the first cut: an authenticated read of a resource on one server. */
 export type ReadOperation = {
@@ -108,11 +129,6 @@ const NAMESPACE_RE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-
 export const isNamespace = (value: unknown): value is string => typeof value === 'string' && NAMESPACE_RE.test(value);
 const PATH_RE = /^\/[A-Za-z0-9._~\-/]*$/;
 
-/** Sorted top-level keys -- the same encoding as signedRequest.ts's canonicalJson (tests/agentProtocol.test.ts). */
-export function canonicalJson(obj: Record<string, unknown>): string {
-  return JSON.stringify(Object.fromEntries(Object.entries(obj).sort(([a], [b]) => a.localeCompare(b))));
-}
-
 /** The same encoding as signedRequest.ts's canonicalizeQuery: pairs in order, never sorted. */
 export function canonicalizeQuery(searchParams: URLSearchParams): string {
   return JSON.stringify(Array.from(searchParams.entries()));
@@ -196,28 +212,14 @@ function validateCallShape(o: Record<string, unknown>): string | null {
 }
 
 /**
- * The canonical encoding of a call's body (what bodyHash is computed over): JSON with object keys sorted at EVERY
- * level (the same rule as this.me's normalizeProofMessage). Only plain JSON values; anything else throws.
+ * The canonical encoding of a call's body (what bodyHash is computed over): this.me's canonical JSON -- keys sorted at
+ * EVERY level by UTF-16 code unit, plain JSON only (anything else throws NOT_PLAIN_JSON).
  */
-export function canonicalBody(value: unknown): string {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) throw new Error('NOT_PLAIN_JSON');
-    return JSON.stringify(value);
-  }
-  if (Array.isArray(value)) return `[${value.map((v) => canonicalBody(v)).join(',')}]`;
-  const proto = typeof value === 'object' ? Object.getPrototypeOf(value) : undefined;
-  if (typeof value === 'object' && (proto === Object.prototype || proto === null)) {
-    const rec = value as Record<string, unknown>;
-    return `{${Object.keys(rec).sort().map((k) => `${JSON.stringify(k)}:${canonicalBody(rec[k])}`).join(',')}}`;
-  }
-  throw new Error('NOT_PLAIN_JSON');
-}
+export const canonicalBody: (value: unknown) => string = canonicalJson;
 
-/** sha256 of a UTF-8 string, lowercase hex (WebCrypto: the same in the agent, the host and node). */
+/** sha256 of a UTF-8 string, lowercase hex (this.me proof codec: the same in the agent, the host and node). */
 export async function sha256Hex(text: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
-  return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+  return codecSha256Hex(text);
 }
 
 /** A message from the host, validated; null if it is not exactly an agent request. */
@@ -235,57 +237,7 @@ export function parseRequest(data: unknown): AgentRequest | null {
 // never parse as a v1 one (v1 verifiers JSON.parse the message, and this is not JSON) and a v1 message can never pass
 // as v2. The signing key is the AGENT key registered for the identity (agentKeys.ts), not a key a page can derive.
 
-export const PROOF_V2_TAG = 'me-proof/2\n';
-export const PROOF_V2 = 'me-proof/2';
-
-export type V2ReadFields = {
-  v: typeof PROOF_V2; op: 'read'; identityHash: string; keyId: string;
-  method: 'GET'; path: string; query: string; bodyHash: string;
-  nonce: string; issuedAt: number; expiresAt: number; origin: string; audience: string;
-};
-export type V2RegisterFields = {
-  v: typeof PROOF_V2; op: 'register'; identityHash: string; namespace: string; keyId: string;
-  /** The agent's Ed25519 public key (JWK `x`, base64url). */
-  agentKey: string;
-  nonce: string; issuedAt: number; expiresAt: number; origin: string; audience: string;
-};
-/**
- * A v2 proof for an admitted WRITE (`call`). `namespace` is the approving identity's own namespace (chosen in the
- * agent, never by the app); `kind` names the admitted operation; `bodyHash` binds the exact body.
- */
-export type V2CallFields = {
-  v: typeof PROOF_V2; op: 'call'; kind: string; identityHash: string; keyId: string; namespace: string;
-  method: 'POST'; path: string; bodyHash: string;
-  nonce: string; issuedAt: number; expiresAt: number; origin: string; audience: string;
-};
-export type V2Fields = V2ReadFields | V2RegisterFields | V2CallFields;
-
-const V2_KEYS: Record<V2Fields['op'], string[]> = {
-  call: ['v', 'op', 'kind', 'identityHash', 'keyId', 'namespace', 'method', 'path', 'bodyHash', 'nonce', 'issuedAt', 'expiresAt', 'origin', 'audience'],
-  read: ['v', 'op', 'identityHash', 'keyId', 'method', 'path', 'query', 'bodyHash', 'nonce', 'issuedAt', 'expiresAt', 'origin', 'audience'],
-  register: ['v', 'op', 'identityHash', 'namespace', 'keyId', 'agentKey', 'nonce', 'issuedAt', 'expiresAt', 'origin', 'audience'],
-};
-
-/** The exact bytes an agent signs. */
-export function buildV2Bytes(fields: V2Fields): string {
-  return PROOF_V2_TAG + canonicalJson(fields as unknown as Record<string, unknown>);
-}
-
-/** The fields of a v2 message, or null: wrong or missing tag, not canonical, missing or unknown fields. */
-export function parseV2Bytes(bytes: unknown): V2Fields | null {
-  if (typeof bytes !== 'string' || !bytes.startsWith(PROOF_V2_TAG)) return null;
-  let obj: Record<string, unknown>;
-  try { obj = JSON.parse(bytes.slice(PROOF_V2_TAG.length)); } catch { return null; }
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj) || obj.v !== PROOF_V2) return null;
-  const keys = V2_KEYS[obj.op as V2Fields['op']];
-  if (!keys) return null;
-  const present = Object.keys(obj);
-  if (present.length !== keys.length || !keys.every((k) => present.includes(k))) return null;
-  if (buildV2Bytes(obj as unknown as V2Fields) !== bytes) return null;   // canonical, byte for byte
-  for (const k of ['identityHash', 'keyId', 'nonce', 'origin', 'audience']) if (typeof obj[k] !== 'string' || !obj[k]) return null;
-  if (!Number.isInteger(obj.issuedAt) || !Number.isInteger(obj.expiresAt)) return null;
-  return obj as unknown as V2Fields;
-}
+// PROOF_V2 / PROOF_V2_TAG, the V2*Fields types, buildV2Bytes and parseV2Bytes: this.me's proof codec (imported above).
 
 /** What the read proof signs for an approved operation. `origin` is what the BROWSER reported to the agent. */
 export function buildReadFields(input: { operation: ReadOperation; requestingOrigin: string; identityHash: string; keyId: string; nonce: string; issuedAt: number }): V2ReadFields {
@@ -312,9 +264,6 @@ export function buildCallFields(input: {
   };
 }
 
-/** The X-Me-Proof value of a v2 proof: base64url(JSON{ bytes, signature }). */
-export type V2Proof = { bytes: string; signature: string };
-
 /** What the person is shown, from the operation alone (the host supplies no text, HTML or component for it). */
 export function describeOperation(op: ReadOperation): { action: string; resource: string; expires: string } {
   const pairs: [string, string][] = JSON.parse(op.query);
@@ -327,14 +276,9 @@ export function describeOperation(op: ReadOperation): { action: string; resource
 }
 
 export function base64urlBytes(bytes: Uint8Array): string {
-  let bin = '';
-  bytes.forEach((b) => { bin += String.fromCharCode(b); });
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return base64urlEncode(bytes);
 }
 
 export function base64url(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let bin = '';
-  bytes.forEach((b) => { bin += String.fromCharCode(b); });
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return base64urlEncode(utf8Bytes(text));
 }

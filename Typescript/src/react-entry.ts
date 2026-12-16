@@ -35,6 +35,12 @@ export type { NamespaceProps } from '@/react/session/Namespace';
 // have to. See its own header comment for the full `me` contract.
 export { default as Cleaker } from '@/gui/All.This/Cleaker/Cleaker';
 export type { CleakerProps } from '@/gui/All.This/Cleaker/Cleaker';
+// "Connect your .me" from a site's own page (host side of the identity agent, src/agent): the page asks, the agent's
+// window signs, the page only carries the proof. netget's door uses these for <username>.localhost (claim + standing).
+export { connectMe, connectOperation, ConnectRefused, AGENT_OPEN_PATH } from '@/agent/connectMe';
+export type { MeConnection, ConnectStep } from '@/agent/connectMe';
+export { requestOperation, fetchWithGrant, fetchCallWithGrant, AgentRequestError } from '@/agent/requestOperation';
+export type { AgentGrant } from '@/agent/requestOperation';
 // The host's own hardware/activity dashboard — deliberately not Cleaker
 // (no claim, no identity, no namespace jargon), for a host that isn't
 // itself an app (e.g. local.host's own root). See Namespace above for
