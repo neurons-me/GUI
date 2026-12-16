@@ -384,7 +384,7 @@ function KeyListView({
   );
 }
 
-function LocalKeyDetailView({
+export function LocalKeyDetailView({
   keyItem, onRequestUnlock, onBack,
 }: {
   keyItem: KeychainKey | null;
@@ -425,7 +425,7 @@ function LocalKeyDetailView({
   );
 }
 
-function AddKeyView({ onSubmit, onBack }: {
+export function AddKeyView({ onSubmit, onBack }: {
   onSubmit: (label: string, admin: boolean, passphrase: string) => void | Promise<void>;
   onBack: () => void;
 }) {
@@ -477,7 +477,7 @@ function AddKeyView({ onSubmit, onBack }: {
   );
 }
 
-function ConfirmRevokeView({
+export function ConfirmRevokeView({
   keyItem, hasAdminKey, onConfirm, onCancel,
 }: {
   keyItem: KeychainKey | null;
@@ -512,7 +512,7 @@ function ConfirmRevokeView({
   );
 }
 
-function RecoverView({ onRecover, onCancel }: {
+export function RecoverView({ onRecover, onCancel }: {
   onRecover: (label: string, passphrase: string) => void;
   onCancel: () => void;
 }) {

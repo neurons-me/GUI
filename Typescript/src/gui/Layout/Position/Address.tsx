@@ -17,6 +17,8 @@
 //     "…" (a link to the parent) and the last one stays whole.
 // tests/integration/address.browser.test.mjs measures those gaps and fails when they drift.
 import React from 'react';
+import { alpha } from '@mui/material/styles';
+import type { OpenBranch } from '@/gui/Layout/BranchPanes/branchPath';
 import ButtonBase from '@mui/material/ButtonBase';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
@@ -50,6 +52,16 @@ export type AddressProps = {
   /** The full, unambiguous position (copied, read out): the address's title. */
   title?: string;
   'data-gui-node-id'?: string;
+  /**
+   * A page drawing a rail branch: the address writes its .me path right after the root, instead of the page and its
+   * fragment — `ns / keys . facebook` (the focused branch; other open branches are view state, not address). Each step
+   * walks its branch back up to it; the address is then the one trail (the panes carry none).
+   */
+  branches?: readonly OpenBranch[];
+  onWalkBranch?: (id: string, depth: number) => void;
+  /** The branch the pointer is on (rail icon, pane or here): its steps are lit. */
+  hoveredBranch?: string | null;
+  onHoverBranch?: (id: string | null) => void;
 };
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
@@ -194,13 +206,17 @@ function LevelMenu({ label, items, onNavigate, links = false, nodeId }: { label:
   );
 }
 
-export default function Address({ root, parts = [], levelOf, onNavigate, hideRootBelow, title, 'data-gui-node-id': nodeId = 'GUI.window.layout.address' }: AddressProps) {
+export default function Address({ root, parts: partsProp = [], levelOf, onNavigate, hideRootBelow, title, 'data-gui-node-id': nodeId = 'GUI.window.layout.address',
+  branches, onWalkBranch, hoveredBranch = null, onHoverBranch }: AddressProps) {
+  const drawBranches = Boolean(branches && branches.length);
+  // with branches, the page and its fragment are not repeated: the branches' own paths follow the root
+  const parts = drawBranches ? [] : partsProp;
   const all: AddressPart[] = [root, ...parts];
   const last = all.length - 1;
   // when the address does not fit, its middle parts collapse to "…": measured once per change, as drawn in full
   const boxRef = React.useRef<HTMLElement>(null);
   const [mode, setMode] = React.useState<'measure' | 'full' | 'col'>('measure');
-  const key = all.map((p) => `${p.text}|${p.href ?? ''}`).join('/');
+  const key = all.map((p) => `${p.text}|${p.href ?? ''}`).join('/') + '|' + (branches ?? []).map((b) => [b.id, ...b.path].join('.')).join('|');
   React.useLayoutEffect(() => { setMode('measure'); }, [key]);
   React.useEffect(() => {
     const re = () => setMode('measure');
@@ -256,6 +272,36 @@ export default function Address({ root, parts = [], levelOf, onNavigate, hideRoo
       </Box>,
     );
   });
+
+  if (drawBranches && branches) {
+    nodes.push(sep('sep-branches'));
+    branches.forEach((b) => {
+      const steps = [b.id, ...b.path];
+      const lit = hoveredBranch === b.id;
+      nodes.push(
+        <Box key={'branch:' + b.id} component="span" data-address-branch={b.id} data-address-branch-lit={lit ? '' : undefined}
+          onMouseEnter={() => onHoverBranch?.(b.id)} onMouseLeave={() => onHoverBranch?.(null)}
+          sx={(t: any) => ({ display: 'inline-flex', alignItems: 'center', flexShrink: 0, borderRadius: '4px', px: '2px',
+            bgcolor: lit ? alpha(t.palette.primary.main, 0.16) : 'transparent', transition: 'background-color 150ms' })}>
+          {steps.map((step, si) => {
+            const isLast = si === steps.length - 1;
+            return (
+              <React.Fragment key={si}>
+                {si > 0 ? <Box component="span" aria-hidden="true" data-address-sep="." sx={{ ...SEP_SX, mx: '1px' }}>.</Box> : null}
+                {isLast ? (
+                  <Box component="span" aria-current="location" data-address-step={b.id + ':' + si} sx={currentSx}>{step}</Box>
+                ) : (
+                  <Box component="button" type="button" data-address-step={b.id + ':' + si} title={'Back to ' + steps.slice(0, si + 1).join('.')}
+                    onClick={() => onWalkBranch?.(b.id, si)}
+                    sx={{ ...linkSx, border: 'none', bgcolor: 'transparent', p: 0, cursor: 'pointer' }}>{step}</Box>
+                )}
+              </React.Fragment>
+            );
+          })}
+        </Box>,
+      );
+    });
+  }
 
   return (
     <Box

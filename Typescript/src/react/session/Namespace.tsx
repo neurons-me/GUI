@@ -53,10 +53,16 @@ import { flattenGuiDocument, renderGuiDocumentPage, mergeGuiDocument, leftBarSlo
 import { declaredCapabilities, evaluateRequirement, type CapabilityLink, type CapabilityResolvers } from '@/runtime/capabilities';
 import { GuiCapabilitiesContext, useCapabilityStates } from './useCapabilities';
 import { targetKey } from '@/react/link';
-import Keys, { type PendingLocalRegistration } from '@/gui/All.This/Cleaker/Keys/Keys';
+import { type PendingLocalRegistration } from '@/gui/All.This/Cleaker/Keys/Keys';
+import KeysBranch from '@/gui/All.This/Cleaker/Keys/KeysBranch';
+import { legacyKeysFragment, normalizeKeysPath } from '@/gui/All.This/Cleaker/Keys/keysPath';
+import WalletBranch from '@/gui/All.This/Cleaker/Wallet/WalletBranch';
+import BranchPanes, { FocusWideContext, RailBranchContext, RailCollapsedContext, type BranchPane, type RailBranchHost } from '@/gui/Layout/BranchPanes/BranchPanes';
+import { AddressBranchesContext, setBranchHover, useBranchHover, type AddressBranchesHost } from '@/gui/Layout/BranchPanes/branchHover';
+import { branchExpression, pathOf } from '@/gui/Layout/BranchPanes/branchPath';
+import { useBranchFragment } from '@/gui/Layout/BranchPanes/useBranchFragment';
 import { createKeychainClient, type KeychainClient } from '@/gui/All.This/Cleaker/Keys/keychainClient';
-import type { KeychainKey, KeychainView as KeychainScreen } from '@/gui/All.This/Cleaker/Keys/keychainState';
-import { isServiceId } from '@/gui/All.This/Cleaker/Keys/serviceKeyVault';
+import type { KeychainKey } from '@/gui/All.This/Cleaker/Keys/keychainState';
 import Layout from '@/gui/Layout/Layout';
 import type { LeftBarElement } from '@/gui/Layout/Sidebars/LeftBar/LeftBar.types';
 import { useCleakerRootSidebar } from './cleakerNavigationComposition';
@@ -689,12 +695,12 @@ const CleakerKeysView: React.FC<DocumentPageProps> = ({ 'data-gui-node-id': node
   const [client, setClient] = useState<KeychainClient | null>(null);
   const [keys, setKeys] = useState<KeychainKey[]>([]);
   const [pendingLocalRegistrations, setPendingLocalRegistrations] = useState<PendingLocalRegistration[]>([]);
-  const [view, setView] = useState<KeychainScreen>('list');
-  const [focusedKeyId, setFocusedKeyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  // '/keychain#twitch' (from QRConnect's service icons) focuses that service's card.
-  const hashService = useLocation().hash.replace(/^#/, '').toLowerCase();
-  const focusedService = isServiceId(hashService) ? hashService : null;
+  // The rail is the root of a tree: this page draws its rail branches (Keys, Wallet) as panes side by side, and the open
+  // tree is the fragment as .me paths ('#keys.facebook,wallet.accounts.main'), remembered on this device (useBranchFragment).
+  const tree = useBranchFragment(KEYCHAIN_TREE);
+  const { branches } = tree;
+  const railCollapsed = React.useContext(RailCollapsedContext);
 
   const identityHash = ctx?.identityHash ?? null;
   const semanticNamespace = ctx?.semanticNamespace ?? null;
@@ -740,28 +746,13 @@ const CleakerKeysView: React.FC<DocumentPageProps> = ({ 'data-gui-node-id': node
     );
   }
 
-  return (
-    <Box
-      data-gui-node-id={nodeId}
-      data-gui-component={nodeComponent}
-      sx={{ p: 3, width: '100%', maxWidth: 920, mx: 'auto', boxSizing: 'border-box' }}
-    >
-      {notice && (
-        <Typography variant="body2" sx={{ color: 'warning.main', mb: 1 }}>{notice}</Typography>
-      )}
-      <Keys
-          handle={(semanticNamespace || '').split('.')[0] || ''}
+  const keysPane = (
+      <KeysBranch
           keys={keys}
           pendingLocalRegistrations={pendingLocalRegistrations}
-          view={view}
-          focusedKeyId={focusedKeyId}
           serviceKeysNamespace={semanticNamespace}
-          focusedService={focusedService}
-          focusServiceKeys={hashService === 'services'}
-          onNavigate={(next, targetId) => {
-            setView(next);
-            if (targetId !== undefined) setFocusedKeyId(targetId ?? null);
-          }}
+          path={pathOf(branches, 'keys')}
+          onPath={(p) => tree.setPath('keys', p)}
           onRequestUnlock={async (keyId, passphrase) => {
             const ok = await client.unlockKey(keyId, passphrase);
             setNotice(ok ? null : 'Wrong passphrase for that key.');
@@ -775,14 +766,12 @@ const CleakerKeysView: React.FC<DocumentPageProps> = ({ 'data-gui-node-id': node
               // eslint-disable-next-line no-console
               console.debug('[keychain] onSubmitAddKey:no-unlocked-admin-key');
               setNotice('Unlock an admin key on this device before adding a key.');
-              setView('list');
               return;
             }
             const outcome = await client.generateAndRegisterKey({ label: keyLabel, admin, passphrase, actingKeyId });
             // eslint-disable-next-line no-console
             console.debug('[keychain] onSubmitAddKey:outcome', { ok: outcome.ok, status: outcome.status, error: outcome.error });
             setNotice(outcome.ok ? null : `Registration failed (${outcome.error}) — kept locally, retry from the list.`);
-            setView('list');
             await refresh();
           }}
           onRetryRegistration={async (publicKeyRaw) => {
@@ -794,24 +783,55 @@ const CleakerKeysView: React.FC<DocumentPageProps> = ({ 'data-gui-node-id': node
             const actingKeyId = pickUnlockedAdminKeyId(targetKeyId) ?? pickUnlockedAdminKeyId();
             if (!actingKeyId) {
               setNotice('No unlocked admin key available to sign this revocation.');
-              setView('list');
               return;
             }
             const outcome = await client.revokeKey(actingKeyId, targetKeyId);
             setNotice(outcome.ok ? null : `Revoke failed (${outcome.error}).`);
-            setView('list');
             await refresh();
           }}
+          leafOnly={railCollapsed}
           onRecoverKeychain={async (recoverLabel, passphrase) => {
             const outcome = await client.recoverKeychain({ label: recoverLabel, passphrase });
             setNotice(outcome.ok ? null : `Recovery failed (${outcome.error}).`);
-            setView('list');
             await refresh();
           }}
         />
+  );
+
+  const panes: BranchPane[] = branches.map((b): BranchPane => (b.id === 'wallet' ? {
+    id: 'wallet', title: 'Wallet', icon: 'account_balance_wallet', anchor: '[data-qr-capsule-item="wallet"]',
+    expression: branchExpression(b),
+    content: <WalletBranch path={pathOf(branches, 'wallet')} onPath={(p) => tree.setPath('wallet', p)} leafOnly={railCollapsed} />,
+  } : {
+    id: 'keys', title: 'Keys', icon: 'key', anchor: '[data-qr-capsule-item="keys"]',
+    expression: branchExpression(b),
+    content: keysPane,
+  }));
+
+  return (
+    <Box
+      data-gui-node-id={nodeId}
+      data-gui-component={nodeComponent}
+      sx={{ width: '100%', boxSizing: 'border-box' }}
+    >
+      {notice && (
+        <Typography variant="body2" sx={{ color: 'warning.main', mb: 1 }}>{notice}</Typography>
+      )}
+      <BranchPanes
+        nodeId={nodeId + '.branches'}
+        panes={panes}
+        leafOnly={railCollapsed}
+        collapsed={tree.collapsed}
+        onToggleCollapse={tree.toggleCollapsed}
+        onClose={tree.close}
+        empty={<Typography variant="body2" sx={{ color: 'text.secondary', py: 2 }}>Open a branch from the rail.</Typography>}
+      />
     </Box>
   );
 };
+
+/** The keychain page's tree: its rail branches in the rail's order, its old links, and what the Keys path may hold. */
+const KEYCHAIN_TREE = { known: ['keys', 'wallet'], legacy: legacyKeysFragment, normalize: { keys: normalizeKeysPath } } as const;
 
 // The other side of the cross-origin claim redirect: a caller (e.g.
 // netget's own claim page, on a DIFFERENT origin) sends the browser here
@@ -1544,6 +1564,17 @@ const CleakerNetgetView: React.FC<DocumentPageProps & { netget: { endpoint: stri
 // unchanged.
 const GUI: React.FC<NamespaceProps> = (props) => {
   const ctx = useOptionalSeedSessionContext();
+  // A wide view (BranchPanes: the keychain's rail branches) asks the focus box for the whole width; it brings its own index.
+  const [focusWide, setFocusWide] = useState(false);
+  // …and a page that draws rail branches side by side (BranchPanes) takes over those rail items while it is shown.
+  const [railBranches, setRailBranches] = useState<RailBranchHost | null>(null);
+  // …and writes its open branches into the address as .me paths (the address is then the one trail: no pane headers)
+  const [addressBranches, setAddressBranches] = useState<AddressBranchesHost | null>(null);
+  const hoveredBranch = useBranchHover();
+  const addressBranchProps = addressBranches && addressBranches.branches.length ? {
+    branches: addressBranches.branches, onWalkBranch: addressBranches.walk,
+    hoveredBranch, onHoverBranch: setBranchHover,
+  } : {};
   const session = ctx?.session ?? null;
   const authenticated = ctx?.authenticated ?? false;
   // Same derivation QRConnect/UsersView already use for
@@ -2259,9 +2290,14 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     signout: () => { shellDispatch({ type: 'collapse' }); ctx?.logout(); },
     collapse: () => shellDispatch({ type: 'collapse' }),
   };
-  const capsuleEntries: QrCapsuleItem[] = entriesInRail
+  const capsuleEntries: QrCapsuleItem[] = (entriesInRail
     ? rootLevelItems({ siblings: qrLevel.siblings, up: qrLevel.up, idOf: siblingId, iconOf: siblingIcon, go: shellNavigate }, () => shellDispatch({ type: 'openSearch' }))
-    : [];
+    : []
+  // a page that draws rail branches (the keychain: Keys, Wallet) answers for those rail items: each one opens or
+  // closes its branch beside the others, lit while open, instead of leaving the page
+  ).map((item) => (railBranches && railBranches.ids.includes(item.id)
+    ? { ...item, active: railBranches.open.includes(item.id), onSelect: () => railBranches.toggle(item.id) }
+    : item));
   const capsuleActions: QrCapsuleItem[] = entriesInRail ? capsuleActionItems(shellActionHandlers) : [];
   const addressLevelOf = (index: number) => index < 0
     ? (ctx ? linksLevel(ctx.openLinks, ctx.selectedLinkId, ctx.selectLink, pagePlace?.origin ?? '') : null)
@@ -2293,6 +2329,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
                 levelOf={(i) => (resolvingNamespace && i < 0 ? null : addressLevelOf(i))}
                 onNavigate={addressNavigate}
                 title={positionExpressionFull}
+                {...addressBranchProps}
               />
             )}
           </TopBarPosition>,
@@ -2357,6 +2394,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         levelOf={(i) => (resolvingNamespace && i < 0 ? null : addressLevelOf(i))}
         onNavigate={addressNavigate}
         title={positionExpressionFull}
+        {...addressBranchProps}
       />
     ))
     : null);
@@ -2546,7 +2584,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         RightBar={bareLanding || barModes.right === 'off' || barsHidden ? false : { initialView: barModes.right === 'expanded' ? 'expanded' : 'rail' }}
       >
         {/* GRO-43: the leaf's children, in the margin opposite the QR's rail (outside the focus box; hidden when narrow) */}
-        {barsHidden && entriesInRail ? (
+        {barsHidden && entriesInRail && !focusWide ? (
           <ChildrenTree
             routes={leafChildren(shellRoutes, focusLeaf, { landing: isNamespaceLanding && !guiPath })}
             side={treeCorner.endsWith('left') ? 'right' : 'left'}
@@ -2586,7 +2624,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
             data-gui-focus-node={barsHidden ? (focusTree.leaf ?? '.me') : undefined}
             data-gui-focus-depth={barsHidden ? focusTree.depth : undefined}
             sx={barsHidden ? {
-              width: '100%', maxWidth: FOCUS_COLUMN, minWidth: 0,
+              width: '100%', maxWidth: focusWide ? 'none' : FOCUS_COLUMN, minWidth: 0,
               '& > *': { marginLeft: 'auto !important', marginRight: 'auto !important', paddingTop: '0 !important', marginTop: '0 !important', maxWidth: '100%', boxSizing: 'border-box' },
               // a page's own first block (the keychain's card) starts at the focus top too, not 24px under it
               '& > * > :first-of-type': { paddingTop: '0 !important', marginTop: '0 !important' },
@@ -2595,6 +2633,11 @@ const GUI: React.FC<NamespaceProps> = (props) => {
               '& [data-landing-node] > *': { alignSelf: 'center !important', justifyContent: 'center !important' },
             } : { display: 'contents' }}
           >
+        <FocusWideContext.Provider value={setFocusWide}>
+        <RailBranchContext.Provider value={setRailBranches}>
+        <AddressBranchesContext.Provider value={setAddressBranches}>
+        {/* the QR railview folded away (stage 'collapsed'): branch pages show only their walked leaves */}
+        <RailCollapsedContext.Provider value={entriesInRail && !qrCapsuleOpen && !shellExpanded}>
         <Routes>
           {/* Every page is declared by the GUI document and rendered through the
               same renderer mount(spec) uses. */}
@@ -2608,6 +2651,10 @@ const GUI: React.FC<NamespaceProps> = (props) => {
             element={<UnknownPath layers={doorLayers} location={pageOrigin} />}
           />
         </Routes>
+        </RailCollapsedContext.Provider>
+        </AddressBranchesContext.Provider>
+        </RailBranchContext.Provider>
+        </FocusWideContext.Provider>
           </Box>
         </Box>
       </Layout>

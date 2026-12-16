@@ -1005,34 +1005,27 @@ async function main() {
       check('17.5 900: no room beside the focus box, the children tree is hidden (the children stay in GUI.Address ▾)', !!r5 && !r5.visible, JSON.stringify(r5));
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.waitForTimeout(300);
-      // the leaf's content as cards; the tree as its internal navigator
+      // GRO-53: the keychain is the rail's tree: its branches (Keys, Wallet) as panes, and the focus box takes the whole width
       await page.locator('[data-gui-node-id="GUI.window.layout.children.keychain"]').click().catch(() => {});
       await until(page, () => window.location.pathname === '/keychain', null, 3000);
-      await until(page, () => document.querySelectorAll('[data-content-section]').length >= 2, null, 6000);
+      await until(page, () => !!document.querySelector('[data-branch="keys"]'), null, 6000);
       await page.waitForTimeout(400);
-      const kc = await page.evaluate((t) => ({
-        path: window.location.pathname,
-        grids: [...document.querySelectorAll('[data-content-grid]')].map((g) => ({ id: g.getAttribute('data-content-grid'), display: getComputedStyle(g).display, cols: getComputedStyle(g).gridTemplateColumns.split(' ').length })),
-        sections: [...document.querySelectorAll('[data-content-section]')].map((e) => e.getAttribute('data-content-section')),
-        entries: [...(document.querySelector(t)?.querySelectorAll('button[data-gui-node-id]') || [])].map((b) => b.getAttribute('data-gui-node-id').replace('GUI.window.layout.children.', '')),
-      }), TREE);
-      check('17.6 /keychain: the leaf\'s content is cards in a grid (service keys side by side), each card an entry of the children tree',
-        kc.path === '/keychain' && kc.grids.some((g) => g.id === 'service-keys' && g.display === 'grid' && g.cols >= 2) && kc.sections.length >= 2 && kc.sections.every((s) => kc.entries.includes(s)), JSON.stringify(kc));
+      const kc = await page.evaluate((t) => {
+        const tree = document.querySelector(t);
+        const r = tree ? tree.getBoundingClientRect() : null;
+        return {
+          path: window.location.pathname,
+          branches: document.querySelector('[data-branches]')?.getAttribute('data-branches') ?? null,
+          panes: [...document.querySelectorAll('[data-branch]')].map((e) => e.getAttribute('data-branch')),
+          menus: [...document.querySelectorAll('[data-level-menu]')].map((e) => e.getAttribute('data-level-menu')),
+          treeVisible: !!r && r.width > 0 && r.height > 0,
+        };
+      }, TREE);
+      check('17.6 /keychain: the leaf is the rail\'s tree: the Keys branch opens as a pane with its level menu under the address',
+        kc.path === '/keychain' && !!kc.branches && kc.panes.includes('keys') && kc.menus.includes('keys'), JSON.stringify(kc));
       await page.screenshot({ path: SHOTS + '/keychain-1280-qr-left.png' });
-      const lastSection = kc.sections[kc.sections.length - 1];
-      if (lastSection) {
-        await page.evaluate(() => { const s = document.querySelector('[data-gui-focus-stage]'); if (s) s.scrollTop = 0; });
-        await page.locator('[data-gui-node-id="GUI.window.layout.children.' + lastSection + '"]').hover();
-        await page.waitForTimeout(900);
-      }
-      const hf = await page.evaluate((id) => {
-        const el = document.querySelector('[data-content-section="' + id + '"]');
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return { focused: el.getAttribute('data-content-focused'), outline: getComputedStyle(el).outlineStyle, inView: r.top < window.innerHeight && r.bottom > 0 };
-      }, lastSection || '');
-      check('17.7 hovering a card\'s entry in the children tree focuses it: outlined and scrolled into view in the focus box',
-        !!hf && hf.focused === 'true' && hf.outline === 'solid' && hf.inView, JSON.stringify({ lastSection, hf }));
+      check('17.7 the branch view takes the whole focus width: the children tree steps aside (no tree over the panes)',
+        !kc.treeVisible, JSON.stringify(kc));
       await page.screenshot({ path: SHOTS + '/keychain-1280-hover-focus.png' });
       await page.mouse.move(640, 790);
       // a stage left collapsed is restored collapsed at the next sign-in (the identity's own .GUI state)

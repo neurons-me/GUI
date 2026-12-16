@@ -1,6 +1,6 @@
 /// <reference types="vitest/config" />
 // vite.config.js
-import { defineConfig } from 'vite';
+import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import react from '@vitejs/plugin-react';
 import mdx from '@mdx-js/rollup';
 import { resolve } from 'path';
@@ -19,6 +19,11 @@ const meSourceEntry = resolve(dirname, '../../../me/Typescript/dist/me.es.js');
 // Only use monorepo aliases when the local paths actually exist (local dev).
 // In CI, fall back to the published npm packages.
 const useMonorepoAliases = fs.existsSync(meSourceEntry) && fs.existsSync(cleakerSourceEntry);
+// this.wallet (packages/wallet beside this package in all.this): the Wallet branch reads its two pure data modules --
+// the default EVM networks and the public RPC list. Absent, both resolve to a null stub and the branch shows its sample.
+const thisWalletEth = resolve(dirname, '../../wallet/wallet.npm/src/types/eth');
+const hasThisWallet = fs.existsSync(resolve(thisWalletEth, 'ethereum_default_networks.js'));
+const thisWalletStub = resolve(dirname, 'src/gui/All.This/Cleaker/Wallet/thisWallet.stub.ts');
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 const isDemo = process.env.DEMO === 'true';
 const lifecycle = process.env.npm_lifecycle_event || '';
@@ -285,6 +290,8 @@ export default defineConfig({
         { find: /^cleaker$/, replacement: cleakerSourceEntry },
         { find: /^this\.me$/, replacement: meSourceEntry },
       ] : []),
+      { find: /^this\.wallet\/networks$/, replacement: hasThisWallet ? resolve(thisWalletEth, 'ethereum_default_networks.js') : thisWalletStub },
+      { find: /^this\.wallet\/rpcs$/, replacement: hasThisWallet ? resolve(thisWalletEth, 'rpcs.js') : thisWalletStub },
       { find: '@', replacement: resolve(dirname, 'src') },
     ],
     dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom']
@@ -518,6 +525,8 @@ export default defineConfig({
     },
   } : isDemo ? {
     open: true,
+    // Serve this.wallet's data modules when they sit outside this package's workspace root.
+    ...(hasThisWallet ? { fs: { allow: [searchForWorkspaceRoot(dirname), thisWalletEth] } } : {}),
     // CleakerNetgetAdminSignView's /admin-session/challenge and
     // /admin-session/verify calls target `allowedReturnOrigin` --
     // which MUST equal returnTo's own origin (this vite instance, the

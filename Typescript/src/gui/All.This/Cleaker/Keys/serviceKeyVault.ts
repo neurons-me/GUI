@@ -43,10 +43,13 @@ export interface ServiceDef {
   path: string;
   /** Not offered by "+" any more (Meta now comes from Connect with Facebook); a saved one stays readable as before. */
   legacy?: boolean;
+  /** What kind of key it is ('social', 'payments', 'ai', 'dev', 'messaging'): a property of the key (keys.<id>.tag),
+   *  never a level of its address. The UI's groups are computed by filtering the keys by it (serviceGroups.ts). */
+  tag?: string;
 }
 
 export const SERVICE_DEFINITIONS: readonly ServiceDef[] = [
-  { id: 'twitch', name: 'Twitch', path: 'twitch', fields: [
+  { id: 'twitch', name: 'Twitch', tag: 'social', path: 'twitch', fields: [
     { id: 'clientId', label: 'Client ID', secret: true },
     { id: 'clientSecret', label: 'Client Secret', secret: true },
     { id: 'channel', label: 'Channel', secret: false },
@@ -54,29 +57,29 @@ export const SERVICE_DEFINITIONS: readonly ServiceDef[] = [
     { id: 'obsPort', label: 'Port', secret: false, group: 'OBS WebSocket (optional)', defaultValue: OBS_DEFAULTS.port },
     { id: 'obsPassword', label: 'Password', secret: true, group: 'OBS WebSocket (optional)' },
   ] },
-  { id: 'paypal', name: 'PayPal Sandbox', tooltip: 'Sandbox', path: 'paypal.sandbox', fields: [
+  { id: 'paypal', name: 'PayPal Sandbox', tag: 'payments', tooltip: 'Sandbox', path: 'paypal.sandbox', fields: [
     { id: 'clientId', label: 'Client ID', secret: true },
     { id: 'clientSecret', label: 'Client Secret', secret: true },
   ] },
-  { id: 'paypalLive', name: 'PayPal Live', tooltip: 'Live', path: 'paypal.live', fields: [
+  { id: 'paypalLive', name: 'PayPal Live', tag: 'payments', tooltip: 'Live', path: 'paypal.live', fields: [
     { id: 'clientId', label: 'Client ID', secret: true },
     { id: 'clientSecret', label: 'Client Secret', secret: true },
   ] },
-  { id: 'facebook', name: 'Facebook', path: 'meta.facebook', legacy: true, fields: [
+  { id: 'facebook', name: 'Facebook', tag: 'social', path: 'meta.facebook', legacy: true, fields: [
     { id: 'appId', label: 'App ID', secret: true },
     { id: 'appSecret', label: 'App Secret', secret: true },
     { id: 'pageAccessToken', label: 'Page access token (optional)', secret: true },
   ] },
-  { id: 'instagram', name: 'Instagram', path: 'meta.instagram', legacy: true, fields: [
+  { id: 'instagram', name: 'Instagram', tag: 'social', path: 'meta.instagram', legacy: true, fields: [
     { id: 'appId', label: 'App ID', secret: true },
     { id: 'appSecret', label: 'App Secret', secret: true },
   ] },
-  { id: 'threads', name: 'Threads', path: 'meta.threads', legacy: true, fields: [
+  { id: 'threads', name: 'Threads', tag: 'social', path: 'meta.threads', legacy: true, fields: [
     { id: 'appId', label: 'App ID', secret: true },
     { id: 'appSecret', label: 'App Secret', secret: true },
   ] },
   // The Meta App comes from Meta's own connect, so App ID / Secret are no longer asked here (kept for old saves).
-  { id: 'whatsapp', name: 'WhatsApp', tooltip: 'WhatsApp (Cloud API)', path: 'meta.whatsapp', fields: [
+  { id: 'whatsapp', name: 'WhatsApp', tag: 'messaging', tooltip: 'WhatsApp (Cloud API)', path: 'meta.whatsapp', fields: [
     { id: 'appId', label: 'App ID', secret: true, legacy: true },
     { id: 'appSecret', label: 'App Secret', secret: true, legacy: true },
     { id: 'phoneNumberId', label: 'Phone number ID', secret: true },
@@ -84,34 +87,34 @@ export const SERVICE_DEFINITIONS: readonly ServiceDef[] = [
     { id: 'accessToken', label: 'Access token', secret: true },
   ] },
   // The single "Meta" API key saved before the tree had levels: now Meta's Graph API leaf (same slot).
-  { id: 'meta', name: 'Meta Graph API', tooltip: 'Graph API', path: 'meta.graph', legacy: true, fields: [
+  { id: 'meta', name: 'Meta Graph API', tag: 'social', tooltip: 'Graph API', path: 'meta.graph', legacy: true, fields: [
     { id: 'apiKey', label: 'API key', secret: true },
   ] },
-  { id: 'google', name: 'Google Workspace', tooltip: 'Workspace', path: 'google.workspace', fields: [
+  { id: 'google', name: 'Google Workspace', tag: 'dev', tooltip: 'Workspace', path: 'google.workspace', fields: [
     { id: 'clientId', label: 'OAuth Client ID', secret: true },
     { id: 'clientSecret', label: 'OAuth Client Secret', secret: true },
     { id: 'apiKey', label: 'API key (optional)', secret: true },
   ] },
   // One key covers ChatGPT API use and Codex (Codex uses the OpenAI key).
-  { id: 'openai', name: 'OpenAI · ChatGPT / Codex', tooltip: 'OpenAI (ChatGPT, Codex)', path: 'dev.openai', fields: [
+  { id: 'openai', name: 'OpenAI · ChatGPT / Codex', tag: 'ai', tooltip: 'OpenAI (ChatGPT, Codex)', path: 'dev.openai', fields: [
     { id: 'apiKey', label: 'API key', secret: true },
     { id: 'organization', label: 'Organization ID (optional)', secret: true },
     { id: 'project', label: 'Project ID (optional)', secret: true },
   ] },
-  { id: 'linkedin', name: 'LinkedIn', path: 'linkedin', fields: [
+  { id: 'linkedin', name: 'LinkedIn', tag: 'social', path: 'linkedin', fields: [
     { id: 'clientId', label: 'Client ID', secret: true },
     { id: 'clientSecret', label: 'Client Secret', secret: true },
   ] },
-  { id: 'grok', name: 'xAI · Grok', path: 'dev.xai', fields: [
+  { id: 'grok', name: 'xAI · Grok', tag: 'ai', path: 'dev.xai', fields: [
     { id: 'apiKey', label: 'API key', secret: true },
   ] },
-  { id: 'github', name: 'GitHub', path: 'dev.github', fields: [
+  { id: 'github', name: 'GitHub', tag: 'dev', path: 'dev.github', fields: [
     { id: 'token', label: 'Personal access token', secret: true },
   ] },
-  { id: 'npm', name: 'npm', path: 'dev.npm', fields: [
+  { id: 'npm', name: 'npm', tag: 'dev', path: 'dev.npm', fields: [
     { id: 'token', label: 'Access token', secret: true },
   ] },
-  { id: 'sms', name: 'SMS · Twilio', tooltip: 'Twilio', path: 'sms.twilio', fields: [
+  { id: 'sms', name: 'SMS · Twilio', tag: 'messaging', tooltip: 'Twilio', path: 'sms.twilio', fields: [
     { id: 'accountSid', label: 'Account SID', secret: true },
     { id: 'authToken', label: 'Auth token', secret: true },
     { id: 'fromNumber', label: 'From number', secret: false },
