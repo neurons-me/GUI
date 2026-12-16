@@ -1,14 +1,13 @@
 // thisWalletTree.ts — the Wallet branch's tree from this.wallet (neurons-me/.wallet, wallet.npm): its wallet types (the
 // handlers its Wallet façade can create) and default EVM networks; under each network, the accounts that are MINE — BIP44
-// accounts of the wallet's own phrase (bip44Accounts.ts), TESTNETS ONLY for now — and the addresses I only WATCH (any network).
+// accounts of the wallet's own phrase (derived by this.wallet/eth), TESTNETS ONLY for now — and the addresses I only WATCH (any network).
 //   wallet.ethereum.sepolia.0            account #0, m/44'/60'/0'/0/0
 //   wallet.ethereum.mainnet.0xd8dA…6045  a watched address (no key; read-only)
-// Read-only: a balance is one eth_getBalance, through Sui's wallet.crate proxy first, then this.wallet's public RPCs as the
-// labelled fallback.
-// Pure (no React, no fetch): the branch passes networks, accounts and balances in.
+// Display only: networks, accounts, derivation, RPC order and testnet rules come from this.wallet/eth; the branch passes
+// them in (no React, no fetch, no runtime import of this.wallet here).
 import { childId } from '../../../Layout/BranchPanes/branchPath';
 import type { WalletNode } from './walletSample';
-import type { DerivedAccount } from './bip44Accounts';
+import type { DerivedAccount, RpcRoute } from 'this.wallet/eth';
 
 /** One network entry as this.wallet's ethereum handler reads it (src/types/eth/ethereum_default_networks.js). */
 export interface EvmNetwork {
@@ -25,18 +24,11 @@ export interface EvmNetwork {
 export type EvmNetworks = Record<string, EvmNetwork>;
 /** An address watched on a network (no key: this view never signs). */
 export interface WatchedAccount { address: string; label: string }
-/** proxy: Sui's wallet.crate; public: a public RPC (this.wallet's list) — the fallback behind the proxy. */
-export type RpcRoute = 'proxy' | 'public';
-export interface RpcCandidate { url: string; route: RpcRoute }
 export type BalanceState = { state: 'reading' } | { state: 'ok'; value: string; rpc: string; route: RpcRoute } | { state: 'error'; message: string };
 
-/** Sepolia is not in this.wallet's defaultNetworks (it still lists retired Goerli): the prototype adds it, and it is the default. */
-export const SEPOLIA: EvmNetwork = { chainId: 11155111, name: 'Sepolia Testnet', rpcUrl: 'https://ethereum-sepolia.publicnode.com', explorer: 'https://sepolia.etherscan.io', symbol: 'SepoliaETH', testnet: true };
-export const SEPOLIA_RPCS: readonly string[] = ['https://ethereum-sepolia.publicnode.com'];
-const TESTNET_CHAIN_IDS: readonly number[] = [5, 97, 17000, 11155111, 80002, 421614];
-export const isTestnet = (cfg: EvmNetwork): boolean => cfg.testnet ?? TESTNET_CHAIN_IDS.includes(cfg.chainId ?? -1);
-/** this.wallet's networks with Sepolia first (the default). */
-export const withSepolia = (networks: EvmNetworks): EvmNetworks => ({ sepolia: SEPOLIA, ...networks });
+/** Which networks may hold my accounts (testnet only for now): this.wallet's isTestnet, passed in by the branch. */
+export type TestnetRule = (cfg: EvmNetwork) => boolean;
+const flaggedTestnet: TestnetRule = (cfg) => cfg.testnet === true;
 
 /** this.wallet's handler types (wallet.npm src/wallet.js createHandler); only ethereum is implemented there today. */
 export const WALLET_TYPES = [
@@ -66,26 +58,11 @@ export function formatWei(hex: string, digits = 4): string {
   return whole.toString() + (frac ? '.' + frac : '');
 }
 
-/** this.wallet's proxyBase rule (ethereum.js _getRpcUrl): the proxy's /rpc with ?chain=<network>. */
-export function proxyUrl(proxyBase: string, network: string): string {
-  return proxyBase + (proxyBase.includes('?') ? '&' : '?') + 'chain=' + encodeURIComponent(network);
-}
-
-/** The RPCs to try, in order: the wallet.crate proxy (when configured), then — as the explicit fallback — the network's own
- *  rpcUrl and this.wallet's public list, never a URL that still needs a key filled in. */
-export function rpcCandidates(network: string, cfg: EvmNetwork, publicRpcs?: Readonly<Record<string, readonly string[]>> | null, proxyBase?: string | null): RpcCandidate[] {
-  const proxy = cfg.proxyBase || proxyBase;
-  const out: RpcCandidate[] = proxy ? [{ url: proxyUrl(proxy, network), route: 'proxy' }] : [];
-  for (const url of [cfg.rpcUrl, ...(publicRpcs?.[network] ?? [])]) {
-    if (url && !url.includes('{') && !out.some((c) => c.url === url)) out.push({ url, route: 'public' });
-  }
-  return out;
-}
-
-/** Where a balance was read from, for a row: "wallet.crate proxy · 127.0.0.1:7878", or "public RPC (fallback) · host". */
+/** Where a balance was read from, for a row: "wallet.crate proxy · 127.0.0.1:7878", "network RPC (fallback) · host" or
+ *  "public RPC (fallback) · host". */
 export function rpcLabel(rpc: string, route: RpcRoute): string {
   const host = new URL(rpc).host;
-  return route === 'proxy' ? 'wallet.crate proxy · ' + host : 'public RPC (fallback) · ' + host;
+  return route === 'proxy' ? 'wallet.crate proxy · ' + host : (route === 'network' ? 'network RPC' : 'public RPC') + ' (fallback) · ' + host;
 }
 
 const balanceLine = (b: BalanceState | undefined, symbol: string): string =>
@@ -112,6 +89,7 @@ export function thisWalletTree(
   accounts: Readonly<Record<string, readonly WatchedAccount[]>>,
   balances: Readonly<Record<string, BalanceState>>,
   derived: readonly DerivedAccount[] = [],
+  isTestnet: TestnetRule = flaggedTestnet,
 ): WalletNode {
   const netKeys = Object.keys(networks);
   return {

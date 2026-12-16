@@ -8,24 +8,24 @@
 //   + Add   wallet.ethereum: a network (this.wallet's addNetwork) · a testnet: the next account, or watch an address ·
 //           a mainnet: watch an address. Each level declares that in `accepts`.
 //   ⋯       Hide this account (out of view; its index is never reissued) · Hidden accounts (show one again).
-// Balances are read-only eth_getBalance calls: Sui's wallet.crate proxy first (VITE_THIS_WALLET_PROXY, e.g.
-// http://127.0.0.1:7878/rpc), then this.wallet's public RPCs, labelled as the fallback. Nothing signs, nothing sends.
+// Balances are read-only eth_getBalance calls in this.wallet's RPC order: Sui's wallet.crate proxy first (VITE_THIS_WALLET_PROXY,
+// e.g. http://127.0.0.1:7878/rpc), then the network's RPC and the public RPCs, labelled as the fallback. Nothing signs, nothing sends.
 // PROTOTYPE: the phrase is a DEMO phrase generated in memory when the branch mounts, never displayed, never stored. When
 // this.wallet is not beside this package (the alias resolves to thisWallet.stub.ts), the branch shows its sample tree.
 import * as React from 'react';
-import { defaultNetworks } from 'this.wallet/networks';
-import { RPCS } from 'this.wallet/rpcs';
+import {
+  DEFAULT_TESTNET, GAP_LIMIT, RPCS, bip44Path, defaultNetworks, deriveAccounts, gapWarning, generateMnemonic, hideIndex, initialIndexState,
+  isTestnet, longestGap, nextAccount, rpcCandidates, showIndex, visibleIndexes, type EthIndexState, type RpcCandidate,
+} from 'this.wallet/eth';
 import { Box, Typography } from '@/gui/Atoms';
 import BranchLevel, { NewChildForm, type BranchAdapter, type ChildSpec, type LevelAction, type LevelNode } from '@/gui/Layout/BranchPanes/BranchLevel';
 import { WALLET_SAMPLE, addWalletChild, newChildIsData, walletNodeAt, type WalletNode } from './walletSample';
 import {
-  DEMO_ACCOUNT, PHRASE_NOTE, SEPOLIA_RPCS, addNetwork, balanceKey, formatWei, isEvmAddress, isTestnet, rpcCandidates, thisWalletTree, withSepolia,
-  type BalanceState, type EvmNetwork, type EvmNetworks, type RpcCandidate, type WatchedAccount,
+  DEMO_ACCOUNT, PHRASE_NOTE, addNetwork, balanceKey, formatWei, isEvmAddress, thisWalletTree,
+  type BalanceState, type EvmNetwork, type EvmNetworks, type WatchedAccount,
 } from './thisWalletTree';
-import { GAP_LIMIT, bip44Path, deriveAccounts, gapWarning, generateWalletMnemonic, hideIndex, longestGap, nextAccount, reshowIndex, visibleIndexes, type EthIndexState } from './bip44Accounts';
 
 const PROXY = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_THIS_WALLET_PROXY || null;
-const PUBLIC_RPCS: Readonly<Record<string, readonly string[]>> = { ...(RPCS ?? {}), sepolia: SEPOLIA_RPCS };
 
 const asLevelNode = (n: WalletNode): LevelNode => ({
   id: n.id, label: n.label, icon: n.icon ?? 'circle', status: n.status, tone: n.tone, group: n.group, kind: n.children ? 'branch' : 'row',
@@ -57,15 +57,15 @@ const chip = (t: any, tone: 'warn' | 'ok') => ({ display: 'inline-block', px: 0.
   border: '1px solid ' + (tone === 'warn' ? t.palette.warning.main : t.palette.divider), color: tone === 'warn' ? t.palette.warning.main : t.palette.text.secondary });
 
 function ThisWalletBranch({ path, onPath, leafOnly = false, networks0 }: { path: string[]; onPath: (path: string[]) => void; leafOnly?: boolean; networks0: Record<string, EvmNetwork> }) {
-  const [phrase] = React.useState(generateWalletMnemonic); // DEMO phrase: memory only, never shown
-  const [index, setIndex] = React.useState<EthIndexState>({ next: 1, hidden: [] });
-  const [networks, setNetworks] = React.useState<EvmNetworks>(() => withSepolia(networks0));
+  const [phrase] = React.useState(() => generateMnemonic()); // DEMO phrase: memory only, never shown
+  const [index, setIndex] = React.useState<EthIndexState>(initialIndexState);
+  const [networks, setNetworks] = React.useState<EvmNetworks>(() => (networks0[DEFAULT_TESTNET] ? { [DEFAULT_TESTNET]: networks0[DEFAULT_TESTNET], ...networks0 } : { ...networks0 }));
   const [accounts, setAccounts] = React.useState<Record<string, WatchedAccount[]>>({ mainnet: [DEMO_ACCOUNT] });
   const [balances, setBalances] = React.useState<Record<string, BalanceState>>({});
 
   const visible = visibleIndexes(index);
   const derived = React.useMemo(() => deriveAccounts(phrase, visible), [phrase, visible.join()]);
-  const root = React.useMemo(() => thisWalletTree(networks, accounts, balances, derived), [networks, accounts, balances, derived]);
+  const root = React.useMemo(() => thisWalletTree(networks, accounts, balances, derived, isTestnet), [networks, accounts, balances, derived]);
 
   // Read the balance of each account shown on the open network (once per address; read-only).
   const [type, net, sel] = path;
@@ -77,7 +77,7 @@ function ThisWalletBranch({ path, onPath, leafOnly = false, networks0 }: { path:
       const key = balanceKey(net, address);
       if (balances[key]) continue;
       setBalances((b) => ({ ...b, [key]: { state: 'reading' } }));
-      void readBalance(rpcCandidates(net, netCfg, PUBLIC_RPCS, PROXY), address).then((r) => setBalances((b) => ({ ...b, [key]: r })));
+      void readBalance(rpcCandidates(net, netCfg, { proxyBase: PROXY, publicRpcs: RPCS }), address).then((r) => setBalances((b) => ({ ...b, [key]: r })));
     }
   }, [netCfg, net, shown.join(), balances]);
 
@@ -114,7 +114,7 @@ function ThisWalletBranch({ path, onPath, leafOnly = false, networks0 }: { path:
       <Box data-hidden-accounts="" sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         <Typography variant="caption" sx={caption}>Showing one again brings back the same address, with its public history.</Typography>
         {index.hidden.map((i) => (
-          <Box key={i} component="button" type="button" sx={(t) => btn(t)} onClick={() => { setIndex((s) => reshowIndex(s, i)); close(); }}>
+          <Box key={i} component="button" type="button" sx={(t) => btn(t)} onClick={() => { setIndex((s) => showIndex(s, i)); close(); }}>
             Show account #{i} again
           </Box>
         ))}

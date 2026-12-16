@@ -9,8 +9,7 @@ import { getBranchHover, setBranchHover, subscribeBranchHover } from '../src/gui
 import { trunkRoutes } from '../src/gui/Layout/BranchPanes/trunk';
 import { DEFAULT_STAGE_THRESHOLDS, nextSiblingStage } from '../src/gui/Layout/BranchPanes/siblingStage';
 import { SERVICE_DEFINITIONS } from '../src/gui/All.This/Cleaker/Keys/serviceKeyVault';
-import { DEMO_ACCOUNT, MINE, WATCHING, addNetwork, balanceKey, formatWei, isEvmAddress, isTestnet, proxyUrl, rpcCandidates, rpcLabel, thisWalletTree, withSepolia } from '../src/gui/All.This/Cleaker/Wallet/thisWalletTree';
-import { BIP44_ACCOUNT_PATH, GAP_LIMIT, bip44Path, deriveAccount, deriveAccounts, gapWarning, generateWalletMnemonic, hideIndex, isValidMnemonic, longestGap, nextAccount, reshowIndex, visibleIndexes } from '../src/gui/All.This/Cleaker/Wallet/bip44Accounts';
+import { DEMO_ACCOUNT, MINE, WATCHING, addNetwork, balanceKey, formatWei, isEvmAddress, rpcLabel, thisWalletTree } from '../src/gui/All.This/Cleaker/Wallet/thisWalletTree';
 import { addTarget, childId, groupNodes, resolveWalk, type LevelNodeBase } from '../src/gui/Layout/BranchPanes/branchPath';
 
 let n = 0;
@@ -188,51 +187,17 @@ eq(walletNodeAt(read1, ['ethereum', 'mainnet', DEMO_ACCOUNT.address, 'rpc'])?.st
 eq(formatWei('0x52b0a7710dc57172'), '5.9584', 'wei → ETH, 4 decimals at most, trailing zeros dropped');
 eq(formatWei('0x0'), '0', 'zero');
 eq(formatWei('0xde0b6b3a7640000'), '1', 'one ether');
-eq(rpcCandidates('mainnet', NETS.mainnet, PUBLIC), [{ url: 'https://rpc.ankr.com/eth', route: 'public' }, { url: 'https://ethereum.publicnode.com', route: 'public' }], "no proxy: its own rpcUrl, then this.wallet's public list, without key templates — all public");
-eq(rpcCandidates('infuraMainnet', NETS.infuraMainnet, PUBLIC), [], 'a key-only network has nothing to read from');
 eq([isEvmAddress(DEMO_ACCOUNT.address), isEvmAddress('0x123'), isEvmAddress('vitalik.eth')], [true, false, false], 'only a 0x + 40 hex address can be watched');
 const an = addNetwork(NETS, 'Sepolia', 'https://ethereum-sepolia.publicnode.com');
 eq([an.id, an.networks.sepolia?.rpcUrl, Object.keys(NETS).length], ['sepolia', 'https://ethereum-sepolia.publicnode.com', 3], '+ Add under wallet.ethereum: a network (addNetwork), the old map untouched');
 
-// the wallet's own BIP39 phrase, standard BIP44 accounts (bip44Accounts.ts, ethers v6): same phrase, same addresses as MetaMask
-const ABANDON = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
-const ZOO24 = 'zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote';
-eq(BIP44_ACCOUNT_PATH + '/0', "m/44'/60'/0'/0/0", "standard Ethereum path m/44'/60'/0'/0/i");
-eq(bip44Path(2), "m/44'/60'/0'/0/2", 'path of index 2');
-eq(deriveAccount(ABANDON, 0).address, '0x9858EfFD232B4033E47d90003D41EC34EcaEda94', "BIP39 test mnemonic at m/44'/60'/0'/0/0: the known vector (the same one MetaMask shows)");
-const abandon3 = deriveAccounts(ABANDON, [0, 1, 2]);
-eq(abandon3.map((d) => d.address), ['0x9858EfFD232B4033E47d90003D41EC34EcaEda94', '0x6Fac4D18c912343BF86fa7049364Dd4E424Ab9C0', '0xb6716976A3ebe8D39aCEB04372f22Ff8e6802D7A'], 'indices 1 and 2 match the library output (ethers HDNodeWallet.fromPhrase at m/44\'/60\'/0\'/0/i)');
-eq(abandon3.map((d) => d.path), ["m/44'/60'/0'/0/0", "m/44'/60'/0'/0/1", "m/44'/60'/0'/0/2"], 'each account carries its BIP44 path');
-eq(Object.keys(abandon3[0]).sort(), ['address', 'index', 'path'], 'no private key leaves the derivation: { index, path, address } only');
-const phrase24 = generateWalletMnemonic();
-eq([phrase24.split(' ').length, isValidMnemonic(phrase24), isValidMnemonic(ABANDON), isValidMnemonic(phrase24.replace(/^\w+/, 'zzzz'))], [24, true, true, false], 'a new phrase is 24 valid words; a changed word is rejected');
-eq(generateWalletMnemonic() !== phrase24, true, 'each phrase is random, not derived from anything');
-eq(generateWalletMnemonic(12).split(' ').length, 12, 'a 12-word phrase is also available');
-eq(deriveAccounts(phrase24, [0, 5]), deriveAccounts(phrase24, [0, 5]), '24 words: the same phrase gives the same addresses, always (recoverable from the phrase alone)');
-eq(deriveAccount(phrase24, 5).address, deriveAccounts(phrase24, [3, 5])[1].address, 'an index does not depend on which others were derived');
-eq(deriveAccount(phrase24, 0).address !== deriveAccount(generateWalletMnemonic(), 0).address, true, 'another phrase: another address');
-const zoo = deriveAccount(ZOO24, 0);
-eq([isValidMnemonic(ZOO24), /^0x[0-9a-fA-F]{40}$/.test(zoo.address), zoo.address], [true, true, deriveAccount(ZOO24, 0).address], 'a known 24-word phrase (the BIP39 all-zoo vector) derives a valid, stable address');
-let ix = { next: 1, hidden: [] as number[] };
-ix = nextAccount(ix).state; ix = nextAccount(ix).state;
-eq(visibleIndexes(ix), [0, 1, 2], '+ Add: the next index');
-ix = hideIndex(ix, 1);
-eq([visibleIndexes(ix), nextAccount(ix).index], [[0, 2], 3], 'hide = out of view; the hidden index is never reissued');
-eq(visibleIndexes(reshowIndex(ix, 1)), [0, 1, 2], 'recycle = show the same index again');
-// the BIP44 gap limit: 20 consecutive hidden or unused indexes and a standard wallet recovering the phrase may stop scanning
-eq(GAP_LIMIT, 20, 'BIP44 gap limit');
-const many = (n: number, hidden: number[] = []) => ({ next: n, hidden });
-eq([longestGap(many(19), new Set()), gapWarning(many(19), new Set())], [19, false], '19 unused in a row: fine');
-eq([longestGap(many(20), new Set()), gapWarning(many(20), new Set())], [20, true], '20 unused in a row: warn');
-eq(gapWarning(many(20), new Set([0])), false, 'index 0 used: the run after it is 19');
-eq(gapWarning(many(21), new Set([0])), true, '…and 20 after it warns');
-eq(gapWarning(many(25, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]), new Set([20, 21, 22, 23, 24])), true, 'hidden indexes count as a gap even when the later ones are used');
-eq(gapWarning(many(30), new Set([5, 10, 15, 20, 25])), false, 'used accounts keep the runs short');
-const d01 = deriveAccounts(ABANDON, [0, 1]);
-const NETS2 = withSepolia(NETS);
+// my accounts as this.wallet/eth derives them (its own tests cover the derivation: tests/eth.test.mjs); here only how they show
+const d01 = [
+  { index: 0, path: "m/44'/60'/0'/0/0", address: '0x9858EfFD232B4033E47d90003D41EC34EcaEda94' },
+  { index: 1, path: "m/44'/60'/0'/0/1", address: '0x6Fac4D18c912343BF86fa7049364Dd4E424Ab9C0' },
+];
+const NETS2 = { sepolia: { chainId: 11155111, name: 'Sepolia Testnet', rpcUrl: 'https://ethereum-sepolia.publicnode.com', symbol: 'SepoliaETH', testnet: true }, ...NETS };
 const tm = thisWalletTree(NETS2, { mainnet: [DEMO_ACCOUNT], sepolia: [DEMO_ACCOUNT] }, {}, d01);
-eq(Object.keys(NETS2)[0], 'sepolia', 'Sepolia is the default (first) network');
-eq([isTestnet(NETS2.sepolia), isTestnet(NETS2.mainnet), isTestnet(NETS2.bnb), isTestnet({ name: 'BNB Testnet', chainId: 97 })], [true, false, false, true], 'testnets are told apart (chainId or flag)');
 eq(walletNodeAt(tm, ['ethereum', 'sepolia'])?.children?.map((c) => [c.id, c.group]), [['0', MINE], ['1', MINE], [DEMO_ACCOUNT.address, WATCHING]], 'on a testnet: my BIP44 accounts, then the watched ones');
 eq(walletNodeAt(tm, ['ethereum', 'mainnet'])?.children?.map((c) => c.id), [DEMO_ACCOUNT.address], 'on a mainnet: watched addresses only — no keys, no real funds');
 eq(walletNodeAt(tm, ['ethereum', 'mainnet'])?.status?.includes('watch only'), true, 'a mainnet says watch only');
@@ -240,12 +205,10 @@ eq(walletNodeAt(tm, ['ethereum', 'sepolia'])?.status?.includes('testnet'), true,
 eq(walletNodeAt(tm, ['ethereum', 'sepolia', '1', 'key'])?.status, "m/44'/60'/0'/0/1 · guardada cifrada en .me (stub)", 'its key row: the BIP44 path, and that .me keeps the phrase');
 eq(walletNodeAt(tm, ['ethereum', 'sepolia', '1', 'address'])?.status, d01[1].address.slice(0, 6) + '…' + d01[1].address.slice(-4), 'its address row');
 eq(walletNodeAt(tm, ['ethereum', 'mainnet', DEMO_ACCOUNT.address, 'key'])?.status, 'none — watching only', 'a watched address has no key');
-eq(proxyUrl('http://127.0.0.1:7878/rpc', 'mainnet'), 'http://127.0.0.1:7878/rpc?chain=mainnet', "this.wallet's proxyBase rule: /rpc?chain=<network>");
-const viaProxy = rpcCandidates('mainnet', NETS.mainnet, PUBLIC, 'http://127.0.0.1:7878/rpc');
-eq(viaProxy[0], { url: 'http://127.0.0.1:7878/rpc?chain=mainnet', route: 'proxy' }, 'the wallet.crate proxy is tried first');
-eq(viaProxy.slice(1).every((c) => c.route === 'public'), true, 'the public RPCs follow, as the fallback');
 eq(rpcLabel('http://127.0.0.1:7878/rpc?chain=mainnet', 'proxy'), 'wallet.crate proxy · 127.0.0.1:7878', 'the proxy is named as such');
 eq(rpcLabel('https://ethereum.publicnode.com', 'public'), 'public RPC (fallback) · ethereum.publicnode.com', 'a public RPC is labelled as the fallback');
+eq(rpcLabel('https://rpc.ankr.com/eth', 'network'), 'network RPC (fallback) · rpc.ankr.com', "the network's own RPC is labelled as a fallback too");
+eq(walletNodeAt(thisWalletTree(NETS2, {}, {}, d01, () => false), ['ethereum', 'sepolia'])?.children, [], "the testnet rule is this.wallet's (passed in): no testnet, no accounts of mine");
 
 eq(parseBranches('', { ...opts, fallback: [{ id: 'keys', path: ['add'] }], normalize: { keys: normalizeKeysPath } }), [{ id: 'keys', path: [] }], 'a remembered old walk (keys.add) is normalized too');
 

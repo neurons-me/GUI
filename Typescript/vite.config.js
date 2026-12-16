@@ -19,10 +19,11 @@ const meSourceEntry = resolve(dirname, '../../../me/Typescript/dist/me.es.js');
 // Only use monorepo aliases when the local paths actually exist (local dev).
 // In CI, fall back to the published npm packages.
 const useMonorepoAliases = fs.existsSync(meSourceEntry) && fs.existsSync(cleakerSourceEntry);
-// this.wallet (packages/wallet beside this package in all.this): the Wallet branch reads its two pure data modules --
-// the default EVM networks and the public RPC list. Absent, both resolve to a null stub and the branch shows its sample.
+// this.wallet (packages/wallet beside this package in all.this): the Wallet branch reads this.wallet/eth -- networks, RPC
+// resolver, BIP44 accounts and index state. Absent (or an older this.wallet without eth/index.js), it resolves to a stub and
+// the branch shows its sample tree. Its 'ethers' import is deduped to this package's own copy.
 const thisWalletEth = resolve(dirname, '../../wallet/wallet.npm/src/types/eth');
-const hasThisWallet = fs.existsSync(resolve(thisWalletEth, 'ethereum_default_networks.js'));
+const hasThisWallet = fs.existsSync(resolve(thisWalletEth, 'index.js'));
 const thisWalletStub = resolve(dirname, 'src/gui/All.This/Cleaker/Wallet/thisWallet.stub.ts');
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 const isDemo = process.env.DEMO === 'true';
@@ -290,11 +291,10 @@ export default defineConfig({
         { find: /^cleaker$/, replacement: cleakerSourceEntry },
         { find: /^this\.me$/, replacement: meSourceEntry },
       ] : []),
-      { find: /^this\.wallet\/networks$/, replacement: hasThisWallet ? resolve(thisWalletEth, 'ethereum_default_networks.js') : thisWalletStub },
-      { find: /^this\.wallet\/rpcs$/, replacement: hasThisWallet ? resolve(thisWalletEth, 'rpcs.js') : thisWalletStub },
+      { find: /^this\.wallet\/eth$/, replacement: hasThisWallet ? resolve(thisWalletEth, 'index.js') : thisWalletStub },
       { find: '@', replacement: resolve(dirname, 'src') },
     ],
-    dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom']
+    dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom', 'ethers']
   },
   build: isDemo ? undefined : {
     emptyOutDir: !isUMD,
@@ -525,7 +525,7 @@ export default defineConfig({
     },
   } : isDemo ? {
     open: true,
-    // Serve this.wallet's data modules when they sit outside this package's workspace root.
+    // Serve this.wallet/eth when it sits outside this package's workspace root.
     ...(hasThisWallet ? { fs: { allow: [searchForWorkspaceRoot(dirname), thisWalletEth] } } : {}),
     // CleakerNetgetAdminSignView's /admin-session/challenge and
     // /admin-session/verify calls target `allowedReturnOrigin` --
