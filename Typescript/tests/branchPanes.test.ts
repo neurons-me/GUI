@@ -81,7 +81,7 @@ const both = toggleBranch(keysOnly, 'wallet', known);
 eq(both, [{ id: 'keys', path: ['twitch'] }, { id: 'wallet', path: [] }], 'opening Wallet keeps Keys (and its open panel)');
 eq(toggleBranch([{ id: 'wallet', path: [] }], 'keys', known).map((b) => b.id), ['keys', 'wallet'], 'opened in the rail\'s order');
 eq(toggleBranch(both, 'wallet', known), keysOnly, 'Wallet again folds it back');
-eq(toggleBranch(keysOnly, 'keys', known), keysOnly, 'the last open branch stays');
+eq(toggleBranch(keysOnly, 'keys', known), [], 'the last open branch closes too (the page folds back to the icons)');
 eq(toggleBranch(keysOnly, 'wallet', known, { wallet: ['accounts', 'main'] }), [{ id: 'keys', path: ['twitch'] }, { id: 'wallet', path: ['accounts', 'main'] }], 'reopened walked as it was left');
 eq(rememberWalks({ wallet: ['accounts'] }, keysOnly), { wallet: ['accounts'], keys: ['twitch'] }, 'a closed branch keeps its last walk');
 eq(rememberWalks({ keys: ['grok'] }, [{ id: 'keys', path: [] }]), { keys: [] }, 'walking back up is remembered too');

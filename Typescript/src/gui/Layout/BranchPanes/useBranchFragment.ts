@@ -12,7 +12,11 @@ import { readStored, WALKED_KEY, writeStored } from './branchKept';
 export { branchPageHref } from './branchKept';
 import { closeBranch, focusBranchNode, parseBranches, parseView, viewHash, rememberWalks, setBranchPath, settleFocus, toggleBranch, toggleBranchNode, walksOf, type OpenBranch, type ParseOptions, type ViewState } from './branchPath';
 
-export function useBranchFragment({ known, legacy, normalize, tones }: Pick<ParseOptions, 'known' | 'legacy' | 'normalize'> & { tones?: Readonly<Record<string, BranchTone>> }) {
+export function useBranchFragment({ known, legacy, normalize, tones, emptyTo = '/' }: Pick<ParseOptions, 'known' | 'legacy' | 'normalize'> & {
+  tones?: Readonly<Record<string, BranchTone>>;
+  /** Where the page folds back to when its last branch closes (the namespace's first row of icons). */
+  emptyTo?: string;
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const walkedKey = WALKED_KEY + location.pathname;
@@ -29,10 +33,17 @@ export function useBranchFragment({ known, legacy, normalize, tones }: Pick<Pars
   const viewRef = React.useRef<ViewState>(view);
   viewRef.current = view;
   const commit = React.useCallback((next: ViewState) => {
+    if (!next.open.length) {
+      // everything closed: keep that (nothing open) and fold back to where the branches came from
+      walksRef.current = rememberWalks(walksRef.current, viewRef.current.open);
+      writeStored(walkedKey, { view: { open: [], focus: null }, walks: walksRef.current, collapsed: [] });
+      navigate(emptyTo);
+      return;
+    }
     viewRef.current = next;
     setViewState(next);
     navigate({ pathname: location.pathname, search: location.search, hash: viewHash(next) });
-  }, [navigate, location.pathname, location.search]);
+  }, [navigate, location.pathname, location.search, walkedKey, emptyTo]);
   const [collapsed, setCollapsed] = React.useState<string[]>(stored.collapsed);
 
   // acting on a branch focuses it: the address follows

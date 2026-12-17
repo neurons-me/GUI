@@ -120,7 +120,8 @@ export const settleFocus = (open: OpenBranch[], focus: string | null): ViewState
 
 /** A rail icon: opens its branch beside the others, walked back to where it was left; closes an open one (never the last). */
 export function toggleBranch(open: readonly OpenBranch[], id: string, known: readonly string[], remembered?: Readonly<Record<string, readonly string[]>>): OpenBranch[] {
-  if (open.some((b) => b.id === id)) return open.length > 1 ? open.filter((b) => b.id !== id) : [...open];
+  // an open branch closes, the last one too (the page then folds back to where the branches came from)
+  if (open.some((b) => b.id === id)) return open.filter((b) => b.id !== id);
   return [...open, { id, path: [...(remembered?.[id] ?? [])] }].sort(order(known));
 }
 
