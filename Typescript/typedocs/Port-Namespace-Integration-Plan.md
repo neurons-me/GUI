@@ -16,7 +16,7 @@ same person coming back in is the same identity, and the identity a sign-in atte
 - A **verifiable identity** is evidence that the actor behind a name is the same one as before (a signature, a claim, an
   authority record).
 
-Canonicalizing a name proves none of the other two. `suis-macbook-air.local` is not globally unique (another network can
+Canonicalizing a name proves none of the other two. `my-laptop.local` is not globally unique (another network can
 have the same `.local` name); `localhost` and `127.0.0.1` mean "this machine" wherever they are read; `cleaker.me` is a DNS
 name whose control can change. "The same namespace" in this plan means "the same name", not "the same actor or tree": that
 continuity needs the evidence the claim flow already asks for (signed proofs against a claim), and nothing in this change
