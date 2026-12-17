@@ -29,7 +29,23 @@ export type NamespaceIdentityConnect = {
   busy?: boolean;
   /** The action's accessible name (default "Connect with your .me"). */
   label?: string;
+  /**
+   * This page is the door of the root (`suign.localhost` on https://localhost): the person signs in HERE, on the card
+   * (Username + Secret, the .me derived in the page, nothing stored), and every later step is signed by the page
+   * (agent/pageSigner.ts), no window. Without it the card is in agent mode (no Secret, the agent's window).
+   */
+  signHere?: boolean;
+  /** signHere: told when the card's session opens or closes; the caller builds its page signer from it. */
+  onSignedIn?: (session: PageSession | null) => void;
 };
+
+/** What a caller needs from the card's signed-in session to sign as it (agent/pageSigner.ts). Never a seed or secret. */
+export type PageSession = Readonly<{
+  semanticNamespace: string;
+  identityHash: string;
+  transportOrigin: string;
+  signPayload(message: string): Promise<string>;
+}>;
 
 /**
  * The signed standing beside the QR (gatewayConnect.js askStanding: `suign.localhost @ 127.0.0.1` and

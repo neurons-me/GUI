@@ -209,6 +209,7 @@ function LandingSignedInNode({
   rootLabel,
   inRouter,
   profile,
+  standing,
 }: {
   nodeId: string;
   namespace: string;
@@ -216,6 +217,8 @@ function LandingSignedInNode({
   rootLabel?: string;
   inRouter: boolean;
   profile?: React.ReactNode;
+  /** identityConnect signHere: the caller's standing and next step (claim, standing), signed by the page. */
+  standing?: React.ReactNode;
 }) {
   const showNamespaceKeys = isRootOwnerView(namespace, rootLabel, Boolean(rootLabel && hasIdentityVault(rootLabel)));
   const facebook = useFacebookConnect(namespace);
@@ -246,6 +249,7 @@ function LandingSignedInNode({
         {namespace}
       </Typography>
       {profile ? <Box sx={{ alignSelf: 'center', '& > *': { alignItems: 'center !important' } }}>{profile}</Box> : null}
+      {standing ? <Box sx={{ alignSelf: 'center', width: '100%', maxWidth: 420 }}>{standing}</Box> : null}
       {/* GRO-42 (t180u): Keys, Wallet, Profile, Contacts are the identity root's CHILDREN: drawn here, in the focus
           centre, as the tree unfolding from the root, above the keys' "+". Each follows its route (Keys -> /keychain). */}
       <Box data-identity-children="" sx={{ mt: 2, display: 'flex', justifyContent: 'center' }}>
@@ -740,7 +744,26 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
   }, [authenticated, startCollapsed]);
   // Namespace mode: who the card would connect now, and the caller told of every real change (a ref, so a new callback
   // each render does not fire it again).
-  const connectMode = Boolean(identityConnect) && !authenticated;
+  // signHere (the page is the door of this root): the card keeps its own Secret sign-in, and the caller's standing shows
+  // once signed in. Agent mode otherwise: no Secret, the typed identity goes to the agent's window.
+  const signHere = Boolean(identityConnect?.signHere);
+  const connectMode = Boolean(identityConnect) && !authenticated && !signHere;
+  const showStanding = connectMode || (signHere && authenticated);
+  // signHere: the caller signs as the card's session (agent/pageSigner.ts). It gets what signing needs, never a seed.
+  const onSignedInRef = useRef(identityConnect?.onSignedIn);
+  onSignedInRef.current = identityConnect?.onSignedIn;
+  const sessionCtx = seedSessionCtx;
+  useEffect(() => {
+    if (!signHere) return;
+    const s = sessionCtx?.session;
+    const ok = Boolean(sessionCtx?.authenticated && s && s.signPayload && sessionCtx.semanticNamespace && sessionCtx.identityHash);
+    onSignedInRef.current?.(ok ? Object.freeze({
+      semanticNamespace: String(sessionCtx!.semanticNamespace),
+      identityHash: String(sessionCtx!.identityHash),
+      transportOrigin: String(sessionCtx!.transportOrigin || ''),
+      signPayload: (m: string) => s!.signPayload!(m),
+    }) : null);
+  }, [signHere, sessionCtx?.authenticated, sessionCtx?.session, sessionCtx?.semanticNamespace, sessionCtx?.identityHash, sessionCtx?.transportOrigin]);
   const identityContext = useMemo(() => identityConnectContext(credentialsForm?.username ?? '', namespaceRootLabel), [credentialsForm?.username, namespaceRootLabel]);
   const onNamespaceChangeRef = useRef(onNamespaceChange);
   onNamespaceChangeRef.current = onNamespaceChange;
@@ -926,6 +949,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
             rootLabel={namespaceRootLabel}
             inRouter={inRouter}
             profile={activeSession && ownUsername ? <LiveOwnProfile session={activeSession} username={ownUsername} /> : null}
+            standing={showStanding ? <IdentityStanding standing={standing} busy={Boolean(identityConnect?.busy)} nodeId={`${nodeId}.standing`} /> : null}
           />
         ) : (
         <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
@@ -955,6 +979,8 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
           {activeSession && ownUsername && (
             <LiveOwnProfile session={activeSession} username={ownUsername} />
           )}
+          {/* signHere: signed in on this page; the caller's standing and next step (claim, standing), signed by the page. */}
+          {showStanding && <IdentityStanding standing={standing} busy={Boolean(identityConnect?.busy)} nodeId={`${nodeId}.standing`} />}
         </Box>
         )
       ) : namespaceReady && mode === 'register' ? (
