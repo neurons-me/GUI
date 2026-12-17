@@ -45,6 +45,8 @@ export type { MeConnection, ConnectStep } from '@/agent/connectMe';
 export { requestOperation, fetchWithGrant, fetchCallWithGrant, AgentRequestError } from '@/agent/requestOperation';
 export type { AgentGrant } from '@/agent/requestOperation';
 export { createPageSigner, derivePageKey, PageSignerError } from '@/agent/pageSigner';
+export type { LocalKeys } from '@/agent/pageSigner';
+export { browserLocalKeys } from '@/agent/pageSignerLocalKeys';
 // The host's own hardware/activity dashboard — deliberately not Cleaker
 // (no claim, no identity, no namespace jargon), for a host that isn't
 // itself an app (e.g. local.host's own root). See Namespace above for
