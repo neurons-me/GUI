@@ -12,6 +12,8 @@ import InputAdornment from '@mui/material/InputAdornment';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import QRme, { SETTLE as DOOR } from '@/gui/All.This/me/QR/QR.me';
 import ConnectFailure from './ConnectFailure';
+import IdentityStanding from './IdentityStanding';
+import { identityConnectContext, identityGesture, sameIdentityContext, type NamespaceIdentityConnect, type NamespaceIdentityContext, type NamespaceStanding } from '@/react/session/identityConnect';
 import { connectTrace } from '@/react/session/connectTrace';
 import { positionExpression as composePosition, cardNamespace, unresolvedPosition } from '@/react/positionExpression';
 import { useQRConnect } from './useQRConnect';
@@ -426,9 +428,20 @@ export type QRConnectProps = DocumentPageProps & {
    * hands its editor (what it opens with, and what applying an edit does) to the shell, and null when it stops owning it.
    */
   onShellAddressEditor?: (editor: { value: string; onChange: (typed: string) => string | undefined } | null) => void;
+  /**
+   * Namespace mode (identityConnect.ts): the page never signs in. The QR opens the .me field, and the typed identity
+   * (`suign` -> `suign.localhost`) is handed to `onConnect` inside that same click / Enter, where the caller opens its
+   * identity agent (connectMe, or netget's claim and standing). No Secret, no Claim, no Recover on this card. Without
+   * it, the card is unchanged.
+   */
+  identityConnect?: NamespaceIdentityConnect;
+  /** The identity the card shows changed (typed in the .me field, or another root chosen): `{ root, identity, namespace }`. */
+  onNamespaceChange?: (context: NamespaceIdentityContext) => void;
+  /** The standing under the QR (namespace mode): the signed position line, what it is here, progress or the error, the next step. */
+  standing?: NamespaceStanding | null;
 };
 
-const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: declaredUsername, onBeatleNamespaceResolved, onSelectedNamespaceAnswered, onNamespaceSelected, onSemanticPathSelected, sharedRootStatus = 'checking', sharedRootBinding, semanticPath = '/', namespaceSource = 'declared', doorLayers, doorOff = false, doorChecking = false, probeDoor, compact, startCollapsed = false, qrStatus, qrMenu, pageLocation, shellDocked = false, onShellAddressEditor, 'data-gui-node-id': nodeId = LANDING_ID, 'data-gui-component': nodeComponent = 'Landing' }) => {
+const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: declaredUsername, onBeatleNamespaceResolved, onSelectedNamespaceAnswered, onNamespaceSelected, onSemanticPathSelected, sharedRootStatus = 'checking', sharedRootBinding, semanticPath = '/', namespaceSource = 'declared', doorLayers, doorOff = false, doorChecking = false, probeDoor, compact, startCollapsed = false, qrStatus, qrMenu, pageLocation, shellDocked = false, onShellAddressEditor, identityConnect, onNamespaceChange, standing, 'data-gui-node-id': nodeId = LANDING_ID, 'data-gui-component': nodeComponent = 'Landing' }) => {
   // No useRegisterGuiNode here: the page is declared by the GUI document
   // (GUI.window.layout.content.landing) -- declared is not the same as mounted.
   const view = useMeLauncherView();
@@ -691,6 +704,8 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
   const openDoor = () => { setStage(1); focusField('Username'); };
   // Stage 1 -> 2: only with a username typed. Secret takes the focus.
   const advanceToSecret = () => {
+    // Namespace mode has no Secret: the typed identity goes to the agent (connectGesture, below).
+    if (connectGesture('submit')) return;
     if (!credentialsForm?.username.trim()) return;
     setStage(2);
     focusField('Secret');
@@ -723,9 +738,32 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
     if (wasSignedInRef.current && !authenticated && startCollapsed) setStage(0);
     wasSignedInRef.current = authenticated;
   }, [authenticated, startCollapsed]);
+  // Namespace mode: who the card would connect now, and the caller told of every real change (a ref, so a new callback
+  // each render does not fire it again).
+  const connectMode = Boolean(identityConnect) && !authenticated;
+  const identityContext = useMemo(() => identityConnectContext(credentialsForm?.username ?? '', namespaceRootLabel), [credentialsForm?.username, namespaceRootLabel]);
+  const onNamespaceChangeRef = useRef(onNamespaceChange);
+  onNamespaceChangeRef.current = onNamespaceChange;
+  const lastContextRef = useRef<NamespaceIdentityContext | null>(null);
+  useEffect(() => {
+    // Only a root the service answered for: the page's address alone is a draft, not a namespace (namespaceSource).
+    if (!namespaceReady || !namespaceRootLabel || sameIdentityContext(lastContextRef.current, identityContext)) return;
+    lastContextRef.current = identityContext;
+    onNamespaceChangeRef.current?.(identityContext);
+  }, [identityContext, namespaceRootLabel, namespaceReady]);
+  // Synchronous on purpose: the caller opens the agent's window inside this gesture (popup blockers).
+  const connectGesture = (gesture: 'qr' | 'submit'): boolean => {
+    if (!connectMode || !identityConnect) return false;
+    const outcome = identityGesture({ gesture, fieldOpen: stage > 0, hasField: Boolean(credentialsForm), context: identityContext, busy: identityConnect.busy, ready: namespaceReady });
+    if (outcome === 'connect') identityConnect.onConnect(identityContext);
+    else if (outcome === 'open') openDoor();
+    else if (outcome === 'close') setStage(0);
+    return true;
+  };
   // Pushing the QR is the door: it opens Username (and grows the QR), a second push closes both. With no credentials to ask
-  // (a saved key is used as is) the push on the closed door signs in.
+  // (a saved key is used as is) the push on the closed door signs in. In namespace mode the gesture is connectGesture's.
   const onQrActivate = () => {
+    if (connectGesture('qr')) return;
     if (doorDrivesQr) { if (stage === 0) openDoor(); else setStage(0); return; }
     if (startCollapsed && !credentialsForm && !conn.executes) { void handleEnter(); return; }
     conn.activate();
@@ -985,7 +1023,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
         <Box
           component="form"
           noValidate
-          onSubmit={(e: React.FormEvent) => { e.preventDefault(); if (usernameOnly) { advanceToSecret(); return; } if (!submitDisabled) void handleEnter(); }}
+          onSubmit={(e: React.FormEvent) => { e.preventDefault(); if (connectGesture('submit')) return; if (usernameOnly) { advanceToSecret(); return; } if (!submitDisabled) void handleEnter(); }}
           onKeyDown={onDoorKeyDown}
           sx={{ width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', alignItems: 'center', ...(startCollapsed && mode === 'signin' && qrActive && !signedInCard ? {
             // Docked under the QR and out of the column's flow, so the column centres the QR alone and the form growing or
@@ -1029,8 +1067,9 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
                         <Box
                           component="button"
                           type="button"
-                          aria-label="Continue to Secret"
-                          title="Continue (Enter)"
+                          aria-label={connectMode ? (identityConnect?.label || 'Connect with your .me') : 'Continue to Secret'}
+                          title={connectMode ? `${identityConnect?.label || 'Connect with your .me'} (Enter)` : 'Continue (Enter)'}
+                          aria-busy={connectMode && identityConnect?.busy ? true : undefined}
                           data-gui-node-id={`${nodeId}.username.next`}
                           onClick={advanceToSecret}
                           sx={{
@@ -1047,7 +1086,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
                   } : undefined}
                 />
               )}
-              {options.present && (
+              {options.present && !connectMode && (
                 <Box
                   ref={options.ref}
                   onTransitionEnd={options.onEnd}
@@ -1155,7 +1194,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
                 </Box>
               )}
               {/* Registering and recovering are not aimed at another host yet: only signing in is. Shown with the Username. */}
-              {!remoteRoot && (
+              {!remoteRoot && !connectMode && (
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, alignSelf: 'center', mt: compact ? 1 : 1.5, ...(startCollapsed ? { opacity: field.shown ? 1 : 0, pointerEvents: field.shown ? 'auto' : 'none', transition: fade, ...NO_MOTION } : null) }}>
                   <Box
                     component="button"
@@ -1184,6 +1223,8 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
               )}
             </Box>
           )}
+          {/* Namespace mode: the signed standing, the step in progress or its error, and the next step's own click. */}
+          {connectMode && <IdentityStanding standing={standing} busy={Boolean(identityConnect?.busy)} nodeId={`${nodeId}.standing`} />}
         </Box>
         </>
       )}

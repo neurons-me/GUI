@@ -35,6 +35,9 @@ export type { NamespaceProps } from '@/react/session/Namespace';
 // have to. See its own header comment for the full `me` contract.
 export { default as Cleaker } from '@/gui/All.This/Cleaker/Cleaker';
 export type { CleakerProps } from '@/gui/All.This/Cleaker/Cleaker';
+// Namespace mode for the landing's QR.me (the identity agent connects; the page never signs in): Cleaker/Namespace identityConnect.
+export { identityConnectContext } from '@/react/session/identityConnect';
+export type { NamespaceIdentityConnect, NamespaceIdentityContext, NamespaceStanding } from '@/react/session/identityConnect';
 // "Connect your .me" from a site's own page (host side of the identity agent, src/agent): the page asks, the agent's
 // window signs, the page only carries the proof. netget's door uses these for <username>.localhost (claim + standing).
 export { connectMe, connectOperation, ConnectRefused, AGENT_OPEN_PATH } from '@/agent/connectMe';

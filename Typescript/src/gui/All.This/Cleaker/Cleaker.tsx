@@ -44,6 +44,7 @@ import Namespace, { type NamespaceProps } from '@/react/session/Namespace';
 import type { GuiDocument } from '@/runtime/guiDocument';
 import type { CapabilityResolvers } from '@/runtime/capabilities';
 import type { LeftBarElement } from '@/gui/Layout/Sidebars/LeftBar/LeftBar.types';
+import type { NamespaceIdentityConnect, NamespaceIdentityContext, NamespaceStanding } from '@/react/session/identityConnect';
 import Box from '@/gui/Atoms/Box/Box';
 import Typography from '@/gui/Atoms/Typography/Typography';
 import { parseCleakerNamespaceExpression } from './namespaceExpression';
@@ -103,9 +104,15 @@ export type CleakerProps = {
   offerDocument?: (ctx: { session: SeedSessionContextValue | null }) => boolean | Promise<boolean>;
   /** Called when whether the document is offered changes, so the app can follow (e.g. a door's URL mapping). */
   onOfferDocument?: (offered: boolean) => void;
+  /** Namespace mode for the landing's QR.me: the identity agent connects, this page never signs in. See NamespaceProps.identityConnect. */
+  identityConnect?: NamespaceIdentityConnect;
+  /** The identity the landing shows changed. See NamespaceProps.onNamespaceChange. */
+  onNamespaceChange?: (context: NamespaceIdentityContext) => void;
+  /** The standing under the QR in namespace mode. See NamespaceProps.standing. */
+  standing?: NamespaceStanding | null;
 };
 
-export default function Cleaker({ sx, namespace: namespaceProp, transport, resolveSeedFromCredentials, document, pages, footerExtras, hideBarItems, brand, site, identityCorner, semanticPath, namespaceSource, capabilities, capabilityScope, offerDocument, onOfferDocument }: CleakerProps) {
+export default function Cleaker({ sx, namespace: namespaceProp, transport, resolveSeedFromCredentials, document, pages, footerExtras, hideBarItems, brand, site, identityCorner, semanticPath, namespaceSource, capabilities, capabilityScope, offerDocument, onOfferDocument, identityConnect, onNamespaceChange, standing }: CleakerProps) {
   const found = useOptionalMe();
   const namespace = String(namespaceProp || '').trim();
   const username = readMeUsername(found?.me);
@@ -169,6 +176,9 @@ export default function Cleaker({ sx, namespace: namespaceProp, transport, resol
         capabilityScope={capabilityScope}
         offerDocument={offerDocument}
         onOfferDocument={onOfferDocument}
+        identityConnect={identityConnect}
+        onNamespaceChange={onNamespaceChange}
+        standing={standing}
       />
       {/* opened from a shared QR (`?at=<exact place>`): offer to go there, never go on its own */}
       <ArrivedAt place={arrival} />

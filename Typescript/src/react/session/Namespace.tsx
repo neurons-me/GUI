@@ -48,6 +48,7 @@ import { BarBrandCell, FloatingMark, IdentityText, LeftBarPosition, QrBadge, Sit
 import { endpointForRoot } from '@/react/session/remoteRoot';
 import { linkQrValue } from '@/react/linkQr';
 import NamespaceFavicon from './namespaceFavicon';
+import type { NamespaceIdentityConnect, NamespaceIdentityContext, NamespaceStanding } from './identityConnect';
 import { useRegisterGuiNode, useRegisterGuiNodes } from '@/runtime/selection';
 import { flattenGuiDocument, renderGuiDocumentPage, mergeGuiDocument, leftBarSlots, GUI_DOCUMENT, type GuiDocument } from '@/runtime/guiDocument';
 import { declaredCapabilities, evaluateRequirement, type CapabilityLink, type CapabilityResolvers } from '@/runtime/capabilities';
@@ -196,6 +197,18 @@ export interface NamespaceProps {
   capabilities?: CapabilityResolvers;
   /** Opaque to the GUI: a different scope is resolved again (netget: which gateway it has selected). */
   capabilityScope?: string;
+  /**
+   * Namespace mode for the bare landing's QR.me (identityConnect.ts): this page never signs in; the person's identity
+   * agent does. Pressing the QR opens the .me field; the typed identity (under the root the card shows, e.g.
+   * suign.localhost on 127.0.0.1) is handed to `onConnect` synchronously inside that click / Enter, where the caller
+   * opens its agent (connectMe, or netget's claim and standing, gatewayConnect.js). The Secret, Claim and Recover forms
+   * are not offered. Without it, the landing is unchanged.
+   */
+  identityConnect?: NamespaceIdentityConnect;
+  /** The identity the landing shows changed (typed, or another root chosen): { root, identity, namespace }. */
+  onNamespaceChange?: (context: NamespaceIdentityContext) => void;
+  /** Under the QR in namespace mode: the signed standing line, what it is here, progress or the error, the next step. */
+  standing?: NamespaceStanding | null;
 }
 
 // netget's own monad, reached the same way any other app reaches its own —
