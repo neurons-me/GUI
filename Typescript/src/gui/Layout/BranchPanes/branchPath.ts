@@ -1,13 +1,17 @@
 // branchPath.ts — the one pure model of the branch pattern: which rail branches are open and how far each was walked,
 // and how a walk moves through a branch's tree of nodes. No React, no window.
 //
-//   #keys.facebook          the address shows ONE .me path: the focused branch's (one dot is one step)
+//   #keys.facebook+keys.twitch+wallet.ethereum.sepolia
 //
-// Which branches are open side by side is VIEW STATE (kept on this device by useBranchFragment), not part of the
-// address: the fragment never joins branches. A comma in an old link (#keys.facebook,wallet.accounts) still READS — it
-// opens those branches, focuses the first, and the address is rewritten to that one path (LEGACY_BRANCH_SEPARATOR).
-// No operator is added here: a shareable "both at once" would be the NRP's own + (union), not a new one. The older
-// slash form (#keys/facebook) and a page's own old links (through `legacy`) read too.
+// CANONICAL FORM: the fragment is the whole open view, as an NRP union (+) of .me paths — every walk of every open
+// branch, one term each (one dot is one step). The first term is the focus (the walk acted on last); then that
+// branch's other walks; then the other open branches in the rail's order. A branch open at its root is its bare id
+// (#keys+wallet). The fragment is the one source of truth: reading it gives the view, the view writes it back. It never
+// reaches the server (a fragment is not sent): the namespace is who, the fragment is what is open. A compact form for
+// the eye (grouping shared prefixes) is a separate, later step and never replaces this one.
+//
+// Old links still READ: a comma (#keys.facebook,wallet.accounts — LEGACY_BRANCH_SEPARATOR), the slash form
+// (#keys/facebook) and a page's own old links (through `legacy`); they are rewritten to the canonical form.
 //
 // A branch is a tree of nodes, each one of:
 //   branch  navigable, has children of its own         (wallet.accounts)
@@ -22,6 +26,8 @@ export type OpenBranch = { id: string; path: string[]; walks?: string[][] };
 export type NodeKind = 'branch' | 'leaf' | 'row';
 export interface LevelNodeBase { id: string; kind: NodeKind; group?: string }
 
+/** Between the terms of the view: NRP's union. */
+export const UNION = '+';
 /** Between open branches in OLD links only (read, never written). */
 export const LEGACY_BRANCH_SEPARATOR = ',';
 /** Between the steps of one branch. */
@@ -48,16 +54,59 @@ export function branchExpression(b: { id: string; path: readonly string[] }): st
   return [b.id, ...b.path].map(encodeStep).join(STEP_SEPARATOR);
 }
 
+/** A fragment's terms: split on the union (and on the old comma). */
+const splitTerms = (raw: string) => raw.split(/[+,]/);
+
+/** One term → its branch and walk (null: not a branch of this page). */
+function readTerm(part: string, { known, legacy }: Pick<ParseOptions, 'known' | 'legacy'>): OpenBranch | null {
+  // the older slash form splits on '/', the .me form on '.'; steps are decoded after the split
+  const segs = part.split(part.includes('/') ? '/' : STEP_SEPARATOR).map((s) => decodeStep(s.trim())).filter(Boolean);
+  if (!segs.length) return null;
+  const b = known.includes(segs[0]) ? { id: segs[0], path: segs.slice(1) } : legacy?.(segs) ?? null;
+  return b && known.includes(b.id) ? b : null;
+}
+
+/** The view a fragment names (canonical or old form), or null when it names nothing (no fragment, or nothing known). */
+export function parseView(hash: string, { known, legacy, normalize }: Omit<ParseOptions, 'fallback'>): ViewState | null {
+  const raw = String(hash || '').replace(/^#/, '');
+  const byId = new Map<string, string[][]>();
+  let focus: string | null = null;
+  for (const part of splitTerms(raw)) {
+    const b = readTerm(part, { known, legacy });
+    if (!b) continue;
+    const path = normalize?.[b.id] ? normalize[b.id](b.path) : [...b.path];
+    if (!byId.has(b.id)) byId.set(b.id, []);
+    byId.get(b.id)!.push(path);
+    focus ??= b.id;
+  }
+  if (!byId.size) return null;
+  // each branch: its first named walk is its address, every named walk is open (a bare id: open at its root)
+  const open = [...byId.entries()].map(([id, walks]) => ({ id, path: [...walks[0]], walks: normalizeWalks(walks) })).sort(order(known));
+  return { open, focus };
+}
+
+/** The canonical fragment of a view: the union of every open walk, the focus first ('' when nothing is open). */
+export function viewHash(view: ViewState): string {
+  const focused = view.open.find((o) => o.id === view.focus) ?? view.open[0];
+  if (!focused) return '';
+  const termsOf = (b: OpenBranch, first?: readonly string[]) => {
+    const walks = walksOf(b);
+    const lead = first && first.length ? [first.filter(Boolean)] : [];
+    const rest = walks.filter((w) => !(lead[0] && w.length === lead[0].length && w.every((s, i) => s === lead[0][i])));
+    const all = [...lead, ...rest];
+    return all.length ? all.map((w) => branchExpression({ id: b.id, path: w })) : [branchExpression({ id: b.id, path: [] })];
+  };
+  const terms = [...termsOf(focused, focused.path), ...view.open.filter((b) => b !== focused).flatMap((b) => termsOf(b))];
+  return '#' + [...new Set(terms)].join(UNION);
+}
+
 /** The branches a fragment names, in the order it names them (an old comma link may name several; the first is the focus). */
 export function parseBranches(hash: string, { known, fallback, legacy, normalize }: ParseOptions): OpenBranch[] {
   const raw = String(hash || '').replace(/^#/, '');
   const out: OpenBranch[] = [];
-  for (const part of raw.split(LEGACY_BRANCH_SEPARATOR)) {
-    // the older slash form splits on '/', the .me form on '.'; steps are decoded after the split
-    const segs = part.split(part.includes('/') ? '/' : STEP_SEPARATOR).map((s) => decodeStep(s.trim())).filter(Boolean);
-    if (!segs.length) continue;
-    const b = known.includes(segs[0]) ? { id: segs[0], path: segs.slice(1) } : legacy?.(segs) ?? null;
-    if (b && known.includes(b.id) && !out.some((o) => o.id === b.id)) out.push(b);
+  for (const part of splitTerms(raw)) {
+    const b = readTerm(part, { known, legacy });
+    if (b && !out.some((o) => o.id === b.id)) out.push(b);
   }
   return (out.length ? out : fallback)
     .map((b) => ({ id: b.id, path: normalize?.[b.id] ? normalize[b.id](b.path) : [...b.path] }));
@@ -65,24 +114,6 @@ export function parseBranches(hash: string, { known, fallback, legacy, normalize
 
 /** The open branches (view state) and which one the address shows. */
 export interface ViewState { open: OpenBranch[]; focus: string | null }
-
-/** The fragment: the focused branch's one .me path (nothing when nothing is open). */
-export function focusHash(view: ViewState): string {
-  const b = view.open.find((o) => o.id === view.focus) ?? view.open[0];
-  return b ? '#' + branchExpression(b) : '';
-}
-
-/** What a fragment says about the view: its branches are open at their paths and the first is focused. A fragment that
- *  names none leaves the view as it is. (An old comma link names several: all open, the first focused.) */
-export function applyFragment(view: ViewState, named: readonly OpenBranch[], known: readonly string[]): ViewState {
-  if (!named.length) return view;
-  // a branch already open keeps its other walks: the fragment only says which one the address shows
-  const open = [...view.open.filter((o) => !named.some((n) => n.id === o.id)), ...named.map((n) => {
-    const was = view.open.find((o) => o.id === n.id);
-    return was?.walks ? { id: n.id, path: [...n.path], walks: normalizeWalks([...was.walks, n.path]) } : { id: n.id, path: [...n.path] };
-  })].sort(order(known));
-  return { open, focus: named[0].id };
-}
 
 /** Keep `focus` pointing at an open branch (the first one when it was closed). */
 export const settleFocus = (open: OpenBranch[], focus: string | null): ViewState => ({ open, focus: open.some((o) => o.id === focus) ? focus : open[0]?.id ?? null });
@@ -146,6 +177,47 @@ export function toggleWalk(walks: readonly (readonly string[])[], node: readonly
     return { walks: normalizeWalks(walks.map((w) => (startsWith(w, n) ? parent : [...w]))), path: parent };
   }
   return { walks: normalizeWalks([...walks, n]), path: [...n] };
+}
+
+/** A step of the address clicked: that node becomes the address and what was open below it closes (on every walk
+ *  through it); the branch's other walks stay. */
+export function focusWalk(walks: readonly (readonly string[])[], node: readonly string[]): { walks: string[][]; path: string[] } {
+  const n = node.filter(Boolean);
+  return { walks: normalizeWalks([...walks.map((w) => (startsWith(w, n) ? n : [...w])), n]), path: [...n] };
+}
+
+export function focusBranchNode(open: readonly OpenBranch[], id: string, node: readonly string[]): OpenBranch[] {
+  return open.map((b) => {
+    if (b.id !== id) return b;
+    const t = focusWalk(walksOf(b), node);
+    return { id, path: t.path, walks: t.walks };
+  });
+}
+
+// COMPACT FORM (for the eye only — the address bar; the fragment stays canonical): one branch's open walks as a tree,
+// shared prefixes written once and forks in braces: wallet.ethereum.{mainnet, sepolia}. Not NRP grammar.
+export interface CompactNode { step: string; /** the node's walk inside its branch */ path: string[]; children: CompactNode[] }
+
+/** One branch's walks as a tree of steps (the first walk first, so the focus leads). */
+export function compactWalks(walks: readonly (readonly string[])[]): CompactNode[] {
+  const roots: CompactNode[] = [];
+  for (const w of normalizeWalks(walks)) {
+    let level = roots;
+    w.forEach((step, i) => {
+      let n = level.find((c) => c.step === step);
+      if (!n) { n = { step, path: w.slice(0, i + 1), children: [] }; level.push(n); }
+      level = n.children;
+    });
+  }
+  return roots;
+}
+
+/** The compact text of one branch: keys.{facebook, twitch}, wallet.ethereum.{mainnet, sepolia}, wallet (at its root). */
+export function compactExpression(id: string, walks: readonly (readonly string[])[]): string {
+  const write = (nodes: readonly CompactNode[]): string => (!nodes.length ? ''
+    : nodes.length === 1 ? '.' + encodeStep(nodes[0].step) + write(nodes[0].children)
+      : '.{' + nodes.map((n) => encodeStep(n.step) + write(n.children)).join(', ') + '}');
+  return encodeStep(id) + write(compactWalks(walks));
 }
 
 /** One branch's walk toggled at `node`; the other branches stay as they are. */

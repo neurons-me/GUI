@@ -1,5 +1,5 @@
 // LevelMenu.tsx — a level's menu, the same in every branch: "+ Add" (create a child under the level you are at) and
-// one "⋯" with the branch's other actions. It is drawn in the branch's slot of the menu bar right under the address
+// one "⋯" with the branch's other actions. It is drawn in the slot of its pane's header
 // ([data-level-menu="<id>"], left by BranchPanes) through a portal, so it keeps the page's own state; its panels hang
 // from it and the path never changes for them. On narrow widths everything folds into the one ⋯.
 import * as React from 'react';
@@ -9,7 +9,7 @@ import { Menu, MenuItem } from '@mui/material';
 import { Box } from '@/gui/Atoms';
 import Icon from '@/gui/Atoms/Icon/Icon';
 
-/** The slot the level menu bar left for `branch`. */
+/** The slot `branch`'s pane header left for it. */
 function findSlot(branch: string): HTMLElement | null {
   const all = Array.from(document.querySelectorAll<HTMLElement>('[data-level-menu="' + branch + '"]'));
   return all.find((el) => el.offsetParent !== null) ?? all[0] ?? null;

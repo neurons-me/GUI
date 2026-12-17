@@ -2,7 +2,8 @@
 // a pane beside the others (stacked when narrow), joined to its rail icon by one shared trunk line. The open branches
 // and their walks live with the caller (useBranchFragment). Generic: no knowledge of keys or wallets.
 import * as React from 'react';
-import { alpha } from '@mui/material/styles';
+import { alpha, useTheme } from '@mui/material/styles';
+import { branchColor, type BranchTone } from './branchTone';
 import { Box, Typography } from '@/gui/Atoms';
 import Icon from '@/gui/Atoms/Icon/Icon';
 import { setBranchHover, useBranchHover } from './branchHover';
@@ -52,8 +53,13 @@ export interface BranchPane {
   anchor?: string;
   /** The branch's walked .me path (keys.facebook): the only label a pane keeps when the rail is collapsed. */
   expression?: string;
+  /** The branch's colour, a theme palette name: its rail line, its pane's edge and the accent lines inside it all take it,
+   *  so the eye follows icon → line → pane by colour. Keep it per branch (stable), not per position. Default: primary. */
+  tone?: BranchTone;
   content: React.ReactNode;
 }
+
+export { branchColor, type BranchTone } from './branchTone';
 
 interface BranchPanesProps {
   panes: BranchPane[];
@@ -67,20 +73,26 @@ interface BranchPanesProps {
    * each branch shows only what it was walked to, under its .me path. Nothing is forgotten: expanding restores it all.
    */
   leafOnly?: boolean;
+  /** The branch the address shows (acted on last): drawn at full strength; the others a step quieter until pointed at. */
+  focus?: string | null;
 }
 
 type Line = { id: string; d: string; end: { x: number; y: number } };
 
 /**
- * The panes, with no header of their own: the address above is the trail (only the path), the level menu bar right
- * under it holds one slot per branch (LevelMenu), and ONE shared trunk (trunk.ts) joins the rail icons to the panes.
- * Fold ˅ and close ✕ are two quiet icons in each pane's corner.
+ * The panes: the address above is the trail (the whole view, compact); each pane keeps one header (its title in the
+ * branch's colour, its level menu — LevelMenu portals into the slot — fold ˅ and close ✕), open or folded; and ONE
+ * shared trunk (trunk.ts) joins the rail icons to the panes, drawn as each pane's left edge.
  */
-export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, onClose, nodeId = 'GUI.branches', empty, leafOnly = false }: BranchPanesProps) {
+export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, onClose, nodeId = 'GUI.branches', empty, leafOnly = false, focus = null }: BranchPanesProps) {
   // under this width (of the panes' area, px) the panes stack
   const stackBelow = leafOnly ? 720 : 980;
   useFocusWide(true);
   const hover = useBranchHover();
+  const theme = useTheme();
+  const toneOf = (id: string) => branchColor(theme, panes.find((p) => p.id === id)?.tone);
+  // quiet: another branch is focused (or pointed at) and this one is not
+  const quiet = (id: string) => (hover ? hover !== id : Boolean(focus) && panes.length > 1 && focus !== id);
   const wrapRef = React.useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = React.useState(0);
   const [lines, setLines] = React.useState<Line[]>([]);
@@ -104,7 +116,7 @@ export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, o
       icons.push({ id: p.id, x: a.right - w.left + 3, y: a.top + a.height / 2 - w.top });
       boxes.push({ id: p.id, left: h.left - w.left, top: h.top - w.top, bottom: h.bottom - w.top });
     }
-    const next = trunkRoutes(icons, boxes, stacked).routes;
+    const next = trunkRoutes(icons, boxes, stacked, { offset: 3 }).routes;
     setLines((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
   }, [panes, stacked]);
 
@@ -140,7 +152,7 @@ export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, o
     if (!el) return undefined;
     el.setAttribute('data-branch-hover', '');
     const prev = el.style.boxShadow;
-    el.style.boxShadow = '0 0 0 3px var(--branch-hover-ring, rgba(231,169,164,0.45))';
+    el.style.boxShadow = '0 0 0 3px ' + alpha(branchColor(theme, p?.tone), 0.45);
     return () => { el.removeAttribute('data-branch-hover'); el.style.boxShadow = prev; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hover, anchorsKey]);
@@ -149,69 +161,55 @@ export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, o
     <Box ref={wrapRef} data-gui-node-id={nodeId} data-gui-component="BranchPanes" data-branches={panes.map((p) => p.id).join(',')} data-branch-layout={stacked ? 'stacked' : 'side'} data-branch-leaf-only={leafOnly ? '' : undefined}
       sx={{ position: 'relative', width: '100%', boxSizing: 'border-box', pt: 1, pb: 6 }}>
       <Box component="svg" aria-hidden data-branch-lines="" data-branch-trunk={leafOnly ? undefined : String(lines.length)} sx={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none', color: 'primary.main', zIndex: 1 }}>
-        {/* the trunk: every route drawn in one group, so shared segments merge into one line (no doubled alpha) */}
-        <g opacity={hover ? 0.45 : 0.8} style={{ transition: 'opacity 150ms' }}>
-          {(leafOnly ? [] : lines).map((l) => (
-            <g key={l.id} data-branch-line={l.id}>
-              <path d={l.d} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" />
-              <circle cx={l.end.x} cy={l.end.y} r={3} fill="currentColor" />
-            </g>
-          ))}
-        </g>
-        {/* the hovered branch: its stub and its way along the trunk back to its rail icon */}
-        {(leafOnly ? [] : lines).filter((l) => l.id === hover).map((l) => (
-          <path key={'lit:' + l.id} data-branch-line-lit={l.id} d={l.d} fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinejoin="round" />
+        {/* the trunk: one line per branch in its colour; where they share the way they run side by side (trunk offset) */}
+        {(leafOnly ? [] : lines).map((l) => (
+          <g key={l.id} data-branch-line={l.id} style={{ color: toneOf(l.id), transition: 'opacity 150ms' }} opacity={quiet(l.id) ? 0.5 : 0.9}>
+            <path d={l.d} fill="none" stroke="currentColor" strokeWidth={hover === l.id ? 2.25 : 1.5} strokeLinejoin="round" strokeLinecap="round" />
+          </g>
         ))}
       </Box>
-      {/* the level menu: right under the address, one slot per open branch (over its pane when side by side, one row each
-          when stacked). Each branch page writes its level's controls there (LevelMenu); the path above never changes for them. */}
-      {!leafOnly && panes.length ? (
-        <Box data-level-menu-bar="" sx={{ display: 'grid', columnGap: 2.5, rowGap: 0.5, mb: 2.25, minHeight: 22, alignItems: 'center',
-          gridTemplateColumns: columns }}>
-          {panes.map((p) => (
-            <Box key={p.id} data-level-menu={p.id} onMouseEnter={() => setBranchHover(p.id)} onMouseLeave={() => setBranchHover(null)}
-              sx={(t) => ({ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: '4px', minWidth: 0, minHeight: 22, borderRadius: '11px', pr: '4px',
-                bgcolor: hover === p.id ? alpha(t.palette.primary.main, 0.06) : 'transparent', transition: 'background-color 150ms',
-                '& > :first-of-type': { ml: 0 } })}>
-              {stacked ? <Box component="span" sx={{ fontFamily: 'monospace', fontSize: '0.68rem', color: 'text.disabled', mr: '4px', minWidth: 44 }}>{p.id}</Box> : null}
-            </Box>
-          ))}
-        </Box>
-      ) : null}
       {!panes.length ? (empty ?? null) : (
         <Box sx={{ display: 'grid', gap: stacked ? 3 : 2.5, alignItems: 'start', gridTemplateColumns: columns }}>
           {panes.map((p) => {
             const isCollapsed = !leafOnly && collapsed.includes(p.id);
             const lit = hover === p.id;
+            const color = branchColor(theme, p.tone);
             return (
               <Box key={p.id} data-gui-node-id={nodeId + '.' + p.id} data-branch={p.id} data-branch-lit={lit ? '' : undefined} aria-label={p.title}
                 onMouseEnter={() => setBranchHover(p.id)} onMouseLeave={() => setBranchHover(null)}
-                sx={(t) => ({ position: 'relative', minWidth: 0, containerType: 'inline-size', borderRadius: 2, boxSizing: 'border-box',
+                sx={() => ({ position: 'relative', minWidth: 0, containerType: 'inline-size', borderRadius: '0 8px 8px 0', boxSizing: 'border-box',
+                  // the branch's colour for everything inside it (BranchLevel's accent lines read it)
+                  '--branch-color': color,
                   p: leafOnly ? 0 : 1.25, pt: leafOnly ? 0 : 1.25,
-                  borderLeft: leafOnly ? 'none' : '1.5px solid ' + alpha(t.palette.primary.main, lit ? 0.9 : 0.35),
-                  bgcolor: lit && !leafOnly ? alpha(t.palette.primary.main, 0.035) : 'transparent',
+                  // no border of its own: its left edge is the branch's line itself (trunk.ts draws it from the rail icon)
+                  bgcolor: lit && !leafOnly ? alpha(color, 0.035) : 'transparent',
                   transition: 'border-color 150ms, background-color 150ms',
                   animation: 'branchIn 180ms ease-out',
                   '@keyframes branchIn': { from: { opacity: 0, transform: 'translateY(-4px)' }, to: { opacity: 1, transform: 'none' } },
                   '@media (prefers-reduced-motion: reduce)': { animation: 'none', transition: 'none' },
                   '&:hover [data-branch-corner], &:focus-within [data-branch-corner]': { opacity: 1 } })}>
                 {leafOnly ? (
-                  <Typography data-branch-expression={p.id} variant="caption" sx={{ display: 'block', mb: 0.75, fontFamily: 'monospace', color: 'primary.main', fontSize: '0.72rem' }}>
+                  <Typography data-branch-expression={p.id} variant="caption" sx={{ display: 'block', mb: 0.75, fontFamily: 'monospace', color: color, fontSize: '0.72rem' }}>
                     {p.expression ?? p.id}
                   </Typography>
                 ) : (
-                  <Box data-branch-corner={p.id} sx={{ position: 'absolute', top: 2, right: 2, zIndex: 2, display: 'flex', gap: 0.25, opacity: isCollapsed ? 1 : 0.35, transition: 'opacity 150ms' }}>
-                    {onToggleCollapse ? <HeaderButton icon={isCollapsed ? 'expand_more' : 'expand_less'} label={(isCollapsed ? 'Unfold ' : 'Fold ') + p.title} onClick={() => onToggleCollapse(p.id)} /> : null}
-                    {onClose ? <HeaderButton icon="close" label={'Close ' + p.title} onClick={() => onClose(p.id)} /> : null}
+                  // the pane's header, always there (open or folded): which branch this is, its level's menu (LevelMenu
+                  // portals into the slot), fold and close. The address above says where you are; this says what it is.
+                  <Box data-branch-header={p.id} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minHeight: 28, minWidth: 0 }}>
+                    <Box component={onToggleCollapse ? 'button' : 'span'} type={onToggleCollapse ? 'button' : undefined}
+                      onClick={onToggleCollapse ? () => onToggleCollapse(p.id) : undefined} title={onToggleCollapse ? (isCollapsed ? 'Unfold ' : 'Fold ') + p.title : undefined}
+                      sx={{ display: 'flex', alignItems: 'center', gap: 0.75, border: 'none', bgcolor: 'transparent', p: 0, font: 'inherit', cursor: onToggleCollapse ? 'pointer' : 'default',
+                        color: color, fontWeight: 700, fontSize: '0.82rem', flexShrink: 0, opacity: isCollapsed ? 0.7 : 1 }}>
+                      {p.icon ? <Icon name={p.icon} fontSize="1.05rem" /> : null}{p.title}
+                    </Box>
+                    <Box data-level-menu={p.id} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: '4px', minWidth: 0, flex: 1 }} />
+                    <Box data-branch-corner={p.id} sx={{ display: 'flex', gap: 0.25, flexShrink: 0, opacity: isCollapsed ? 1 : 0.45, transition: 'opacity 150ms' }}>
+                      {onToggleCollapse ? <HeaderButton icon={isCollapsed ? 'expand_more' : 'expand_less'} label={(isCollapsed ? 'Unfold ' : 'Fold ') + p.title} onClick={() => onToggleCollapse(p.id)} /> : null}
+                      {onClose ? <HeaderButton icon="close" label={'Close ' + p.title} onClick={() => onClose(p.id)} /> : null}
+                    </Box>
                   </Box>
                 )}
-                {isCollapsed ? (
-                  // folded: one quiet line keeps its place (the walk is kept; unfold brings it back)
-                  <Box component="button" type="button" onClick={() => onToggleCollapse?.(p.id)} data-branch-folded={p.id}
-                    sx={{ display: 'flex', alignItems: 'center', gap: 0.75, border: 'none', bgcolor: 'transparent', color: 'text.secondary', font: 'inherit', fontSize: '0.78rem', cursor: 'pointer', p: 0, pr: 6, minHeight: 24 }}>
-                    {p.icon ? <Icon name={p.icon} fontSize="1rem" /> : null}{p.title} · folded
-                  </Box>
-                ) : <Box sx={{ pt: leafOnly ? 0 : 2.25 }}>{p.content}</Box>}
+                {isCollapsed ? null : <Box sx={{ pt: leafOnly ? 0 : 1.25 }}>{p.content}</Box>}
               </Box>
             );
           })}

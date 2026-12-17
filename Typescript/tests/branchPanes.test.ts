@@ -2,7 +2,7 @@
 // and how deep each one is, is VIEW STATE; the fragment shows only the focused branch's .me path (#keys.twitch). A comma
 // in an old link still reads (it opens those branches), but is never written.
 import assert from 'node:assert/strict';
-import { CHILD_KIND_LABEL, LEGACY_BRANCH_SEPARATOR, STEP_SEPARATOR, applyFragment, branchExpression, closeBranch, focusHash, parseBranches, pathOf, rememberWalks, setBranchPath, settleFocus, toggleBranch, type OpenBranch } from '../src/gui/Layout/BranchPanes/branchPath';
+import { CHILD_KIND_LABEL, LEGACY_BRANCH_SEPARATOR, STEP_SEPARATOR, branchExpression, closeBranch, parseBranches, parseView, UNION, viewHash, pathOf, rememberWalks, setBranchPath, settleFocus, toggleBranch, type OpenBranch } from '../src/gui/Layout/BranchPanes/branchPath';
 import { legacyKeysFragment, normalizeKeysPath, tagLabel, tagOf } from '../src/gui/All.This/Cleaker/Keys/keysPath';
 import { WALLET_SAMPLE, addWalletChild, newChildIsData, walletNodeAt } from '../src/gui/All.This/Cleaker/Wallet/walletSample';
 import { getBranchHover, setBranchHover, subscribeBranchHover } from '../src/gui/Layout/BranchPanes/branchHover';
@@ -11,7 +11,8 @@ import { DEFAULT_STAGE_THRESHOLDS, nextSiblingStage } from '../src/gui/Layout/Br
 import { SERVICE_DEFINITIONS } from '../src/gui/All.This/Cleaker/Keys/serviceKeyVault';
 import { DEMO_ACCOUNT, MINE, WATCHING, addNetwork, balanceKey, formatWei, isEvmAddress, rpcLabel, thisWalletTree } from '../src/gui/All.This/Cleaker/Wallet/thisWalletTree';
 import { addTarget, childId, groupNodes, resolveWalk, type LevelNodeBase } from '../src/gui/Layout/BranchPanes/branchPath';
-import { isOpenNode, normalizeWalks, toggleBranchNode, toggleWalk, walksOf } from '../src/gui/Layout/BranchPanes/branchPath';
+import { branchPageHref, readStored, writeStored } from '../src/gui/Layout/BranchPanes/branchKept';
+import { compactExpression, compactWalks, focusBranchNode, focusWalk, isOpenNode, normalizeWalks, toggleBranchNode, toggleWalk, walksOf } from '../src/gui/Layout/BranchPanes/branchPath';
 
 let n = 0;
 const eq = (a: unknown, b: unknown, m: string) => { assert.deepEqual(a, b, m); n += 1; };
@@ -44,21 +45,26 @@ eq(parseBranches('#keys.add,wallet.accounts', { ...opts, normalize: { keys: norm
   [{ id: 'keys', path: [] }, { id: 'wallet', path: ['accounts'] }], 'an old keys.add inside a multi-branch fragment reads as keys, the other branch untouched');
 eq(parse('#twitch,wallet'), [{ id: 'keys', path: ['twitch'] }, { id: 'wallet', path: [] }], 'old link plus a branch');
 
-// back to the fragment: ONE .me path, the focused branch's; open branches are view state, never joined with a comma
+// the fragment is the canonical view: the NRP union (+) of every open walk, the focus first
 const two: OpenBranch[] = [{ id: 'keys', path: ['facebook'] }, { id: 'wallet', path: ['accounts', 'main'] }];
-eq(focusHash({ open: [], focus: null }), '', 'nothing open, no fragment');
-eq(focusHash({ open: two, focus: 'wallet' }), '#wallet.accounts.main', 'two open, the fragment is the focused one');
-eq(focusHash({ open: two, focus: 'keys' }), '#keys.facebook', 'focus moves, the fragment follows');
-eq(focusHash({ open: two, focus: null }), '#keys.facebook', 'no focus: the first open branch');
-eq(focusHash({ open: two, focus: 'wallet' }).includes(LEGACY_BRANCH_SEPARATOR), false, 'a comma is never written');
-eq(parse('#keys.facebook'), [{ id: 'keys', path: ['facebook'] }], 'the .me form reads back');
-eq(parse('#keys/facebook,wallet/accounts/main'), parse('#keys.facebook,wallet.accounts.main'), 'the older slash form still reads the same');
-// an old comma link: both open, the first focused, then the address is rewritten to that one path
-const legacyView = applyFragment({ open: [{ id: 'keys', path: [] }], focus: 'keys' }, parse('#wallet.accounts,keys.twitch'), known);
-eq(legacyView, { open: [{ id: 'keys', path: ['twitch'] }, { id: 'wallet', path: ['accounts'] }], focus: 'wallet' }, 'legacy comma link: both open at their paths, the first named is focused');
-eq(focusHash(legacyView), '#wallet.accounts', '…and normalizes to the focused path only');
-eq(applyFragment({ open: two, focus: 'keys' }, [], known), { open: two, focus: 'keys' }, 'a fragment naming nothing leaves the view as it is');
-eq(applyFragment({ open: two, focus: 'keys' }, [{ id: 'wallet', path: ['accounts'] }], known), { open: [two[0], { id: 'wallet', path: ['accounts'] }], focus: 'wallet' }, 'a fragment for one branch sets its path and keeps the others open');
+const pv = (h: string) => parseView(h, { known, legacy: legacyKeysFragment });
+eq(viewHash({ open: [], focus: null }), '', 'nothing open, no fragment');
+eq(viewHash({ open: two, focus: 'wallet' }), '#wallet.accounts.main+keys.facebook', 'two open: both in the fragment, the focused one first');
+eq(viewHash({ open: two, focus: 'keys' }), '#keys.facebook+wallet.accounts.main', 'focus moves, the order follows');
+eq(viewHash({ open: [{ id: 'keys', path: [] }, { id: 'wallet', path: [] }], focus: 'keys' }), '#keys+wallet', 'a branch open at its root is its bare id');
+const many: OpenBranch[] = [{ id: 'keys', path: ['facebook'], walks: [['twitch'], ['facebook']] }, { id: 'wallet', path: ['ethereum', 'sepolia'], walks: [['ethereum', 'sepolia'], ['ethereum', 'mainnet'], ['bitcoin']] }];
+eq(viewHash({ open: many, focus: 'keys' }), '#keys.facebook+keys.twitch+wallet.ethereum.sepolia+wallet.ethereum.mainnet+wallet.bitcoin', 'every open walk is one term; the focused walk leads');
+eq(pv(viewHash({ open: many, focus: 'keys' })), { open: [{ id: 'keys', path: ['facebook'], walks: [['facebook'], ['twitch']] }, { id: 'wallet', path: ['ethereum', 'sepolia'], walks: [['ethereum', 'sepolia'], ['ethereum', 'mainnet'], ['bitcoin']] }], focus: 'keys' }, 'it reads back to the same view');
+eq(pv(viewHash(pv('#wallet.bitcoin+keys.twitch')!)), pv('#wallet.bitcoin+keys.twitch'), 'canonical form is stable (read, write, read)');
+eq(viewHash(pv('#wallet.bitcoin+keys.twitch')!), '#wallet.bitcoin+keys.twitch', 'the first term written is the focus read');
+eq(pv(''), null, 'no fragment: nothing named (the kept view applies)');
+eq(pv('#nothing.here'), null, 'nothing this page knows: nothing named');
+eq(pv('#keys.facebook'), { open: [{ id: 'keys', path: ['facebook'], walks: [['facebook']] }], focus: 'keys' }, 'one term: one branch, one walk');
+eq(pv('#keys.facebook')!.open.length, 1, 'the fragment is the whole view: a branch it does not name is closed');
+eq(pv('#keys/facebook,wallet/accounts/main'), pv('#keys.facebook+wallet.accounts.main'), 'old links (slash, comma) read the same as the canonical form');
+eq(viewHash(pv('#twitch,wallet')!), '#keys.twitch+wallet', 'an old link is rewritten to the canonical form');
+eq(viewHash({ open: two, focus: 'keys' }).includes(LEGACY_BRANCH_SEPARATOR), false, 'a comma is never written');
+eq(UNION, '+', "the union is NRP's own +, not a new operator");
 eq(settleFocus(two, 'nope').focus, 'keys', 'focus on a closed branch falls to the first open one');
 eq(settleFocus([], 'keys'), { open: [], focus: null }, 'nothing open: no focus');
 eq(parse('#keys.twitch'), [{ id: 'keys', path: ['twitch'] }], 'keys.twitch');
@@ -66,7 +72,7 @@ eq([LEGACY_BRANCH_SEPARATOR, STEP_SEPARATOR], [',', '.'], 'the comma is legacy i
 eq(branchExpression({ id: 'keys', path: ['key', 'k.1'] }), 'keys.key.k%2E1', 'a step holding a dot is escaped');
 eq(parse('#' + branchExpression({ id: 'keys', path: ['key', 'k.1'] })), [{ id: 'keys', path: ['key', 'k.1'] }], '…and reads back whole');
 const tree: OpenBranch[] = [{ id: 'keys', path: ['key', 'k 1'] }, { id: 'wallet', path: ['accounts'] }];
-eq(parse(focusHash({ open: tree, focus: 'keys' })), [tree[0]], 'round trip with encoding');
+eq(pv(viewHash({ open: tree, focus: 'keys' }))!.open.map((b) => b.path), [tree[0].path, tree[1].path], 'round trip with encoding');
 eq(CHILD_KIND_LABEL, { secret: 'a secret', next: 'the next one', name: 'a name', address: 'an address' }, "each branch declares one of four kinds of child for '+ Add'");
 
 // the rail toggles branches beside each other
@@ -229,12 +235,44 @@ eq(walksOf({ path: ['twitch'] }), [['twitch']], 'a branch without walks has its 
 const tb = toggleBranchNode([{ id: 'keys', path: ['twitch'] }, { id: 'wallet', path: ['accounts'] }], 'keys', ['facebook']);
 eq(tb, [{ id: 'keys', path: ['facebook'], walks: [['twitch'], ['facebook']] }, { id: 'wallet', path: ['accounts'] }], 'one branch toggled, the other untouched');
 eq(setBranchPath(tb, 'keys', []), [{ id: 'keys', path: [], walks: [['twitch']] }, tb[1]], 'the address walking back up closes only its own walk');
-eq(applyFragment({ open: tb, focus: 'keys' }, [{ id: 'keys', path: ['twitch'] }], known).open[0].walks, [['twitch'], ['facebook']], 'a fragment naming an open walk keeps the others');
 
 // the shortest line: a pane next to the rail that the icon is level with is entered straight across
 const level = trunkRoutes(icons, [{ id: 'keys', left: 0, top: 8, bottom: 600 }, { id: 'wallet', left: 654, top: 8, bottom: 600 }], false);
-eq(level.routes.map((r) => r.d), ['M-17 108 H0', 'M-17 156 H-9 V0 H668 V8'], 'side by side: keys straight in, wallet (not next to the rail) by the lane');
-eq(trunkRoutes(icons, [{ id: 'keys', left: 0, top: 200, bottom: 600 }], false).routes[0].d, 'M-17 108 H-9 V192 H14 V200', 'icon above the pane: by the lane as before');
+eq(level.routes.map((r) => r.d), ['M-17 108 H0 M0 8 V600', 'M-17 156 H-9 V0 H654 V600'], 'side by side: keys straight in, wallet by the lane; each line goes on as its pane\'s left edge');
+eq(trunkRoutes(icons, [{ id: 'keys', left: 0, top: 200, bottom: 600 }], false).routes[0].d, 'M-17 108 H0 M0 108 V600', 'icon above the pane next to the rail: straight across, its edge reaches up to meet it');
 const levelStack = trunkRoutes(icons, [{ id: 'keys', left: 0, top: 8, bottom: 130 }, { id: 'wallet', left: 0, top: 135, bottom: 700 }], true);
-eq(levelStack.routes.map((r) => r.d), ['M-17 108 H0', 'M-17 156 H0'], 'stacked: each icon level with its pane goes straight in');
+eq(levelStack.routes.map((r) => r.d), ['M-17 108 H0 M0 8 V130', 'M-17 156 H0 M0 135 V700'], 'stacked: each icon level with its pane goes straight in, then along its edge');
+const apart = trunkRoutes(icons, [{ id: 'keys', left: 0, top: 8 }, { id: 'wallet', left: 654, top: 8 }], false, { offset: 3 });
+eq(apart.routes.map((r) => r.d), ['M-17 108 H-9 V0 H14 V8', 'M-17 156 H-12 V-3 H668 V8'], 'coloured lines on a shared way run side by side (3 px apart), not on top of each other');
+
+// the compact form, for the eye (the address bar): shared prefixes once, forks in braces — the fragment stays canonical
+eq(compactExpression('wallet', [['ethereum', 'mainnet'], ['ethereum', 'sepolia']]), 'wallet.ethereum.{mainnet, sepolia}', 'a fork is written once, its children in braces');
+eq(compactExpression('keys', [['facebook'], ['twitch']]), 'keys.{facebook, twitch}', 'two leaves of one branch');
+eq(compactExpression('keys', [['facebook']]), 'keys.facebook', 'one walk: just the path');
+eq(compactExpression('wallet', []), 'wallet', 'open at its root: the bare branch');
+eq(compactExpression('wallet', [['ethereum', 'sepolia'], ['bitcoin'], ['ethereum', 'mainnet']]), 'wallet.{ethereum.{sepolia, mainnet}, bitcoin}', 'forks nest, in the order the walks come (the focus first)');
+eq(compactWalks([['a', 'b'], ['a', 'c']])[0].children.map((n) => n.path), [['a', 'b'], ['a', 'c']], 'every node knows its own walk (a click goes there)');
+eq(compactExpression('keys', [['key', 'k.1']]), 'keys.key.k%2E1', 'a step holding a dot stays escaped');
+// a step of the address clicked: that node is the address, what was below it closes, the rest stays
+eq(focusWalk([['ethereum', 'sepolia'], ['ethereum', 'mainnet'], ['bitcoin']], ['ethereum']), { walks: [['ethereum'], ['bitcoin']], path: ['ethereum'] }, 'walking back up to a fork closes below it, keeps the sibling branch');
+eq(focusWalk([['ethereum', 'sepolia'], ['bitcoin']], ['ethereum', 'sepolia']), { walks: [['ethereum', 'sepolia'], ['bitcoin']], path: ['ethereum', 'sepolia'] }, 'clicking an open leaf only focuses it');
+eq(focusBranchNode([{ id: 'keys', path: ['twitch'] }, { id: 'wallet', path: [] }], 'wallet', []), [{ id: 'keys', path: ['twitch'] }, { id: 'wallet', path: [], walks: [] }], 'another branch is untouched');
+
+// the kept view (this device): what writeStored keeps, readStored gives back; a link to one branch lands beside it
+{
+  const mem = new Map<string, string>();
+  (globalThis as any).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v); } };
+  const opts = { known: ['keys', 'wallet', 'profile', 'contacts', 'chains'] };
+  const view = { open: [{ id: 'keys', path: ['facebook'], walks: [['facebook']] }, { id: 'wallet', path: [] }], focus: 'keys' };
+  writeStored('gui.branches:/keychain', { view, walks: {}, collapsed: ['wallet'] });
+  const back = readStored('gui.branches:/keychain', () => []);
+  eq(back.view.open.map((b) => b.id), ['keys', 'wallet'], 'the kept view comes back (it is read from where it is written)');
+  eq(back.view.focus, 'keys', 'with its focus');
+  eq(back.collapsed, ['wallet'], 'and what was folded');
+  eq(branchPageHref('/keychain', 'profile', opts), '/keychain#profile+keys.facebook+wallet', '/profile opens beside what was open, focused');
+  eq(branchPageHref('/keychain', 'keys', opts), '/keychain#keys.facebook+wallet', 'a branch already open is only focused');
+  eq(branchPageHref('/elsewhere', 'chains', opts), '/elsewhere#chains', 'nothing kept: just that branch');
+  mem.set('gui.branches:/old', JSON.stringify({ open: [{ id: 'wallet', path: ['ethereum'] }], focus: 'wallet' }));
+  eq(readStored('gui.branches:/old', () => []).view.open.map((b) => b.id + ':' + b.path.join('.')), ['wallet:ethereum'], 'the older top-level form still reads');
+}
 console.log('branchPanes: ' + n + ' checks passed');

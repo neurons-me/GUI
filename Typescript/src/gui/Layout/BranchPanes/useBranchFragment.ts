@@ -1,40 +1,18 @@
-// useBranchFragment.ts — a branch page's open tree as one hook. Which branches are open side by side is VIEW STATE: kept
-// here and on this device (so a branch reopened, or the page reached without a fragment, comes back as it was left).
-// The address carries only the FOCUSED branch's .me path (#keys.facebook); an older link that joins branches with a
-// comma still reads — it opens them all, focuses the first, and the address is rewritten to that one path.
+// useBranchFragment.ts — a branch page's open tree as one hook. The fragment IS the view, in its canonical form
+// (branchPath viewHash: #keys.facebook+wallet.ethereum.sepolia, the focus first): reading it gives what is open, every
+// change writes it back. The view is also kept on this device, for the page reached with no fragment at all. Old
+// links (comma, slash, a page's own) read and are rewritten to the canonical form.
 // Wired to the rail (its icons toggle branches) and to the address (its steps walk the focused branch back up).
 import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useRailBranches } from './BranchPanes';
+import type { BranchTone } from './branchTone';
 import { useAddressBranches } from './branchHover';
-import { applyFragment, closeBranch, focusHash, normalizeWalks, parseBranches, rememberWalks, setBranchPath, settleFocus, toggleBranch, toggleBranchNode, type OpenBranch, type ParseOptions, type ViewState } from './branchPath';
+import { readStored, WALKED_KEY, writeStored } from './branchKept';
+export { branchPageHref } from './branchKept';
+import { closeBranch, focusBranchNode, parseBranches, parseView, viewHash, rememberWalks, setBranchPath, settleFocus, toggleBranch, toggleBranchNode, walksOf, type OpenBranch, type ParseOptions, type ViewState } from './branchPath';
 
-/** localStorage key prefix (per pathname) of the view state of a branch page. */
-const WALKED_KEY = 'gui.branches:';
-type Stored = { view: ViewState; walks: Record<string, string[]>; collapsed: string[] };
-
-const asPath = (p: unknown): string[] => (Array.isArray(p) ? p.map(String) : []);
-const asWalks = (w: unknown): string[][] | undefined => (Array.isArray(w) ? normalizeWalks(w.map(asPath)) : undefined);
-
-function readStored(key: string, parse: (hash: string) => OpenBranch[]): Stored {
-  const empty: Stored = { view: { open: [], focus: null }, walks: {}, collapsed: [] };
-  try {
-    const v = JSON.parse(globalThis.localStorage?.getItem(key) ?? 'null');
-    if (!v || typeof v !== 'object') return empty;
-    // the earlier form kept one fragment string (possibly comma-joined): read it as legacy input
-    const open: OpenBranch[] = Array.isArray(v.open) ? v.open.filter((b: any) => b && typeof b.id === 'string').map((b: any) => { const walks = asWalks(b.walks); return walks ? { id: b.id, path: asPath(b.path), walks } : { id: b.id, path: asPath(b.path) }; }) : typeof v.hash === 'string' ? parse(v.hash) : [];
-    return {
-      view: settleFocus(open, typeof v.focus === 'string' ? v.focus : null),
-      walks: v.walks && typeof v.walks === 'object' ? Object.fromEntries(Object.entries(v.walks).map(([k, p]) => [k, asPath(p)])) : {},
-      collapsed: Array.isArray(v.collapsed) ? v.collapsed.map(String) : [],
-    };
-  } catch { return empty; }
-}
-function writeStored(key: string, state: Stored) {
-  try { globalThis.localStorage?.setItem(key, JSON.stringify(state)); } catch { /* storage full or blocked: the address still holds the focused path */ }
-}
-
-export function useBranchFragment({ known, legacy, normalize }: Pick<ParseOptions, 'known' | 'legacy' | 'normalize'>) {
+export function useBranchFragment({ known, legacy, normalize, tones }: Pick<ParseOptions, 'known' | 'legacy' | 'normalize'> & { tones?: Readonly<Record<string, BranchTone>> }) {
   const location = useLocation();
   const navigate = useNavigate();
   const walkedKey = WALKED_KEY + location.pathname;
@@ -43,17 +21,17 @@ export function useBranchFragment({ known, legacy, normalize }: Pick<ParseOption
   const [viewState, setViewState] = React.useState<ViewState>(stored.view);
   const walksRef = React.useRef<Record<string, string[]>>(stored.walks);
 
-  // the view as the address says it: the fragment's branches at their paths, the first focused; no fragment, the view as kept
-  const named = parse(location.hash);
-  const applied = applyFragment(viewState, named, known);
-  const view = settleFocus(applied.open.length ? applied.open : [{ id: known[0], path: [] }], applied.focus);
+  // the view as the address says it (canonical: every open walk, the focus first); no fragment, the view as kept
+  const named = parseView(location.hash, { known, legacy, normalize });
+  const base = named ?? viewState;
+  const view = settleFocus(base.open.length ? base.open : [{ id: known[0], path: [] }], base.focus);
   // several changes can land in one tick (a click that closes a panel AND toggles a rail branch): each builds on the last
   const viewRef = React.useRef<ViewState>(view);
   viewRef.current = view;
   const commit = React.useCallback((next: ViewState) => {
     viewRef.current = next;
     setViewState(next);
-    navigate({ pathname: location.pathname, search: location.search, hash: focusHash(next) });
+    navigate({ pathname: location.pathname, search: location.search, hash: viewHash(next) });
   }, [navigate, location.pathname, location.search]);
   const [collapsed, setCollapsed] = React.useState<string[]>(stored.collapsed);
 
@@ -70,21 +48,27 @@ export function useBranchFragment({ known, legacy, normalize }: Pick<ParseOption
     commit(settleFocus(closeBranch(viewRef.current.open, id), viewRef.current.focus));
   }, [commit]);
   const toggleCollapsed = React.useCallback((id: string) => setCollapsed((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id])), []);
-  const focused = view.open.filter((b) => b.id === view.focus);
   useRailBranches(known, view.open.map((b) => b.id), toggle);
-  useAddressBranches(focused, React.useCallback((id: string, depth: number) => {
-    const b = viewRef.current.open.find((o) => o.id === id);
-    if (b) setPath(id, b.path.slice(0, depth));
-  }, [setPath]));
+  // the address shows the whole view (compact), in the rail's order — clicking moves the focus, never the text under the
+  // pointer (the fragment, canonical, puts the focus first; the address does not need to)
+  // …and inside a branch, in the order things were opened (kept across renders), so a fork's children stay put too
+  const seenRef = React.useRef<string[]>([]);
+  const keyOf = (id: string, w: readonly string[]) => [id, ...w].join('\u0001');
+  for (const b of view.open) for (const w of walksOf(b)) if (!seenRef.current.includes(keyOf(b.id, w))) seenRef.current.push(keyOf(b.id, w));
+  const rank = (id: string, w: readonly string[]) => { const i = seenRef.current.indexOf(keyOf(id, w)); return i < 0 ? Infinity : i; };
+  const shown = view.open.map((b) => ({ id: b.id, path: b.path, walks: [...walksOf(b)].sort((x, y) => rank(b.id, x) - rank(b.id, y)) }));
+  useAddressBranches(shown, React.useCallback((id: string, path: string[]) => {
+    commit({ open: focusBranchNode(viewRef.current.open, id, path), focus: id });
+  }, [commit]), tones, view.focus);
 
-  const expr = focusHash(view);
+  const expr = viewHash(view);
   const kept = JSON.stringify(view);
   React.useEffect(() => {
     walksRef.current = rememberWalks(walksRef.current, viewRef.current.open);
     writeStored(walkedKey, { view: viewRef.current, walks: walksRef.current, collapsed });
-    // what the fragment opened (an old comma link names several) becomes the kept view before the address drops the others
+    // what the fragment opened becomes the kept view (for a later visit with no fragment)
     setViewState((v) => (JSON.stringify(v) === kept ? v : viewRef.current));
-    // no fragment, or an older form (slash, comma, '#twitch', keys.add): the address shows the focused path in its current form
+    // no fragment, or an older form (slash, comma, '#twitch', keys.add): the address shows the view in its canonical form
     if (expr && location.hash !== expr) navigate({ pathname: location.pathname, search: location.search, hash: expr }, { replace: true });
   }, [walkedKey, expr, kept, collapsed, location.hash, location.pathname, location.search, navigate]);
 

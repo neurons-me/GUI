@@ -18,7 +18,7 @@ import { Box, Typography } from '@/gui/Atoms';
 import Icon from '@/gui/Atoms/Icon/Icon';
 import AnchoredPanel from './AnchoredPanel';
 import LevelMenu, { addAnchor, moreAnchor } from './LevelMenu';
-import { NodeCard, NodeChip, NodeLeaf, NodeRow, NodeRows, StatusDot, nodeIcon } from './BranchNode';
+import { branchAccent, NodeCard, NodeChip, NodeLeaf, NodeRow, NodeRows, StatusDot, nodeIcon } from './BranchNode';
 import type { SiblingStage } from './siblingStage';
 import { useSiblingStage } from './useSiblingStage';
 import { CHILD_KIND_LABEL, addTarget, branchExpression, groupNodes, normalizeWalks, resolveWalk, toggleWalk, type ChildKind, type NodeKind } from './branchPath';
@@ -169,12 +169,12 @@ function Level({ adapter, at, walks, onToggle, stage }: { adapter: BranchAdapter
   const openBlock = (sel: LevelNode) => (sel.kind === 'leaf' ? (
     <NodeLeaf key={'open:' + sel.id} id={sel.id} sx={{ gridColumn: '1 / -1' }}>{adapter.leaf?.([...at, sel.id], () => onToggle([...at, sel.id])) ?? null}</NodeLeaf>
   ) : (
-    // an open branch's children hang from it on the accent line (each open branch its own, one under the other)
-    <Box key={'open:' + sel.id} data-level-open={sel.id} sx={(t) => ({ gridColumn: '1 / -1', position: 'relative', ml: 1.5, pl: 2, pt: 0.5, borderLeft: '1.5px solid ' + alpha(t.palette.primary.main, 0.75),
+    // an open branch's children hang under its coloured title, indented — no line of their own: the branch's one line is
+    // its trunk (the pane's edge); depth reads from the indent and the title, so the eye follows one line per branch
+    <Box key={'open:' + sel.id} data-level-open={sel.id} sx={{ gridColumn: '1 / -1', position: 'relative', ml: 1.5, pt: 0.5,
       animation: 'levelIn 180ms ease-out', '@keyframes levelIn': { from: { opacity: 0, transform: 'translateY(-4px)' }, to: { opacity: 1, transform: 'none' } },
-      '@media (prefers-reduced-motion: reduce)': { animation: 'none' } })}>
-      <Typography variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.75, color: 'primary.main', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', fontSize: '0.66rem' }}>
-        <Box component="span" sx={(t) => ({ position: 'absolute', left: -1, top: 14, width: 12, borderTop: '1.5px solid ' + alpha(t.palette.primary.main, 0.75) })} />
+      '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }}>
+      <Typography variant="caption" sx={(t) => ({ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.75, color: branchAccent(t, 1), fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', fontSize: '0.66rem' })}>
         {sel.label}
       </Typography>
       <Level adapter={adapter} at={[...at, sel.id]} walks={walks.filter((w) => w[depth] === sel.id)} onToggle={onToggle} stage={stage} />

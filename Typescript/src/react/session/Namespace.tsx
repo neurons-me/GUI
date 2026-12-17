@@ -61,7 +61,7 @@ import WalletBranch from '@/gui/All.This/Cleaker/Wallet/WalletBranch';
 import BranchPanes, { FocusWideContext, RailBranchContext, RailCollapsedContext, type BranchPane, type RailBranchHost } from '@/gui/Layout/BranchPanes/BranchPanes';
 import { AddressBranchesContext, setBranchHover, useBranchHover, type AddressBranchesHost } from '@/gui/Layout/BranchPanes/branchHover';
 import { branchExpression, pathOf, walksOf } from '@/gui/Layout/BranchPanes/branchPath';
-import { useBranchFragment } from '@/gui/Layout/BranchPanes/useBranchFragment';
+import { branchPageHref, useBranchFragment } from '@/gui/Layout/BranchPanes/useBranchFragment';
 import { createKeychainClient, type KeychainClient } from '@/gui/All.This/Cleaker/Keys/keychainClient';
 import type { KeychainKey } from '@/gui/All.This/Cleaker/Keys/keychainState';
 import Layout from '@/gui/Layout/Layout';
@@ -703,7 +703,7 @@ const CleakerUrlView: React.FC<DocumentPageProps> = ({ sx, cleakerEndpoint, 'dat
 // tree instead of a hardcoded demo phrase, and the endpoint is whatever
 // transportOrigin the session itself claimed/opened against — never a
 // second, separately-configured origin to keep in sync.
-const CleakerKeysView: React.FC<DocumentPageProps> = ({ 'data-gui-node-id': nodeId = 'GUI.window.layout.content.keychain', 'data-gui-component': nodeComponent = 'Keys' }) => {
+const CleakerKeysView: React.FC<DocumentPageProps> = ({ cleakerEndpoint, 'data-gui-node-id': nodeId = 'GUI.window.layout.content.keychain', 'data-gui-component': nodeComponent = 'Keys' }) => {
   const ctx = useOptionalSeedSessionContext();
   const [client, setClient] = useState<KeychainClient | null>(null);
   const [keys, setKeys] = useState<KeychainKey[]>([]);
@@ -713,6 +713,7 @@ const CleakerKeysView: React.FC<DocumentPageProps> = ({ 'data-gui-node-id': node
   // tree is the fragment as .me paths ('#keys.facebook,wallet.accounts.main'), remembered on this device (useBranchFragment).
   const tree = useBranchFragment(KEYCHAIN_TREE);
   const { branches } = tree;
+  const ownUsername = String(ctx?.semanticNamespace || ctx?.session?.semanticNamespace || '').split('.')[0];
   const railCollapsed = React.useContext(RailCollapsedContext);
 
   const identityHash = ctx?.identityHash ?? null;
@@ -813,15 +814,22 @@ const CleakerKeysView: React.FC<DocumentPageProps> = ({ 'data-gui-node-id': node
         />
   );
 
-  const panes: BranchPane[] = branches.map((b): BranchPane => (b.id === 'wallet' ? {
-    id: 'wallet', title: 'Wallet', icon: 'account_balance_wallet', anchor: '[data-qr-capsule-item="wallet"]',
-    expression: branchExpression(b),
-    content: <WalletBranch path={pathOf(branches, 'wallet')} onPath={(p) => tree.setPath('wallet', p)} walks={walksOf(branches.find((b) => b.id === 'wallet'))} onToggle={(node) => tree.toggleNode('wallet', node)} leafOnly={railCollapsed} />,
-  } : {
-    id: 'keys', title: 'Keys', icon: 'key', anchor: '[data-qr-capsule-item="keys"]',
-    expression: branchExpression(b),
-    content: keysPane,
-  }));
+  // every identity entry of the rail is a branch of this one tree (PERSONAL_ENTRIES): it opens beside the others, and
+  // one with nothing drawn yet opens empty — never a page that closes the rest
+  const contentOf = (id: string): React.ReactNode => {
+    if (id === 'keys') return keysPane;
+    if (id === 'wallet') return <WalletBranch path={pathOf(branches, 'wallet')} onPath={(p) => tree.setPath('wallet', p)} walks={walksOf(branches.find((b) => b.id === 'wallet'))} onToggle={(node) => tree.toggleNode('wallet', node)} leafOnly={railCollapsed} />;
+    if (id === 'profile' && ctx?.session && ownUsername) return <LiveOwnProfile session={ctx.session} username={ownUsername} />;
+    if (id === 'chains' && cleakerEndpoint) return <CleakerChainsView cleakerEndpoint={cleakerEndpoint} data-gui-node-id={nodeId + '.chains'} />;
+    return <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>Nothing under {id} yet.</Typography>;
+  };
+  const panes: BranchPane[] = branches.map((b): BranchPane => {
+    const entry = PERSONAL_ENTRIES.find((e) => e.id === b.id);
+    return {
+      id: b.id, title: entry?.label ?? b.id, icon: entry?.icon, anchor: '[data-qr-capsule-item="' + b.id + '"]',
+      tone: KEYCHAIN_TREE.tones[b.id as keyof typeof KEYCHAIN_TREE.tones], expression: branchExpression(b), content: contentOf(b.id),
+    };
+  });
 
   return (
     <Box
@@ -839,6 +847,7 @@ const CleakerKeysView: React.FC<DocumentPageProps> = ({ 'data-gui-node-id': node
         collapsed={tree.collapsed}
         onToggleCollapse={tree.toggleCollapsed}
         onClose={tree.close}
+        focus={tree.focus}
         empty={<Typography variant="body2" sx={{ color: 'text.secondary', py: 2 }}>Open a branch from the rail.</Typography>}
       />
     </Box>
@@ -846,7 +855,8 @@ const CleakerKeysView: React.FC<DocumentPageProps> = ({ 'data-gui-node-id': node
 };
 
 /** The keychain page's tree: its rail branches in the rail's order, its old links, and what the Keys path may hold. */
-const KEYCHAIN_TREE = { known: ['keys', 'wallet'], legacy: legacyKeysFragment, normalize: { keys: normalizeKeysPath } } as const;
+const KEYCHAIN_TREE = { known: PERSONAL_ENTRIES.map((e) => e.id), legacy: legacyKeysFragment, normalize: { keys: normalizeKeysPath },
+  tones: { keys: 'primary', wallet: 'secondary', profile: 'info', contacts: 'success', chains: 'warning' } } as const;
 
 // The other side of the cross-origin claim redirect: a caller (e.g.
 // netget's own claim page, on a DIFFERENT origin) sends the browser here
@@ -1587,7 +1597,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   const [addressBranches, setAddressBranches] = useState<AddressBranchesHost | null>(null);
   const hoveredBranch = useBranchHover();
   const addressBranchProps = addressBranches && addressBranches.branches.length ? {
-    branches: addressBranches.branches, onWalkBranch: addressBranches.walk,
+    branches: addressBranches.branches, branchTones: addressBranches.tones, branchFocus: addressBranches.focus, onGoBranch: addressBranches.go,
     hoveredBranch, onHoverBranch: setBranchHover,
   } : {};
   const session = ctx?.session ?? null;
@@ -2949,50 +2959,25 @@ const WelcomePage: React.FC<DocumentPageProps & { welcome?: { where: string } }>
   </Box>
 );
 
-// An entry of the signed-in identity (Wallet, Profile, Contacts: the left bar's links while signed in on the namespace's
-// own page; Keys has its own page). The page is the node: where it is in the identity (`ana.cleaker.me.wallet`) and,
-// for Profile, the profile the identity publishes, read live. A branch with nothing to draw yet says so.
-const PersonalEntryPage: React.FC<DocumentPageProps> = ({
-  'data-gui-node-id': nodeId = 'GUI.window.layout.content.entry',
-  'data-gui-component': nodeComponent = 'PersonalEntry',
-}) => {
-  const ctx = useOptionalSeedSessionContext();
+// An entry of the signed-in identity (/wallet, /profile, /contacts, /chains) is a branch of the one identity tree: its
+// address opens the branch view (the keychain page) with that branch beside what was open — no page of its own.
+const OpenIdentityBranch: React.FC<DocumentPageProps> = () => {
   const location = useLocation();
   const entry = PERSONAL_ENTRIES.find((e) => e.to === location.pathname);
-  const namespace = String(ctx?.semanticNamespace || ctx?.session?.semanticNamespace || '');
-  const username = namespace.split('.')[0] || '';
-  const session = ctx?.session ?? null;
-  return (
-    <Box
-      data-gui-node-id={nodeId}
-      data-gui-component={nodeComponent}
-      sx={{ px: { xs: 3, sm: 6 }, py: { xs: 5, sm: 8 }, pt: { xs: 10, sm: 8 }, maxWidth: 706, mx: 'auto', boxSizing: 'border-box', textAlign: 'center' }}
-    >
-      {/* GUI.Address already says where this is: no page title. Kept for assistive tech and as the node's name. */}
-      <Typography component="h1" data-gui-node-id={nodeId + '.title'} sx={{ position: 'absolute', width: '1px', height: '1px', margin: '-1px', padding: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 }}>
-        {namespace ? `${namespace}.${entry?.id ?? ''} — ${entry?.label ?? ''}` : entry?.label ?? ''}
-      </Typography>
-      {entry?.id === 'profile' && session && username ? (
-        <Box sx={{ mb: 3, '& > *': { alignItems: 'center !important' } }}><LiveOwnProfile session={session} username={username} /></Box>
-      ) : null}
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        Nothing is drawn for this branch yet.
-      </Typography>
-    </Box>
-  );
+  return <Navigate replace to={branchPageHref('/keychain', entry?.id ?? 'keys', KEYCHAIN_TREE)} />;
 };
 
 // Components the GUI document may name
 const DOCUMENT_PAGES: Record<string, React.ComponentType<any>> = {
   Landing: QRConnect,
   Welcome: WelcomePage,
-  PersonalEntry: PersonalEntryPage,
+  PersonalEntry: OpenIdentityBranch,
   Users: UsersView,
   Blockchain: CleakerBlockchainView,
   Url: CleakerUrlView,
   Keys: CleakerKeysView,
   Keychain: CleakerKeysView, // legacy name
-  Chains: CleakerChainsView,
+  Chains: OpenIdentityBranch,
   Netget: CleakerNetgetView,
   Claim: CleakerNetgetClaimView,
   Sign: CleakerNetgetAdminSignView,

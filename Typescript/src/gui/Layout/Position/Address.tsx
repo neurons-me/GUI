@@ -18,7 +18,8 @@
 // tests/integration/address.browser.test.mjs measures those gaps and fails when they drift.
 import React from 'react';
 import { alpha } from '@mui/material/styles';
-import type { OpenBranch } from '@/gui/Layout/BranchPanes/branchPath';
+import { compactExpression, compactWalks, type CompactNode, type OpenBranch } from '@/gui/Layout/BranchPanes/branchPath';
+import { branchColor, type BranchTone } from '@/gui/Layout/BranchPanes/branchTone';
 import ButtonBase from '@mui/material/ButtonBase';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
@@ -53,12 +54,17 @@ export type AddressProps = {
   title?: string;
   'data-gui-node-id'?: string;
   /**
-   * A page drawing a rail branch: the address writes its .me path right after the root, instead of the page and its
-   * fragment — `ns / keys . facebook` (the focused branch; other open branches are view state, not address). Each step
-   * walks its branch back up to it; the address is then the one trail (the panes carry none).
+   * A page drawing rail branches: right after the root, the address writes the whole open view in its COMPACT form
+   * (branchPath compactExpression) — `ns / keys.facebook + wallet.ethereum.{mainnet, sepolia}` — in the rail's order
+   * (a click never moves the text under the pointer), the focus in bold, each branch in its own colour. Every step is a place: clicking it goes there (what was open below closes).
+   * The page's fragment keeps the canonical union; this is only how it reads. The panes carry no trail of their own.
    */
   branches?: readonly OpenBranch[];
-  onWalkBranch?: (id: string, depth: number) => void;
+  /** Each branch's colour (a theme palette name, as its pane and lines use). */
+  branchTones?: Readonly<Record<string, BranchTone>>;
+  /** The focused branch (its address walk's last step is bold). Default: the first. */
+  branchFocus?: string | null;
+  onGoBranch?: (id: string, path: string[]) => void;
   /** The branch the pointer is on (rail icon, pane or here): its steps are lit. */
   hoveredBranch?: string | null;
   onHoverBranch?: (id: string | null) => void;
@@ -207,7 +213,7 @@ function LevelMenu({ label, items, onNavigate, links = false, nodeId }: { label:
 }
 
 export default function Address({ root, parts: partsProp = [], levelOf, onNavigate, hideRootBelow, title, 'data-gui-node-id': nodeId = 'GUI.window.layout.address',
-  branches, onWalkBranch, hoveredBranch = null, onHoverBranch }: AddressProps) {
+  branches, branchTones, branchFocus = null, onGoBranch, hoveredBranch = null, onHoverBranch }: AddressProps) {
   const drawBranches = Boolean(branches && branches.length);
   // with branches, the page and its fragment are not repeated: the branches' own paths follow the root
   const parts = drawBranches ? [] : partsProp;
@@ -216,7 +222,7 @@ export default function Address({ root, parts: partsProp = [], levelOf, onNaviga
   // when the address does not fit, its middle parts collapse to "…": measured once per change, as drawn in full
   const boxRef = React.useRef<HTMLElement>(null);
   const [mode, setMode] = React.useState<'measure' | 'full' | 'col'>('measure');
-  const key = all.map((p) => `${p.text}|${p.href ?? ''}`).join('/') + '|' + (branches ?? []).map((b) => [b.id, ...b.path].join('.')).join('|');
+  const key = all.map((p) => `${p.text}|${p.href ?? ''}`).join('/') + '|' + (branches ?? []).map((b) => compactExpression(b.id, b.walks ?? [b.path])).join('+');
   React.useLayoutEffect(() => { setMode('measure'); }, [key]);
   React.useEffect(() => {
     const re = () => setMode('measure');
@@ -275,29 +281,40 @@ export default function Address({ root, parts: partsProp = [], levelOf, onNaviga
 
   if (drawBranches && branches) {
     nodes.push(sep('sep-branches'));
-    branches.forEach((b) => {
-      const steps = [b.id, ...b.path];
+    const focusId = branchFocus ?? branches[0]?.id;
+    branches.forEach((b, bi) => {
       const lit = hoveredBranch === b.id;
+      const focused = b.id === focusId;
+      const color = (t: any) => branchColor(t, branchTones?.[b.id]);
+      // the address walk of this branch: its last step is where you are (bold); every other step is a link
+      const here = b.path.join('\u0001');
+      const step = (key: string, text: string, path: string[]) => {
+        const current = focused && path.join('\u0001') === here;
+        return current ? (
+          <Box key={key} component="span" aria-current="location" data-address-step={b.id + ':' + path.join('.')} sx={(t: any) => ({ ...currentSx, color: color(t) })}>{text}</Box>
+        ) : (
+          <Box key={key} component="button" type="button" data-address-step={b.id + ':' + path.join('.')} title={'Go to ' + [b.id, ...path].join('.')}
+            onClick={() => onGoBranch?.(b.id, path)}
+            sx={(t: any) => ({ ...linkSx, border: 'none', bgcolor: 'transparent', p: 0, cursor: 'pointer', color: alpha(color(t), 0.85), '&:hover': { color: color(t), textDecoration: 'underline' } })}>{text}</Box>
+        );
+      };
+      const dot = (key: string) => <Box key={key} component="span" aria-hidden="true" data-address-sep="." sx={{ ...SEP_SX, mx: '1px' }}>.</Box>;
+      const punct = (key: string, text: string) => <Box key={key} component="span" aria-hidden="true" sx={{ ...SEP_SX, mx: text === ', ' ? 0 : '1px', whiteSpace: 'pre' }}>{text}</Box>;
+      // the compact tree: one child goes on with a dot, a fork opens braces
+      const write = (list: readonly CompactNode[], k: string): React.ReactNode[] => {
+        if (!list.length) return [];
+        if (list.length === 1) { const n = list[0]; return [dot(k + 'd'), step(k + 's', n.step, n.path), ...write(n.children, k + '.0')]; }
+        return [dot(k + 'd'), punct(k + 'o', '{'), ...list.flatMap((n, i) => [...(i ? [punct(k + 'c' + i, ', ')] : []), step(k + 's' + i, n.step, n.path), ...write(n.children, k + '.' + i)]), punct(k + 'e', '}')];
+      };
+      if (bi > 0) nodes.push(<Box key={'union:' + b.id} component="span" aria-hidden="true" data-address-sep="+" sx={{ ...SEP_SX, mx: '6px' }}>+</Box>);
       nodes.push(
         <Box key={'branch:' + b.id} component="span" data-address-branch={b.id} data-address-branch-lit={lit ? '' : undefined}
+          title={compactExpression(b.id, b.walks ?? [b.path])}
           onMouseEnter={() => onHoverBranch?.(b.id)} onMouseLeave={() => onHoverBranch?.(null)}
           sx={(t: any) => ({ display: 'inline-flex', alignItems: 'center', flexShrink: 0, borderRadius: '4px', px: '2px',
-            bgcolor: lit ? alpha(t.palette.primary.main, 0.16) : 'transparent', transition: 'background-color 150ms' })}>
-          {steps.map((step, si) => {
-            const isLast = si === steps.length - 1;
-            return (
-              <React.Fragment key={si}>
-                {si > 0 ? <Box component="span" aria-hidden="true" data-address-sep="." sx={{ ...SEP_SX, mx: '1px' }}>.</Box> : null}
-                {isLast ? (
-                  <Box component="span" aria-current="location" data-address-step={b.id + ':' + si} sx={currentSx}>{step}</Box>
-                ) : (
-                  <Box component="button" type="button" data-address-step={b.id + ':' + si} title={'Back to ' + steps.slice(0, si + 1).join('.')}
-                    onClick={() => onWalkBranch?.(b.id, si)}
-                    sx={{ ...linkSx, border: 'none', bgcolor: 'transparent', p: 0, cursor: 'pointer' }}>{step}</Box>
-                )}
-              </React.Fragment>
-            );
-          })}
+            opacity: focused || lit ? 1 : 0.75, bgcolor: lit ? alpha(color(t), 0.16) : 'transparent', transition: 'background-color 150ms, opacity 150ms' })}>
+          {step('root', b.id, [])}
+          {write(compactWalks(b.walks ?? [b.path]), 'n')}
         </Box>,
       );
     });
