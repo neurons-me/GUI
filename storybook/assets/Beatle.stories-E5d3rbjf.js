@@ -195,7 +195,7 @@ independent channel to get it.`},variant:{required:!1,tsType:{name:"union",raw:"
 Beatle's expanded popover shares the same "only one launcher open at a
 time" mutual exclusion as ThemeLauncher/DevToolsLauncher when several
 sit in the same rail/bar. Defaults to \`'beatle'\` -- override only if
-two independent Beatle bubbles are ever mounted on the same page.`,defaultValue:{value:"'beatle'",computed:!1}},sx:{required:!1,tsType:{name:"any"},description:""}}};const Be=[{namespace:"jabellae",kind:"monad",online:!0,endpoint:"http://127.0.0.1:4021",trust:"owner"},{namespace:"alex",kind:"monad",online:!0,endpoint:"http://127.0.0.1:4022"},{namespace:"team.acme",kind:"monad",online:!1,endpoint:"http://127.0.0.1:4023"},{namespace:"local.netget",kind:"netget",online:!0}],Fa={title:"Pieces/NRP/Beatle",component:u,parameters:{layout:"padded"}},v={render:()=>e.jsxs(g,{sx:{maxWidth:480,display:"flex",flexDirection:"column",gap:2},children:[e.jsx(o,{variant:"caption",sx:{color:"text.secondary"},children:"Type a .me expression and press Enter to open a WebSocket channel via NRP."}),e.jsx(u,{defaultExpression:"jabellae"}),e.jsx(u,{defaultExpression:"jabellae + alex"}),e.jsx(u,{})]})},f={render:()=>e.jsxs(g,{sx:{display:"flex",gap:3,alignItems:"center"},children:[e.jsx(u,{variant:"bubble",defaultExpression:"jabellae"}),e.jsx(u,{variant:"bubble"})]})},b={parameters:{layout:"fullscreen"},render:()=>e.jsx(ve,{TopBar:{title:"NRP",elementsRight:[{type:"action",props:{element:e.jsx(u,{variant:"bubble",defaultExpression:"jabellae"})}}]},LeftBar:{elements:[{type:"link",props:{label:"Namespaces",icon:"hub"}},{type:"link",props:{label:"Channels",icon:"bolt"}},{type:"link",props:{label:"Mesh",icon:"polyline"}}]},RightBar:!1,Footer:!1,children:e.jsxs(g,{sx:{p:4,maxWidth:680,display:"flex",flexDirection:"column",gap:4},children:[e.jsxs(g,{children:[e.jsx(o,{variant:"h5",sx:{fontWeight:700,mb:.5},children:"Beatle"}),e.jsx(o,{variant:"body2",color:"text.secondary",children:"The NRP channel interface. Type any .me expression — a single namespace, a union, an intersection — and Beatle opens a bidirectional WebSocket to the resolved endpoint(s). The browser URL stays independent."})]}),e.jsx(u,{defaultExpression:"jabellae"}),e.jsx(g,{sx:{display:"flex",flexDirection:"column",gap:.75},children:["me://jabellae","me://jabellae + alex","me://jabellae ∩ team.acme","me://jabellae @ wikipedia.com",'me://(jabellae + alex) @ "https://wikipedia.com/Scarab"'].map(r=>e.jsx(o,{variant:"caption",sx:{color:"text.secondary",fontFamily:"monospace",fontSize:"0.72rem"},children:r},r))}),e.jsx(ee,{rows:Be})]})})};var U,$,H;v.parameters={...v.parameters,docs:{...(U=v.parameters)==null?void 0:U.docs,source:{originalSource:`{
+two independent Beatle bubbles are ever mounted on the same page.`,defaultValue:{value:"'beatle'",computed:!1}},sx:{required:!1,tsType:{name:"any"},description:""}}};const Be=[{namespace:"lucia",kind:"monad",online:!0,endpoint:"http://127.0.0.1:4021",trust:"owner"},{namespace:"alex",kind:"monad",online:!0,endpoint:"http://127.0.0.1:4022"},{namespace:"team.acme",kind:"monad",online:!1,endpoint:"http://127.0.0.1:4023"},{namespace:"local.netget",kind:"netget",online:!0}],Fa={title:"Pieces/NRP/Beatle",component:u,parameters:{layout:"padded"}},v={render:()=>e.jsxs(g,{sx:{maxWidth:480,display:"flex",flexDirection:"column",gap:2},children:[e.jsx(o,{variant:"caption",sx:{color:"text.secondary"},children:"Type a .me expression and press Enter to open a WebSocket channel via NRP."}),e.jsx(u,{defaultExpression:"lucia"}),e.jsx(u,{defaultExpression:"lucia + alex"}),e.jsx(u,{})]})},f={render:()=>e.jsxs(g,{sx:{display:"flex",gap:3,alignItems:"center"},children:[e.jsx(u,{variant:"bubble",defaultExpression:"lucia"}),e.jsx(u,{variant:"bubble"})]})},b={parameters:{layout:"fullscreen"},render:()=>e.jsx(ve,{TopBar:{title:"NRP",elementsRight:[{type:"action",props:{element:e.jsx(u,{variant:"bubble",defaultExpression:"lucia"})}}]},LeftBar:{elements:[{type:"link",props:{label:"Namespaces",icon:"hub"}},{type:"link",props:{label:"Channels",icon:"bolt"}},{type:"link",props:{label:"Mesh",icon:"polyline"}}]},RightBar:!1,Footer:!1,children:e.jsxs(g,{sx:{p:4,maxWidth:680,display:"flex",flexDirection:"column",gap:4},children:[e.jsxs(g,{children:[e.jsx(o,{variant:"h5",sx:{fontWeight:700,mb:.5},children:"Beatle"}),e.jsx(o,{variant:"body2",color:"text.secondary",children:"The NRP channel interface. Type any .me expression — a single namespace, a union, an intersection — and Beatle opens a bidirectional WebSocket to the resolved endpoint(s). The browser URL stays independent."})]}),e.jsx(u,{defaultExpression:"lucia"}),e.jsx(g,{sx:{display:"flex",flexDirection:"column",gap:.75},children:["me://lucia","me://lucia + alex","me://lucia ∩ team.acme","me://lucia @ wikipedia.com",'me://(lucia + alex) @ "https://wikipedia.com/Scarab"'].map(r=>e.jsx(o,{variant:"caption",sx:{color:"text.secondary",fontFamily:"monospace",fontSize:"0.72rem"},children:r},r))}),e.jsx(ee,{rows:Be})]})})};var U,$,H;v.parameters={...v.parameters,docs:{...(U=v.parameters)==null?void 0:U.docs,source:{originalSource:`{
   render: () => <Box sx={{
     maxWidth: 480,
     display: 'flex',
@@ -207,8 +207,8 @@ two independent Beatle bubbles are ever mounted on the same page.`,defaultValue:
     }}>
         Type a .me expression and press Enter to open a WebSocket channel via NRP.
       </Typography>
-      <Beatle defaultExpression="jabellae" />
-      <Beatle defaultExpression="jabellae + alex" />
+      <Beatle defaultExpression="lucia" />
+      <Beatle defaultExpression="lucia + alex" />
       <Beatle />
     </Box>
 }`,...(H=($=v.parameters)==null?void 0:$.docs)==null?void 0:H.source}}};var Q,G,J;f.parameters={...f.parameters,docs:{...(Q=f.parameters)==null?void 0:Q.docs,source:{originalSource:`{
@@ -217,7 +217,7 @@ two independent Beatle bubbles are ever mounted on the same page.`,defaultValue:
     gap: 3,
     alignItems: 'center'
   }}>
-      <Beatle variant="bubble" defaultExpression="jabellae" />
+      <Beatle variant="bubble" defaultExpression="lucia" />
       <Beatle variant="bubble" />
     </Box>
 }`,...(J=(G=f.parameters)==null?void 0:G.docs)==null?void 0:J.source}}};var Y,X,Z;b.parameters={...b.parameters,docs:{...(Y=b.parameters)==null?void 0:Y.docs,source:{originalSource:`{
@@ -235,7 +235,7 @@ two independent Beatle bubbles are ever mounted on the same page.`,defaultValue:
     {
       type: 'action',
       props: {
-        element: <Beatle variant="bubble" defaultExpression="jabellae" />
+        element: <Beatle variant="bubble" defaultExpression="lucia" />
       }
     }]
   }} LeftBar={{
@@ -278,14 +278,14 @@ two independent Beatle bubbles are ever mounted on the same page.`,defaultValue:
           </Typography>
         </Box>
 
-        <Beatle defaultExpression="jabellae" />
+        <Beatle defaultExpression="lucia" />
 
         <Box sx={{
         display: 'flex',
         flexDirection: 'column',
         gap: 0.75
       }}>
-          {['me://jabellae', 'me://jabellae + alex', 'me://jabellae ∩ team.acme', 'me://jabellae @ wikipedia.com', 'me://(jabellae + alex) @ "https://wikipedia.com/Scarab"'].map(expr => <Typography key={expr} variant="caption" sx={{
+          {['me://lucia', 'me://lucia + alex', 'me://lucia ∩ team.acme', 'me://lucia @ wikipedia.com', 'me://(lucia + alex) @ "https://wikipedia.com/Scarab"'].map(expr => <Typography key={expr} variant="caption" sx={{
           color: 'text.secondary',
           fontFamily: 'monospace',
           fontSize: '0.72rem'

@@ -86,9 +86,9 @@ Disposable monad (the F1 release-tree build, `MONAD_NETGET_DISABLED=1`) on a cop
 |---|---|---|
 | copy of the snapshot | 1,041 | 158 |
 | start and stop, no NRP (control) | 1,205 | 158 |
-| start, 5 × `nrp.open` for `me://jabellae.cleaker.me` over `/nrp`, stop | 1,374 | 163 |
+| start, 5 × `nrp.open` for `me://lucia.cleaker.me` over `/nrp`, stop | 1,374 | 163 |
 
-Each NRP open wrote one memory at `read` with value `["jabellae","cleaker","me"]`: the read writes to the chain.
+Each NRP open wrote one memory at `read` with value `["lucia","cleaker","me"]`: the read writes to the chain.
 Consistent with `nrpHandler.ts:92`, `(kernel as any).read?.(segments)` acting as a path builder on the `.me` proxy.
 
 Also seen, not investigated: each start added about 160 memories with no request (1,041 → 1,205; the second start

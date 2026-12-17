@@ -23,7 +23,7 @@ Kept apart throughout (they were mixed while this was discussed):
 |---|---|---|
 | Domain | `fulltrailer.com.mx` | a door: the name requests arrive by. Never signs, never owns a GUI. |
 | App | `fulltrailer`, `netget` | what serves those requests; it registers its parts. netget routes a domain to an app. |
-| Namespace | `cleaker.me`, `jabellae.cleaker.me` | a `.me`: a tree with an owner and an identity. An app lives under one (`cleaker.me/apps.fullTrailer`). |
+| Namespace | `cleaker.me`, `lucia.cleaker.me` | a `.me`: a tree with an owner and an identity. An app lives under one (`cleaker.me/apps.fullTrailer`). |
 | Shell | GUI's | the reusable frame: layout, `<Me>` + `<Cleaker>`, document rendering, the GUI's own pages. |
 | Bootstrap | per installation | the small entry point that hands the shell its configuration (below). Not GUI's. |
 

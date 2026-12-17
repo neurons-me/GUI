@@ -19,15 +19,15 @@ one implements the other, or unifies them without deciding on purpose.
 
 | Input | Context | Expected |
 |---|---|---|
-| `jabellae` | explicit `cleaker.me` | Interpreted per the protocol's own expansion rule (see NRP-v0.3.0.md — not yet cross-checked against this case). |
-| `jabellae` | none given | Do not invent a single root by guessing. See the resolved rule below — the fix for "no context" is never "pick one silently," it's "expand against every context that's genuinely active, as a union." |
+| `lucia` | explicit `cleaker.me` | Interpreted per the protocol's own expansion rule (see NRP-v0.3.0.md — not yet cross-checked against this case). |
+| `lucia` | none given | Do not invent a single root by guessing. See the resolved rule below — the fix for "no context" is never "pick one silently," it's "expand against every context that's genuinely active, as a union." |
 | an absolute destination | any context | The declared destination wins; context never overrides an already-qualified address. |
 | same expression + context, different identity | — | Permissions differ; the name's meaning does not change automatically with who's asking. |
 
 **Confirmed gap (code, not design doc):** `Beatle.tsx`'s `handleSubmit()` →
 `useBeatle.ts`'s `open()` calls `parseNRPExpression(raw)` directly — never
 `parseNRPURI`, never `expandBareHandles()` (the function that exists
-specifically to expand `jabellae` → `jabellae.<root>`). A bare handle is
+specifically to expand `lucia` → `lucia.<root>`). A bare handle is
 sent to the server completely unexpanded today. The resolver combobox in
 `Beatle.tsx` (`resolverLabel`/`namespaceToWs()`) picks which server the
 WebSocket connects to — it is NOT used as an expansion root either. Nothing
@@ -47,7 +47,7 @@ handle, never one "correct" context to guess between:
 - **Identity** — the currently-claimed namespace (whatever `.me` identity
   is actually signed in), independent of which host happens to be loaded.
   These two genuinely diverge in practice: you can browse `local.cleaker`
-  while claimed as `jabellae.cleaker.me` — location and identity are not
+  while claimed as `lucia.cleaker.me` — location and identity are not
   the same namespace just because one page happens to serve both roles.
 
 A bare handle with no explicit root (`alex`) does **not** resolve by

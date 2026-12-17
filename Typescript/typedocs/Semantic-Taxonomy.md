@@ -99,14 +99,14 @@ In short:
 
 ```ts
 // Written by monad at claim time
-me['me.username'] = 'jabellae';
+me['me.username'] = 'lucia';
 me['me.email.primary'] = 'sui@neurons.me';
 me['auth.claimed_at'] = 1744300000000;
 
 // Written by GUI during session
-writeMeValue(me, 'identity.session.username', 'jabellae');
-writeMeValue(me, 'identity.session.namespace', 'jabellae.cleaker.me');
-writeMeValue(me, 'runtime.cleaker.namespace.activeUrl', 'http://jabellae.localhost:8161');
+writeMeValue(me, 'identity.session.username', 'lucia');
+writeMeValue(me, 'identity.session.namespace', 'lucia.cleaker.me');
+writeMeValue(me, 'runtime.cleaker.namespace.activeUrl', 'http://lucia.localhost:8161');
 writeMeValue(me, 'runtime.mesh.surfaces', {});
 writeMeValue(me, 'ui.cleaker.viewMode', 'settings');
 ```
@@ -115,7 +115,7 @@ writeMeValue(me, 'ui.cleaker.viewMode', 'settings');
 
 ```ts
 // Don't write profile.* — deprecated
-writeMeValue(me, 'profile.username', 'jabellae');  // ❌ use me.username
+writeMeValue(me, 'profile.username', 'lucia');  // ❌ use me.username
 
 // Don't put runtime/UI data in canonical paths
 me['me.modalOpen'] = true;      // ❌

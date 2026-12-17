@@ -29,7 +29,7 @@
 | Users | `username`, `identityHash`, `publicKey`, `createdAt`, `updatedAt` | 1 |
 | Request telemetry | `surface.usage.*`: method, url, status, host, timings, CPU/RAM ratios, signed | 2,171 blocks |
 | Mesh / host telemetry | `_.mesh.*` (monad id, endpoint, public key, tags, last seen); `surface.host.*` | 169 + 30 |
-| `read` memories | value = the segments of a namespace (e.g. `["jabellae","cleaker","me"]`) | 324 |
+| `read` memories | value = the segments of a namespace (e.g. `["lucia","cleaker","me"]`) | 324 |
 | Domains | `domains.<name>.registered/identity`, `domainIndex.<name>.owner` | ~35 |
 | Gateway authority | `daemon.gateways.<id>`: owner, admins, grants, pubkeys, usernames, namespaces | 1 |
 | Keychain | `keychain.keys.<keyId>`: label, publicKey, `admin`, `authorization`, addedAt, addedBy | 1 |

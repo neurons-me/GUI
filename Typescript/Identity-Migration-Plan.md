@@ -1,4 +1,4 @@
-# Migrating `jabellae.cleaker.me` (gateway owner) to an agent-held identity: plan
+# Migrating `owner.cleaker.me` (gateway owner) to an agent-held identity: plan
 
 Status: **plan only, nothing executed.** Written 2026-11-14. Companion to `Agent-Protocol.md` (R10–R21) and
 `Identity-Access-Design.md` (§5 change-secret vs rotate-root). Production evidence is limited to public GETs and
@@ -11,7 +11,7 @@ was not re-read.
   `{identityHash, expression, namespace, rootNamespace, challenge, timestamp}` with no kdf or version tag
   (me `crypto.ts:1170`). The server claim (`ClaimRecord`, `PersistentClaimV1`) records no seed kind either. A public
   identityHash says nothing by itself about how guessable the seed is.
-- **How `jabellae` was most likely created (evidence, no credentials used):**
+- **How `owner` was most likely created (evidence, no credentials used):**
   - Production state was wiped and reinstalled on 2026-11-09 (r20261108-2). The gateway was claimed at 01:55:20Z
     through the browser: setup-code → verify → keychain key → `/setup/claim`.
   - The interface then deployed was GUI `94e99b3b`. In that release, the only UI register path is `Claim.tsx`. It
@@ -22,7 +22,7 @@ was not re-read.
   - `GatewaySetup.tsx` in that release signs nothing itself. It redirects to the Cleaker-origin claim view, which
     signs with the session already open there.
   - **Conclusion:** the historical flow is evidence, not certainty. The 2026-11-09 server log was not re-read.
-    A local vault (`this.me.identity-vault:v1:jabellae.cleaker.me`) would not settle it either, because a vault can
+    A local vault (`this.me.identity-vault:v1:owner.cleaker.me`) would not settle it either, because a vault can
     be written later by recovery or import (`RecoverAccount.tsx`, `linkExistingIdentity`).
 - **Consequence for the threat model.** If phrase-derived, the public identityHash is not a practical offline target
   (128-bit phrase). The real exposures are custody exposures:
@@ -36,12 +36,12 @@ was not re-read.
 - **Changing the secret that wraps a seed does not revoke a stolen copy of the seed.** Only moving authority to new
   material, and making every verifier refuse the old one, does.
 
-## 1. What `jabellae` holds today
+## 1. What `owner` holds today
 
 | Item | Where | Keyed by | Notes |
 |---|---|---|---|
 | Identity seed | client-side only (vault and/or 12 words) | — | identityHash = keccak("this.me/identity:v1::"+seed) |
-| Claim | kernel `daemon.claims.jabellae__cleaker__me` (`records.ts:53-55`) + signed file `claims/<ns>.json` (`PersistentClaimV1`) | namespace | holds `identityHash`, `publicKey` (HKDF branch key for handle `jabellae`) |
+| Claim | kernel `daemon.claims.owner__cleaker__me` (`records.ts:53-55`) + signed file `claims/<ns>.json` (`PersistentClaimV1`) | namespace | holds `identityHash`, `publicKey` (HKDF branch key for handle `owner`) |
 | Claim-key authority | POST / (`commandHandler.ts:308-341`), `/api/v1/commit` (`syncHandler.ts:195-218`), keychain bootstrap/recover (`keychain.ts:289-300,519-539`), `/claims/open` (`records.ts:636`) | claim `publicKey` | read live from the kernel, no cache |
 | Keychain keys | kernel `keychain.keys.<keyId>` | namespace | at least the one used for gateway setup; status read live |
 | Gateway authority | kernel `daemon.gateways.<gatewayId>`: owner, admins, namespaces, pubkeys (`gatewayAuthority.ts:92-105`) | **identityHash** | owner can grant/revoke admin, transfer owner, set main server |
@@ -51,10 +51,10 @@ was not re-read.
 | Chain authorship | memory rows; author resolved at read time from the current claim (`Blockchain/blockchain.ts:33-45`) | — | past signatures are not re-verified (`memoryStore.ts:148` stores `signature: null`) |
 | Monad session tokens | disabled (`http/session.ts:108-111`, 410) | — | none |
 
-The monad's own SEED identity (kernel root, netget registration, gateway identity) is separate from `jabellae` and
+The monad's own SEED identity (kernel root, netget registration, gateway identity) is separate from `owner` and
 **out of scope**: changing it would break hydration of the encrypted snapshot.
 
-To complete on the live state (read-only, once the VM answers): list jabellae's keychain keys, every
+To complete on the live state (read-only, once the VM answers): list owner's keychain keys, every
 `daemon.gateways.*` entry naming its identityHash, apps/groups it owns, and any other claim carrying the same
 identityHash (see §6).
 
@@ -63,7 +63,7 @@ identityHash (see §6).
 Generated **inside the agent**, never imported or rebuilt from the old seed or the 12 words (`Agent-Protocol.md` §5):
 
 1. **Agent signing key:** WebCrypto Ed25519, non-extractable, in the agent's IndexedDB (exists: `agentKeys.ts`).
-2. **New identity:** 32 random bytes → `new ME(seed)`, `'@'('jabellae')`. Its identityHash is new and unrelated to
+2. **New identity:** 32 random bytes → `new ME(seed)`, `'@'('owner')`. Its identityHash is new and unrelated to
    the old one. The seed is kept only until the registration is confirmed, then dropped (exists:
    `newPendingIdentity` / `confirmRegistered`).
 3. **Independent recovery authority (to build, R18):** a separate Ed25519 key registered at migration time as the
@@ -138,7 +138,7 @@ recovered from it.
 - Apps and groups owned by the old identityHash are re-owned.
 - One chain memory is written recording the rebind (old → new, statement hash).
 
-The name stays `jabellae.cleaker.me`; gateway ownership is never vacant.
+The name stays `owner.cleaker.me`; gateway ownership is never vacant.
 
 ## 4. Revoking the old authority: verifiers, sessions, caches
 

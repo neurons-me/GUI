@@ -10,8 +10,8 @@ direction, not a commitment, and is gated as stated. It complements
 
 | | What it answers | Where it lives |
 |---|---|---|
-| **Identity** | *Who* is acting | The person's `.me` root, held only by their identity agent. `jabellae.cleaker.me` is an identity's **address**. |
-| **Path** | *Where* a piece of information lives | A place in the tree: `cleaker.me/apps/fullTrailer/trips/…`, `jabellae.cleaker.me/profile/…`. |
+| **Identity** | *Who* is acting | The person's `.me` root, held only by their identity agent. `lucia.cleaker.me` is an identity's **address**. |
+| **Path** | *Where* a piece of information lives | A place in the tree: `cleaker.me/apps/fullTrailer/trips/…`, `lucia.cleaker.me/profile/…`. |
 | **Territory** | *Who may enter* a part of the tree | Each branch has an owner and its own rules: what it discloses, who may write. |
 
 - **Cleaker signs; it does not hold.** Cleaker is the identity door: it proves who you are and signs what you approve.
@@ -27,8 +27,8 @@ direction, not a commitment, and is gated as stated. It complements
 
 ```
 cleaker.me
-├── jabellae                 identity address (who)
-│   └── profile, notes, …    jabellae's own territory: theirs to disclose
+├── lucia                 identity address (who)
+│   └── profile, notes, …    lucia's own territory: theirs to disclose
 └── apps
     └── fullTrailer          the app's territory: its owner's rules
         ├── trips, rates     the business's records
@@ -42,7 +42,7 @@ cleaker.me
 | **Client** | Most people | A browser. Their `.me` resolves in it; a public namespace (e.g. `cleaker.me`) is the bridge. No local nginx or monad. | Works today for public reads (`cleaker.me @ localhost`). Sign-in needs the agent (§4). |
 | **Device that serves** | Someone publishing apps or a namespace from their own machine | Something that listens and routes locally — a light netget inside an app is enough — reporting to a main server. | Gated: cross-host registration needs signed heartbeats first (CLAUDE.md gaps 1–2); NAT needs a relay through the main server. |
 | **Main server** | `netget.site` (the VM) | nginx/OpenResty, public IP, certificates, domains, logs. The heavy setup belongs here. | Running. |
-| **Software agent (AI)** | Claude, ChatGPT, others | A **delegated identity** of its own (`claude.jabellae.cleaker.me`), created and signed by the person, with limited, revocable grants; reached through one MCP server that speaks NRP. | Direction. Needs delegation (§6) before any connection. |
+| **Software agent (AI)** | Claude, ChatGPT, others | A **delegated identity** of its own (`claude.lucia.cleaker.me`), created and signed by the person, with limited, revocable grants; reached through one MCP server that speaks NRP. | Direction. Needs delegation (§6) before any connection. |
 
 ## 3. Levels: from nothing to a full shell
 
@@ -88,7 +88,7 @@ Agreed 2026-11-06. A page with bars carries two marks with two owners, and they 
 - **The far end of the top bar is shared.** When the brand goes there it sits before the author's own elements
   (search, account, actions); it does not push them out.
 - **The position is split between the marks.** `who @ where`: the person's half goes beside their QR — their username on
-  top and the namespace below, smaller (`jabellae` / `cleaker.me`), or the namespace alone without a username — and
+  top and the namespace below, smaller (`lucia` / `cleaker.me`), or the namespace alone without a username — and
   the place's half beside the brand (`@localhost:5176`; the port stays, two ports are two places). Without a brand the
   place stays with the QR. The whole position is the tooltip and the first line of the QR's panel, where it can be
   copied.
