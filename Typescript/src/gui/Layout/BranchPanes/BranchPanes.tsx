@@ -102,7 +102,7 @@ export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, o
       const a = el.getBoundingClientRect(); const h = pane.getBoundingClientRect();
       if (!a.width || a.right > w.left) continue;
       icons.push({ id: p.id, x: a.right - w.left + 3, y: a.top + a.height / 2 - w.top });
-      boxes.push({ id: p.id, left: h.left - w.left, top: h.top - w.top });
+      boxes.push({ id: p.id, left: h.left - w.left, top: h.top - w.top, bottom: h.bottom - w.top });
     }
     const next = trunkRoutes(icons, boxes, stacked).routes;
     setLines((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));

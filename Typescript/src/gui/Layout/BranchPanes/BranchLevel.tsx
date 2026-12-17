@@ -21,7 +21,7 @@ import LevelMenu, { addAnchor, moreAnchor } from './LevelMenu';
 import { NodeCard, NodeChip, NodeLeaf, NodeRow, NodeRows, StatusDot, nodeIcon } from './BranchNode';
 import type { SiblingStage } from './siblingStage';
 import { useSiblingStage } from './useSiblingStage';
-import { CHILD_KIND_LABEL, addTarget, branchExpression, groupNodes, resolveWalk, type ChildKind, type NodeKind } from './branchPath';
+import { CHILD_KIND_LABEL, addTarget, branchExpression, groupNodes, normalizeWalks, resolveWalk, toggleWalk, type ChildKind, type NodeKind } from './branchPath';
 
 export interface LevelNode {
   id: string;
@@ -72,11 +72,24 @@ export interface BranchAdapter {
 
 type Panel = { kind: 'add'; spec: number } | { kind: 'action'; id: string } | null;
 
-export default function BranchLevel({ adapter, path, onPath, leafOnly = false }: { adapter: BranchAdapter; path: readonly string[]; onPath: (p: string[]) => void; leafOnly?: boolean }) {
+export default function BranchLevel({ adapter, path, onPath, walks, onToggle, leafOnly = false }: {
+  adapter: BranchAdapter;
+  /** The walk the address shows (where + Add creates; what a collapsed rail shows). */
+  path: readonly string[];
+  onPath: (p: string[]) => void;
+  /** Every open walk (a set: any node opens and closes on its own). Without it, only `path` is open (one walk). */
+  walks?: readonly (readonly string[])[];
+  /** A node clicked (open → close it and what hangs under it; closed → open it beside the rest). Without it: onPath. */
+  onToggle?: (node: string[]) => void;
+  leafOnly?: boolean;
+}) {
   const { branch } = adapter;
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const { walked, last } = resolveWalk(path, adapter.children);
-  const stage = useSiblingStage(rootRef, walked.length > 0, '[data-level-open]');
+  // only what exists is open: each walk is cut where its tree ends
+  const open = normalizeWalks((walks ?? [path]).map((w) => resolveWalk(w, adapter.children).walked));
+  const toggle = onToggle ?? ((node: string[]) => onPath(toggleWalk(open, node).path));
+  const stage = useSiblingStage(rootRef, open.length > 0, '[data-level-open]');
   const [panel, setPanel] = React.useState<Panel>(null);
   const closePanel = React.useCallback(() => setPanel(null), []);
   const at = addTarget(walked, last);
@@ -102,7 +115,7 @@ export default function BranchLevel({ adapter, path, onPath, leafOnly = false }:
       sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
       <LevelMenu branch={branch} add={add} more={more} note={adapter.note} />
       {adapter.banner?.(at)}
-      <Level adapter={adapter} depth={0} walked={walked} onPath={onPath} stage={stage} />
+      <Level adapter={adapter} at={[]} walks={open} onToggle={toggle} stage={stage} />
       <AnchoredPanel anchorId={anchorId} onClose={closePanel} width={action?.width ?? 380}
         title={panel?.kind === 'add' ? 'New child of ' + here : action?.label ?? ''}>
         {panel?.kind === 'add' && spec ? (
@@ -137,13 +150,14 @@ function LevelCard({ node: k, nodeId, selected = false, chevron = false, onClick
 
 const fade = { transition: 'opacity 180ms ease, filter 180ms ease', '@media (prefers-reduced-motion: reduce)': { transition: 'none' } };
 
-function Level({ adapter, depth, walked, onPath, stage }: { adapter: BranchAdapter; depth: number; walked: string[]; onPath: (p: string[]) => void; stage: SiblingStage }) {
-  const at = walked.slice(0, depth);
+function Level({ adapter, at, walks, onToggle, stage }: { adapter: BranchAdapter; at: string[]; walks: string[][]; onToggle: (node: string[]) => void; stage: SiblingStage }) {
+  const depth = at.length;
   const kids = adapter.children(at);
-  const sel = depth < walked.length ? kids.find((k) => k.id === walked[depth]) ?? null : null;
+  // the children open here: every one some walk passes through (walks reaching this level all start with `at`)
+  const openIds = new Set(walks.filter((w) => w.length > depth).map((w) => w[depth]));
+  const opened = kids.filter((k) => openIds.has(k.id));
   const nodeId = (k: LevelNode) => adapter.nodeIdPrefix + '.' + [...at, k.id].join('.');
-  const choose = (k: LevelNode) => onPath(sel?.id === k.id ? at : [...at, k.id]);
-  const close = () => onPath(at);
+  const choose = (k: LevelNode) => onToggle([...at, k.id]);
 
   if (!kids.length) {
     return <Box data-level-empty={branchExpression({ id: adapter.branch, path: at })}>{adapter.empty?.(at) ?? (
@@ -152,10 +166,10 @@ function Level({ adapter, depth, walked, onPath, stage }: { adapter: BranchAdapt
   }
   if (kids.every((k) => k.kind === 'row')) return <NodeRows nodes={kids} />;
 
-  const openBlock = sel ? (sel.kind === 'leaf' ? (
-    <NodeLeaf key={'open:' + sel.id} id={sel.id} sx={{ gridColumn: '1 / -1' }}>{adapter.leaf?.([...at, sel.id], close) ?? null}</NodeLeaf>
+  const openBlock = (sel: LevelNode) => (sel.kind === 'leaf' ? (
+    <NodeLeaf key={'open:' + sel.id} id={sel.id} sx={{ gridColumn: '1 / -1' }}>{adapter.leaf?.([...at, sel.id], () => onToggle([...at, sel.id])) ?? null}</NodeLeaf>
   ) : (
-    // the chosen branch's children hang from it on the accent line
+    // an open branch's children hang from it on the accent line (each open branch its own, one under the other)
     <Box key={'open:' + sel.id} data-level-open={sel.id} sx={(t) => ({ gridColumn: '1 / -1', position: 'relative', ml: 1.5, pl: 2, pt: 0.5, borderLeft: '1.5px solid ' + alpha(t.palette.primary.main, 0.75),
       animation: 'levelIn 180ms ease-out', '@keyframes levelIn': { from: { opacity: 0, transform: 'translateY(-4px)' }, to: { opacity: 1, transform: 'none' } },
       '@media (prefers-reduced-motion: reduce)': { animation: 'none' } })}>
@@ -163,37 +177,39 @@ function Level({ adapter, depth, walked, onPath, stage }: { adapter: BranchAdapt
         <Box component="span" sx={(t) => ({ position: 'absolute', left: -1, top: 14, width: 12, borderTop: '1.5px solid ' + alpha(t.palette.primary.main, 0.75) })} />
         {sel.label}
       </Typography>
-      <Level adapter={adapter} depth={depth + 1} walked={walked} onPath={onPath} stage={stage} />
+      <Level adapter={adapter} at={[...at, sel.id]} walks={walks.filter((w) => w[depth] === sel.id)} onToggle={onToggle} stage={stage} />
     </Box>
-  )) : null;
+  ));
+  const openBranches = opened.filter((k) => k.kind === 'branch').map(openBlock);
+  const anyOpen = opened.length > 0;
 
-  if (sel && stage === 2) {
-    // very tight: every sibling an icon (its name in the tooltip), then what was chosen
+  if (anyOpen && stage === 2) {
+    // very tight: every sibling an icon (its name in the tooltip), then what is open
     return (
       <Box data-level={depth} sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
         <Box data-level-siblings="icons" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
           {kids.map((k) => (
-            <NodeChip key={k.id} nodeId={nodeId(k)} iconOnly={k.id !== sel.id} selected={k.id === sel.id} icon={k.icon} label={k.label} on={k.on}
+            <NodeChip key={k.id} nodeId={nodeId(k)} iconOnly={!openIds.has(k.id)} selected={openIds.has(k.id)} icon={k.icon} label={k.label} on={k.on}
               title={k.label + (k.status ? ' · ' + k.status : '')} onClick={() => choose(k)} />
           ))}
         </Box>
-        {openBlock}
+        {opened.map(openBlock)}
       </Box>
     );
   }
 
-  const compact = Boolean(sel) && stage === 1;
+  const compact = anyOpen && stage === 1;
   return (
-    <Box data-level={depth} data-level-siblings={sel ? (compact ? 'rows' : 'dimmed') : undefined} sx={{ display: 'flex', flexDirection: 'column', gap: compact ? 1 : 1.25 }}>
+    <Box data-level={depth} data-level-siblings={anyOpen ? (compact ? 'rows' : 'dimmed') : undefined} sx={{ display: 'flex', flexDirection: 'column', gap: compact ? 1 : 1.25 }}>
       {groupNodes(kids).map((g) => (
         <Box key={g.group ?? '-'} data-level-group={g.group ?? ''}>
           {g.group ? <Typography variant="caption" sx={{ display: 'block', mb: 0.5, color: 'text.disabled', fontSize: '0.66rem' }}>{g.group}</Typography> : null}
           <Box sx={{ display: 'grid', gridTemplateColumns: compact ? 'repeat(auto-fill, minmax(min(100%, 150px), 1fr))' : 'repeat(auto-fill, minmax(min(100%, 180px), 1fr))', gap: compact ? 0.5 : 1 }}>
             {g.nodes.map((k) => {
-              const chosen = sel?.id === k.id;
-              // a chosen leaf opens in its own place; a chosen branch stays lit and unfolds below the level
-              if (chosen && k.kind === 'leaf') return openBlock;
-              const dim = Boolean(sel) && !chosen;
+              const chosen = openIds.has(k.id);
+              // an open leaf opens in its own place; an open branch stays lit and unfolds below the level
+              if (chosen && k.kind === 'leaf') return openBlock(k);
+              const dim = anyOpen && !chosen;
               return (
                 <Box key={k.id} data-level-node={branchExpression({ id: adapter.branch, path: [...at, k.id] })}
                   sx={{ minWidth: 0, ...fade, opacity: dim ? 0.5 : 1, filter: dim ? 'saturate(0.6)' : 'none', '&:hover': { opacity: 1, filter: 'none' } }}>
@@ -208,7 +224,7 @@ function Level({ adapter, depth, walked, onPath, stage }: { adapter: BranchAdapt
           </Box>
         </Box>
       ))}
-      {sel && sel.kind === 'branch' ? openBlock : null}
+      {openBranches}
     </Box>
   );
 }

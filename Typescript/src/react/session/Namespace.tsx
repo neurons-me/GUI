@@ -60,7 +60,7 @@ import { legacyKeysFragment, normalizeKeysPath } from '@/gui/All.This/Cleaker/Ke
 import WalletBranch from '@/gui/All.This/Cleaker/Wallet/WalletBranch';
 import BranchPanes, { FocusWideContext, RailBranchContext, RailCollapsedContext, type BranchPane, type RailBranchHost } from '@/gui/Layout/BranchPanes/BranchPanes';
 import { AddressBranchesContext, setBranchHover, useBranchHover, type AddressBranchesHost } from '@/gui/Layout/BranchPanes/branchHover';
-import { branchExpression, pathOf } from '@/gui/Layout/BranchPanes/branchPath';
+import { branchExpression, pathOf, walksOf } from '@/gui/Layout/BranchPanes/branchPath';
 import { useBranchFragment } from '@/gui/Layout/BranchPanes/useBranchFragment';
 import { createKeychainClient, type KeychainClient } from '@/gui/All.This/Cleaker/Keys/keychainClient';
 import type { KeychainKey } from '@/gui/All.This/Cleaker/Keys/keychainState';
@@ -766,6 +766,8 @@ const CleakerKeysView: React.FC<DocumentPageProps> = ({ 'data-gui-node-id': node
           serviceKeysNamespace={semanticNamespace}
           path={pathOf(branches, 'keys')}
           onPath={(p) => tree.setPath('keys', p)}
+          walks={walksOf(branches.find((b) => b.id === 'keys'))}
+          onToggle={(node) => tree.toggleNode('keys', node)}
           onRequestUnlock={async (keyId, passphrase) => {
             const ok = await client.unlockKey(keyId, passphrase);
             setNotice(ok ? null : 'Wrong passphrase for that key.');
@@ -814,7 +816,7 @@ const CleakerKeysView: React.FC<DocumentPageProps> = ({ 'data-gui-node-id': node
   const panes: BranchPane[] = branches.map((b): BranchPane => (b.id === 'wallet' ? {
     id: 'wallet', title: 'Wallet', icon: 'account_balance_wallet', anchor: '[data-qr-capsule-item="wallet"]',
     expression: branchExpression(b),
-    content: <WalletBranch path={pathOf(branches, 'wallet')} onPath={(p) => tree.setPath('wallet', p)} leafOnly={railCollapsed} />,
+    content: <WalletBranch path={pathOf(branches, 'wallet')} onPath={(p) => tree.setPath('wallet', p)} walks={walksOf(branches.find((b) => b.id === 'wallet'))} onToggle={(node) => tree.toggleNode('wallet', node)} leafOnly={railCollapsed} />,
   } : {
     id: 'keys', title: 'Keys', icon: 'key', anchor: '[data-qr-capsule-item="keys"]',
     expression: branchExpression(b),

@@ -46,7 +46,7 @@ async function readBalance(candidates: readonly RpcCandidate[], address: string)
   return { state: 'error', message: last };
 }
 
-export default function WalletBranch(props: { path: string[]; onPath: (path: string[]) => void; leafOnly?: boolean }) {
+export default function WalletBranch(props: { path: string[]; onPath: (path: string[]) => void; walks?: readonly (readonly string[])[]; onToggle?: (node: string[]) => void; leafOnly?: boolean }) {
   return defaultNetworks ? <ThisWalletBranch {...props} networks0={defaultNetworks} /> : <SampleWalletBranch {...props} />;
 }
 
@@ -56,7 +56,7 @@ const caption = { color: 'text.secondary', display: 'block' } as const;
 const chip = (t: any, tone: 'warn' | 'ok') => ({ display: 'inline-block', px: 0.75, py: 0.1, mr: 0.75, borderRadius: 1, fontSize: '0.62rem', fontWeight: 700, letterSpacing: '0.04em',
   border: '1px solid ' + (tone === 'warn' ? t.palette.warning.main : t.palette.divider), color: tone === 'warn' ? t.palette.warning.main : t.palette.text.secondary });
 
-function ThisWalletBranch({ path, onPath, leafOnly = false, networks0 }: { path: string[]; onPath: (path: string[]) => void; leafOnly?: boolean; networks0: Record<string, EvmNetwork> }) {
+function ThisWalletBranch({ path, onPath, walks, onToggle, leafOnly = false, networks0 }: { path: string[]; onPath: (path: string[]) => void; walks?: readonly (readonly string[])[]; onToggle?: (node: string[]) => void; leafOnly?: boolean; networks0: Record<string, EvmNetwork> }) {
   const [phrase] = React.useState(() => generateMnemonic()); // DEMO phrase: memory only, never shown
   const [index, setIndex] = React.useState<EthIndexState>(initialIndexState);
   const [networks, setNetworks] = React.useState<EvmNetworks>(() => (networks0[DEFAULT_TESTNET] ? { [DEFAULT_TESTNET]: networks0[DEFAULT_TESTNET], ...networks0 } : { ...networks0 }));
@@ -195,10 +195,10 @@ function ThisWalletBranch({ path, onPath, leafOnly = false, networks0 }: { path:
       : at.length === 2 ? 'No accounts here yet — + Add creates one or watches an address.' : undefined,
     note: 'this.wallet · BIP44 · ' + (PROXY ? 'wallet.crate proxy, public RPC as fallback' : 'public RPC (fallback; no proxy set)') + ' · read-only',
   };
-  return <BranchLevel adapter={adapter} path={path} onPath={onPath} leafOnly={leafOnly} />;
+  return <BranchLevel adapter={adapter} path={path} onPath={onPath} walks={walks} onToggle={onToggle} leafOnly={leafOnly} />;
 }
 
-function SampleWalletBranch({ path, onPath, leafOnly = false }: { path: string[]; onPath: (path: string[]) => void; leafOnly?: boolean }) {
+function SampleWalletBranch({ path, onPath, walks, onToggle, leafOnly = false }: { path: string[]; onPath: (path: string[]) => void; walks?: readonly (readonly string[])[]; onToggle?: (node: string[]) => void; leafOnly?: boolean }) {
   const [root, setRoot] = React.useState(WALLET_SAMPLE);
   const adapter: BranchAdapter = {
     branch: 'wallet',
@@ -215,5 +215,5 @@ function SampleWalletBranch({ path, onPath, leafOnly = false }: { path: string[]
     }] : []),
     note: 'sample data (this.wallet not found)',
   };
-  return <BranchLevel adapter={adapter} path={path} onPath={onPath} leafOnly={leafOnly} />;
+  return <BranchLevel adapter={adapter} path={path} onPath={onPath} walks={walks} onToggle={onToggle} leafOnly={leafOnly} />;
 }

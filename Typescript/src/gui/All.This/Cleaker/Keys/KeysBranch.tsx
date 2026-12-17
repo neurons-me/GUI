@@ -28,6 +28,9 @@ interface KeysBranchProps {
   serviceKeysNamespace: string | null;
   path: string[];
   onPath: (path: string[]) => void;
+  /** Every open walk (BranchLevel): any key opens beside the others. */
+  walks?: readonly (readonly string[])[];
+  onToggle?: (node: string[]) => void;
   onRequestUnlock?: (keyId: string, passphrase: string) => void;
   onSubmitAddKey?: (label: string, admin: boolean, passphrase: string) => void | Promise<void>;
   onRetryRegistration?: (publicKeyRaw: string) => void;
@@ -59,7 +62,7 @@ const defOf = (id: string | undefined): ServiceDef | null => (id ? SERVICE_DEFIN
 const where = (k: KeychainKey) => (k.localAvailability === 'available-unlocked' ? 'On this device · unlocked' : k.localAvailability === 'available-locked' ? 'On this device · locked' : 'Not on this device');
 
 export default function KeysBranch({
-  keys, pendingLocalRegistrations = [], serviceKeysNamespace, path, onPath,
+  keys, pendingLocalRegistrations = [], serviceKeysNamespace, path, onPath, walks, onToggle,
   onRequestUnlock = () => {}, onSubmitAddKey = () => {}, onRetryRegistration = () => {}, onConfirmRevoke = () => {}, onRecoverKeychain = () => {},
   leafOnly = false,
 }: KeysBranchProps) {
@@ -114,7 +117,7 @@ export default function KeysBranch({
     ],
     empty: () => <Typography variant="body2" sx={{ color: 'text.secondary' }}>Sign in to keep service keys on this device.</Typography>,
   };
-  return <BranchLevel adapter={adapter} path={path} onPath={onPath} leafOnly={leafOnly} />;
+  return <BranchLevel adapter={adapter} path={path} onPath={onPath} walks={walks} onToggle={onToggle} leafOnly={leafOnly} />;
 }
 
 /**

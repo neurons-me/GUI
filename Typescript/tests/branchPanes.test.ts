@@ -11,6 +11,7 @@ import { DEFAULT_STAGE_THRESHOLDS, nextSiblingStage } from '../src/gui/Layout/Br
 import { SERVICE_DEFINITIONS } from '../src/gui/All.This/Cleaker/Keys/serviceKeyVault';
 import { DEMO_ACCOUNT, MINE, WATCHING, addNetwork, balanceKey, formatWei, isEvmAddress, rpcLabel, thisWalletTree } from '../src/gui/All.This/Cleaker/Wallet/thisWalletTree';
 import { addTarget, childId, groupNodes, resolveWalk, type LevelNodeBase } from '../src/gui/Layout/BranchPanes/branchPath';
+import { isOpenNode, normalizeWalks, toggleBranchNode, toggleWalk, walksOf } from '../src/gui/Layout/BranchPanes/branchPath';
 
 let n = 0;
 const eq = (a: unknown, b: unknown, m: string) => { assert.deepEqual(a, b, m); n += 1; };
@@ -212,4 +213,28 @@ eq(walletNodeAt(thisWalletTree(NETS2, {}, {}, d01, () => false), ['ethereum', 's
 
 eq(parseBranches('', { ...opts, fallback: [{ id: 'keys', path: ['add'] }], normalize: { keys: normalizeKeysPath } }), [{ id: 'keys', path: [] }], 'a remembered old walk (keys.add) is normalized too');
 
+
+// a branch's open tree is a SET of walks: opening a node never closes another (free walk, not one path)
+eq(normalizeWalks([['twitch'], ['twitch'], [], ['accounts'], ['accounts', 'main']]), [['twitch'], ['accounts', 'main']], 'walks: duplicates, empties and ancestors fold in');
+let tgl = toggleWalk([['twitch']], ['facebook']);
+eq(tgl, { walks: [['twitch'], ['facebook']], path: ['facebook'] }, 'opening a second card keeps the first open; the address shows the new one');
+tgl = toggleWalk(tgl.walks, ['twitch']);
+eq(tgl, { walks: [['facebook']], path: [] }, 'closing one card closes only it; the address goes to its parent');
+const deep = toggleWalk(toggleWalk([['accounts', 'main']], ['accounts', 'savings']).walks, ['balances']);
+eq(deep.walks, [['accounts', 'main'], ['accounts', 'savings'], ['balances']], 'at any depth: siblings deep down and a branch beside stay open');
+eq(isOpenNode(deep.walks, ['accounts']), true, 'an ancestor of an open walk is open');
+eq(toggleWalk(deep.walks, ['accounts']).walks, [['balances']], 'closing a branch closes what hangs under it, nothing beside it');
+eq(toggleWalk(deep.walks, ['accounts', 'main']).walks, [['accounts'], ['accounts', 'savings'], ['balances']].filter((w) => w.join() !== 'accounts'), 'closing one deep child keeps its open sibling');
+eq(walksOf({ path: ['twitch'] }), [['twitch']], 'a branch without walks has its path open (older kept views)');
+const tb = toggleBranchNode([{ id: 'keys', path: ['twitch'] }, { id: 'wallet', path: ['accounts'] }], 'keys', ['facebook']);
+eq(tb, [{ id: 'keys', path: ['facebook'], walks: [['twitch'], ['facebook']] }, { id: 'wallet', path: ['accounts'] }], 'one branch toggled, the other untouched');
+eq(setBranchPath(tb, 'keys', []), [{ id: 'keys', path: [], walks: [['twitch']] }, tb[1]], 'the address walking back up closes only its own walk');
+eq(applyFragment({ open: tb, focus: 'keys' }, [{ id: 'keys', path: ['twitch'] }], known).open[0].walks, [['twitch'], ['facebook']], 'a fragment naming an open walk keeps the others');
+
+// the shortest line: a pane next to the rail that the icon is level with is entered straight across
+const level = trunkRoutes(icons, [{ id: 'keys', left: 0, top: 8, bottom: 600 }, { id: 'wallet', left: 654, top: 8, bottom: 600 }], false);
+eq(level.routes.map((r) => r.d), ['M-17 108 H0', 'M-17 156 H-9 V0 H668 V8'], 'side by side: keys straight in, wallet (not next to the rail) by the lane');
+eq(trunkRoutes(icons, [{ id: 'keys', left: 0, top: 200, bottom: 600 }], false).routes[0].d, 'M-17 108 H-9 V192 H14 V200', 'icon above the pane: by the lane as before');
+const levelStack = trunkRoutes(icons, [{ id: 'keys', left: 0, top: 8, bottom: 130 }, { id: 'wallet', left: 0, top: 135, bottom: 700 }], true);
+eq(levelStack.routes.map((r) => r.d), ['M-17 108 H0', 'M-17 156 H0'], 'stacked: each icon level with its pane goes straight in');
 console.log('branchPanes: ' + n + ' checks passed');

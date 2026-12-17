@@ -14,7 +14,11 @@
 //   leaf    navigable, ends the walk with its content   (keys.facebook)
 //   row     data inside a level, not a place            (a movement of wallet.accounts.main)
 
-export type OpenBranch = { id: string; path: string[] };
+//
+// A branch's open tree is a SET of walks: any node opens and closes on its own, at any depth (opening one never closes
+// another). `path` is the walk the address shows (the one acted on last); `walks` are all the open ones (no walk is a
+// prefix of another: a deeper walk already opens its ancestors). An OpenBranch without `walks` has just its path open.
+export type OpenBranch = { id: string; path: string[]; walks?: string[][] };
 export type NodeKind = 'branch' | 'leaf' | 'row';
 export interface LevelNodeBase { id: string; kind: NodeKind; group?: string }
 
@@ -72,7 +76,11 @@ export function focusHash(view: ViewState): string {
  *  names none leaves the view as it is. (An old comma link names several: all open, the first focused.) */
 export function applyFragment(view: ViewState, named: readonly OpenBranch[], known: readonly string[]): ViewState {
   if (!named.length) return view;
-  const open = [...view.open.filter((o) => !named.some((n) => n.id === o.id)), ...named.map((n) => ({ id: n.id, path: [...n.path] }))].sort(order(known));
+  // a branch already open keeps its other walks: the fragment only says which one the address shows
+  const open = [...view.open.filter((o) => !named.some((n) => n.id === o.id)), ...named.map((n) => {
+    const was = view.open.find((o) => o.id === n.id);
+    return was?.walks ? { id: n.id, path: [...n.path], walks: normalizeWalks([...was.walks, n.path]) } : { id: n.id, path: [...n.path] };
+  })].sort(order(known));
   return { open, focus: named[0].id };
 }
 
@@ -89,9 +97,64 @@ export function closeBranch(open: readonly OpenBranch[], id: string): OpenBranch
   return open.filter((b) => b.id !== id);
 }
 
-/** Go deeper (or back up) inside one branch; the others stay as they are. */
+/** Go deeper (or back up) along the address's walk of one branch; its other open walks and the other branches stay. */
 export function setBranchPath(open: readonly OpenBranch[], id: string, path: readonly string[]): OpenBranch[] {
-  return open.map((b) => (b.id === id ? { id, path: path.filter(Boolean) } : b));
+  return open.map((b) => {
+    if (b.id !== id) return b;
+    const p = path.filter(Boolean);
+    if (!b.walks) return { id, path: p };
+    const others = walksOf(b).filter((w) => !samePath(w, b.path));
+    return { id, path: p, walks: normalizeWalks([...others, p]) };
+  });
+}
+
+const startsWith = (w: readonly string[], p: readonly string[]) => p.length <= w.length && p.every((s, i) => w[i] === s);
+const samePath = (a: readonly string[], b: readonly string[]) => a.length === b.length && startsWith(a, b);
+
+/** The open walks as a set: empty ones dropped, duplicates and walks that are a prefix of another folded in (first order kept). */
+export function normalizeWalks(walks: readonly (readonly string[])[]): string[][] {
+  const out: string[][] = [];
+  for (const w of walks) {
+    const c = w.filter(Boolean);
+    // already open (equal to, or an ancestor of, a walk kept): nothing new
+    if (!c.length || out.some((o) => startsWith(o, c))) continue;
+    // deeper than a walk kept: it takes that walk's place (kept walks are never prefixes of each other, so at most one)
+    const i = out.findIndex((o) => startsWith(c, o));
+    if (i >= 0) out[i] = [...c]; else out.push([...c]);
+  }
+  return out;
+}
+
+/** Every walk open in a branch (just its path for a branch that never opened a second one). */
+export function walksOf(b: { path: readonly string[]; walks?: readonly (readonly string[])[] } | undefined): string[][] {
+  if (!b) return [];
+  return normalizeWalks(b.walks ?? [b.path]);
+}
+
+/** Is the node at `node` open (on some walk)? */
+export const isOpenNode = (walks: readonly (readonly string[])[], node: readonly string[]) => walks.some((w) => startsWith(w, node));
+
+/**
+ * A node clicked: a closed one opens BESIDE what is open (and becomes the address); an open one closes with everything
+ * under it, its parent staying open (and becoming the address). Nothing else moves.
+ */
+export function toggleWalk(walks: readonly (readonly string[])[], node: readonly string[]): { walks: string[][]; path: string[] } {
+  const n = node.filter(Boolean);
+  if (!n.length) return { walks: normalizeWalks(walks), path: [] };
+  if (isOpenNode(walks, n)) {
+    const parent = n.slice(0, -1);
+    return { walks: normalizeWalks(walks.map((w) => (startsWith(w, n) ? parent : [...w]))), path: parent };
+  }
+  return { walks: normalizeWalks([...walks, n]), path: [...n] };
+}
+
+/** One branch's walk toggled at `node`; the other branches stay as they are. */
+export function toggleBranchNode(open: readonly OpenBranch[], id: string, node: readonly string[]): OpenBranch[] {
+  return open.map((b) => {
+    if (b.id !== id) return b;
+    const t = toggleWalk(walksOf(b), node);
+    return { id, path: t.path, walks: t.walks };
+  });
 }
 
 export function pathOf(open: readonly OpenBranch[], id: string): string[] {

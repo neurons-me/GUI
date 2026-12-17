@@ -7,13 +7,14 @@ import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useRailBranches } from './BranchPanes';
 import { useAddressBranches } from './branchHover';
-import { applyFragment, closeBranch, focusHash, parseBranches, rememberWalks, setBranchPath, settleFocus, toggleBranch, type OpenBranch, type ParseOptions, type ViewState } from './branchPath';
+import { applyFragment, closeBranch, focusHash, normalizeWalks, parseBranches, rememberWalks, setBranchPath, settleFocus, toggleBranch, toggleBranchNode, type OpenBranch, type ParseOptions, type ViewState } from './branchPath';
 
 /** localStorage key prefix (per pathname) of the view state of a branch page. */
 const WALKED_KEY = 'gui.branches:';
 type Stored = { view: ViewState; walks: Record<string, string[]>; collapsed: string[] };
 
 const asPath = (p: unknown): string[] => (Array.isArray(p) ? p.map(String) : []);
+const asWalks = (w: unknown): string[][] | undefined => (Array.isArray(w) ? normalizeWalks(w.map(asPath)) : undefined);
 
 function readStored(key: string, parse: (hash: string) => OpenBranch[]): Stored {
   const empty: Stored = { view: { open: [], focus: null }, walks: {}, collapsed: [] };
@@ -21,7 +22,7 @@ function readStored(key: string, parse: (hash: string) => OpenBranch[]): Stored 
     const v = JSON.parse(globalThis.localStorage?.getItem(key) ?? 'null');
     if (!v || typeof v !== 'object') return empty;
     // the earlier form kept one fragment string (possibly comma-joined): read it as legacy input
-    const open: OpenBranch[] = Array.isArray(v.open) ? v.open.filter((b: any) => b && typeof b.id === 'string').map((b: any) => ({ id: b.id, path: asPath(b.path) })) : typeof v.hash === 'string' ? parse(v.hash) : [];
+    const open: OpenBranch[] = Array.isArray(v.open) ? v.open.filter((b: any) => b && typeof b.id === 'string').map((b: any) => { const walks = asWalks(b.walks); return walks ? { id: b.id, path: asPath(b.path), walks } : { id: b.id, path: asPath(b.path) }; }) : typeof v.hash === 'string' ? parse(v.hash) : [];
     return {
       view: settleFocus(open, typeof v.focus === 'string' ? v.focus : null),
       walks: v.walks && typeof v.walks === 'object' ? Object.fromEntries(Object.entries(v.walks).map(([k, p]) => [k, asPath(p)])) : {},
@@ -58,6 +59,8 @@ export function useBranchFragment({ known, legacy, normalize }: Pick<ParseOption
 
   // acting on a branch focuses it: the address follows
   const setPath = React.useCallback((id: string, path: string[]) => commit({ open: setBranchPath(viewRef.current.open, id, path), focus: id }), [commit]);
+  // a node of one branch clicked: it opens beside what is open, or closes with what hangs under it (branchPath toggleWalk)
+  const toggleNode = React.useCallback((id: string, node: string[]) => commit({ open: toggleBranchNode(viewRef.current.open, id, node), focus: id }), [commit]);
   const toggle = React.useCallback((id: string) => {
     const wasOpen = viewRef.current.open.some((o) => o.id === id);
     commit(settleFocus(toggleBranch(viewRef.current.open, id, known, walksRef.current), wasOpen ? viewRef.current.focus : id));
@@ -85,5 +88,5 @@ export function useBranchFragment({ known, legacy, normalize }: Pick<ParseOption
     if (expr && location.hash !== expr) navigate({ pathname: location.pathname, search: location.search, hash: expr }, { replace: true });
   }, [walkedKey, expr, kept, collapsed, location.hash, location.pathname, location.search, navigate]);
 
-  return { branches: view.open, focus: view.focus, setPath, close, collapsed, toggleCollapsed };
+  return { branches: view.open, focus: view.focus, setPath, toggleNode, close, collapsed, toggleCollapsed };
 }
