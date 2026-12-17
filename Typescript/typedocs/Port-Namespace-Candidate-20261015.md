@@ -20,9 +20,9 @@ has a stale `dist`. The GUI tree builds against the cleaker built from the pinne
 
 ## Reproducible outputs (sha256; cleaker rebuilt twice in the same clean tree: identical)
 ```
-134ec61f8c6fb0e6fac159e1cad405ebbd7bc970a244724a7e591cd4d2d8d53a  /Users/suign/.get/candidates/port-is-transport-20261015-1528/src/cleaker/Typescript/dist/cleaker.es.js
-64d42f8d10c50e376a4196ad03718b05546a97b2097bc0c0c7e0ff803635cef9  /Users/suign/.get/candidates/port-is-transport-20261015-1528/src/cleaker/Typescript/dist/cleaker.cjs
-df6e82a9d495125e150ae3817e8939ec24616464cafc6ce320deb1ca7c419100  /Users/suign/.get/candidates/port-is-transport-20261015-1528/src/cleaker/Typescript/dist/cleaker.umd.js
+134ec61f8c6fb0e6fac159e1cad405ebbd7bc970a244724a7e591cd4d2d8d53a  CANDIDATE/src/cleaker/Typescript/dist/cleaker.es.js
+64d42f8d10c50e376a4196ad03718b05546a97b2097bc0c0c7e0ff803635cef9  CANDIDATE/src/cleaker/Typescript/dist/cleaker.cjs
+df6e82a9d495125e150ae3817e8939ec24616464cafc6ce320deb1ca7c419100  CANDIDATE/src/cleaker/Typescript/dist/cleaker.umd.js
 915581633326f2adb654a984bb592c1ab7b089d2c6a97c81061eda99381b24c5  dist/Cleaker--Kx5h02j.js
 8d92257f3463c16d1412e4a7e309d1b092a3cdc3ef9e3dcf87af58d544193c5e  dist/CodeBlock-BvjqhfBB.js
 4723a01395202b80a4f06be8c11143659cfc56fc3b9ca4258071fc91976e9e5a  dist/DevToolsLauncher-D4s5Zwzb.js
@@ -84,12 +84,12 @@ PASS  0. the disposable door is up  — door :49697, API :49696, monad :49695
 PASS  1.1 the interface comes through the door  — status 200
 PASS  1.2 /api/fuel goes through the door to the app's server
 PASS  1.3 the same server answers on its own port
-PASS  2.1 one namespace through three addresses  — fulltrailer.suis-macbook-air.local | fulltrailer.suis-macbook-air.local | fulltrailer.suis-macbook-air.local
+PASS  2.1 one namespace through three addresses  — fulltrailer.my-laptop.local | fulltrailer.my-laptop.local | fulltrailer.my-laptop.local
 PASS  2.2 three transports
 PASS  3.1 through the door: it signs in  — 1 sign-in(s)
-PASS  3.2 the namespace that arrived is the bare one, signed  — ana.fulltrailer.suis-macbook-air.local
+PASS  3.2 the namespace that arrived is the bare one, signed  — ana.fulltrailer.my-laptop.local
 PASS  4.1 the API is not a monad: the attempt fails  — REQUEST_FAILED_404
-PASS  4.2 every destination contacted is the API's port  — http://fulltrailer.suis-macbook-air.local:49696/claims/signIn, http://fulltrailer.suis-macbook-air.local:49696/
+PASS  4.2 every destination contacted is the API's port  — http://fulltrailer.my-laptop.local:49696/claims/signIn, http://fulltrailer.my-laptop.local:49696/
 PASS  4.3 no signed proof reached the door's monad
 PASS  5.1 the contradiction is reported, not resolved  — TRANSPORT_PORT_CONFLICT
 PASS  5.2 nothing was sent for it
@@ -109,7 +109,7 @@ PASS  3.1 the same identity and namespace through the monad's own port
 PASS  4.1 a contradictory written port is refused  — TRANSPORT_PORT_CONFLICT
 PASS  4.2 nothing was sent for it
 PASS  5.1 the declared door is down: the attempt fails  — NETWORK_ERROR
-PASS  5.2 only that door was contacted (not the page's door, not the monad, not cleaker.me/localhost)  — fulltrailer.suis-macbook-air.local:49718
+PASS  5.2 only that door was contacted (not the page's door, not the monad, not cleaker.me/localhost)  — fulltrailer.my-laptop.local:49718
 PASS  6.1 one identity, one namespace, three transports
 disposable monad port: gone
 

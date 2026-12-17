@@ -1,7 +1,7 @@
 # Port-is-the-transport — the candidate rebuilt FROM SCRATCH (2026-10-15)
 
 Not published, not deployed, not merged. Produced by `tests/port-namespace/candidate/assemble-from-scratch.sh` in
-`/Users/suign/.get/candidates/port-is-transport-scratch-20261015-1539` (kept as the verified reference).
+`(kept outside the repo)` (kept as the verified reference).
 
 ## Method (the release method, with no installed workspace and no dist of any checkout)
 1. skeleton (`package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `turbo.json`) from an all.this commit;
@@ -10,12 +10,12 @@ Not published, not deployed, not merged. Produced by `tests/port-namespace/candi
 
 ## Pinned inputs
 ```
-.	fbd536dca3bb914b3a978fb2a2542a2bf68e4073	all.this skeleton	/Users/suign/Desktop/Neuroverse/all.this
-me	3e7dc8cec340e36fdfeaa033e652585c2e9e369c	Merge feat/known-root-single-label (declared roots) onto origin/main 4.2.0	/Users/suign/Desktop/Neuroverse/all.this/me
-modules/cleaker	d044746beb0dd2776009c128008fb52716739fae	binder: discovery and the authorization to send a signature are separate (authorizeDiscove	/Users/suign/Desktop/Neuroverse/all.this/cleaker-port-namespace
-modules/monad	ef4320e7286cac22bc169f5e4eb4d7a52475d44b	root read: a name this monad does not resolve is not answered from the root's storage	/Users/suign/Desktop/Neuroverse/all.this/monad-candidate
-modules/netget	f0d4b8b72cbf5254f18b4a4b56735ce834d1f950	front end: the main-server door declares its namespace; other doors resolve it	/Users/suign/Desktop/Neuroverse/all.this/netget-main-entry
-packages/GUI	413d09d5c65ddb5597c90c1b80bf6370435ff771	candidate: assemble-from-scratch (release method: skeleton + git archive trees + pnpm inst	/Users/suign/Desktop/Neuroverse/all.this/gui-port-isolated
+.	fbd536dca3bb914b3a978fb2a2542a2bf68e4073	all.this skeleton	WORKSPACE/all.this
+me	3e7dc8cec340e36fdfeaa033e652585c2e9e369c	Merge feat/known-root-single-label (declared roots) onto origin/main 4.2.0	WORKSPACE/all.this/me
+modules/cleaker	d044746beb0dd2776009c128008fb52716739fae	binder: discovery and the authorization to send a signature are separate (authorizeDiscove	WORKSPACE/all.this/cleaker-port-namespace
+modules/monad	ef4320e7286cac22bc169f5e4eb4d7a52475d44b	root read: a name this monad does not resolve is not answered from the root's storage	WORKSPACE/all.this/monad-candidate
+modules/netget	f0d4b8b72cbf5254f18b4a4b56735ce834d1f950	front end: the main-server door declares its namespace; other doors resolve it	WORKSPACE/all.this/netget-main-entry
+packages/GUI	413d09d5c65ddb5597c90c1b80bf6370435ff771	candidate: assemble-from-scratch (release method: skeleton + git archive trees + pnpm inst	WORKSPACE/all.this/gui-port-isolated
 ```
 Tools: node v24.13.1, pnpm 10.33.2, OpenResty 1.29.2.3 (the disposable door).
 
@@ -92,7 +92,7 @@ PASS  3.1 the same identity and namespace through the monad's own port
 PASS  4.1 a contradictory written port is refused  — TRANSPORT_PORT_CONFLICT
 PASS  4.2 nothing was sent for it
 PASS  5.1 the declared door is down: the attempt fails  — NETWORK_ERROR
-PASS  5.2 only that door was contacted (not the page's door, not the monad, not cleaker.me/localhost)  — fulltrailer.suis-macbook-air.local:54381
+PASS  5.2 only that door was contacted (not the page's door, not the monad, not cleaker.me/localhost)  — fulltrailer.my-laptop.local:54381
 PASS  6.1 one identity, one namespace, three transports
 disposable monad port: gone
 

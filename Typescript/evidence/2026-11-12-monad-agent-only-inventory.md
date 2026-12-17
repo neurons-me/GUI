@@ -142,7 +142,7 @@ So: it does not let anyone sign in or claim as someone else, and it does not ins
 fixed fields into any namespace's storage (claimed ones included) and disable keychain records and other records by
 replacing them with a pointer.
 
-**Production exposure (configuration and code only, no write sent):** the live release `r20261108-3` still mounts it
+**Production exposure at the time (2026-11-12; since fixed in monad main, which answers 410 `LEGACY_USERS_WRITE_DISABLED`):** the live release `r20261108-3` still mounts it
 (`dist/src/http/legacy.js:16`, `app.js:180`), and the VM's OpenResty sends `cleaker.me` / `*.cleaker.me` `location /`,
 any method, through `surface_proxy.lua` to a monad: **reachable from the internet**. The retained access logs (1 Jun
 to 12 Nov 2026, with gaps; `.6` missing) contain no `POST /users`; only scanner requests for other software's
@@ -154,4 +154,4 @@ dotted, reserved paths, case, trailing slash, any host), no memory appended, wri
 unchanged (owner's key still signs, an attacker's does not), and claiming a namespace still registers the name and
 signs in. Fails on the previous code. Full monad suite on that commit alone: 711 passed; 2 files red for environment
 reasons only (`js-sha3` missing in this worktree; a `gatewayAuthority` setup flake under parallel load, 3/3 alone).
-Investigation test and its output kept at `~/.get/evidence/monad-legacy-users-2026-11/`.
+Investigation test and its output kept at `(kept outside the repo)`.

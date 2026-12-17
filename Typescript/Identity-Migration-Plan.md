@@ -218,7 +218,7 @@ Failures midway (fault injection like `agentRegistrationDurability.process.test.
     duplicate; link from an agent-only holder. All 4 fail on `2bde6cef`.
   - **Suite.** 80/80 files, 755 green plus 1 todo. `signUpClaimFlow` was actually run, with temporary resolution
     links, and passes; reading it was not enough to claim it was unaffected.
-- netget, local and uncommitted in `~/.get/worktrees/netget-main` on `cfbcb93`:
+- netget, local and uncommitted in `(kept outside the repo)` on `cfbcb93`:
   - **Snapshot carries the binding.** The snapshot carries `namespaces`, copied from the monad's gateway-authority
     record.
   - **Session bound at issue and resolve.** An admin session is issued only for a key of the anchored namespace, and

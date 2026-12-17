@@ -128,7 +128,7 @@ function normalizeProofTimestamp(proof, payload) {
 - **This does not depend on the agent.** It is a defect in the current path, and it should be fixed as its own change.
 
 **Update, same day — fixed locally, not in production.**
-- **Where:** commit `b710c5ed` in worktree `~/.get/worktrees/monad-main` , pushed to `origin/main` (fast-forward of `8c253db3`). **Deployed to the VM 2026-11-10 22:10 UTC** (only records.js/.ts in live r20261108-3; probe on the live monad: before CLAIM_VERIFICATION_FAILED, after PROOF_TIMESTAMP_INVALID; backup /mnt/neuroverse/backups/f1-hotfix-20261110-221001).
+- **Where:** commit `b710c5ed` in worktree `(kept outside the repo)` , pushed to `origin/main` (fast-forward of `8c253db3`). **Deployed to the VM 2026-11-10 22:10 UTC** (only records.js/.ts in live r20261108-3; probe on the live monad: before CLAIM_VERIFICATION_FAILED, after PROOF_TIMESTAMP_INVALID; backup DATA_DISK/backups/f1-hotfix-20261110-221001).
 - **The change:** `normalizeProofTimestamp` was removed. `resolveClaimIdentity` and `openNamespace` now use only `payload.timestamp`, the timestamp inside the signed message.
 - **Test:** `tests/claimProofFreshness.test.ts`, 11 cases. It passes with the fix and fails 9/11 without it (reverted and re-run to confirm).
 - **Other checks:**

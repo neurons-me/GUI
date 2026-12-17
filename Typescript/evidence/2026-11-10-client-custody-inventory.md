@@ -18,7 +18,7 @@ file cited below was compared (`cmp`) against the production source tree. Server
 | netget front end | `e683571` | `dc34f45` |
 
 "Prod = yes" means the code is in r20261108-3. For the interface it also means the marker strings were
-found in `index-DwjEXdsx.js`. The marker check was run against the copy in `~/.get/releases/r20261109-1`, not
+found in `index-DwjEXdsx.js`. The marker check was run against the copy in `(kept outside the repo)`, not
 against the file the VM serves.
 
 Paths are relative to `packages/GUI/Typescript/src` unless they name a repo.

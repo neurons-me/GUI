@@ -6,7 +6,7 @@
 ## What was examined
 
 - **Live:** `GET https://cleaker.me/` without `Accept: text/html`, 2026-11-11 after the flood cleanup (VM release
-  r20261108-3 + F1 hotfix). Copy kept privately at `~/.get/evidence/root-endpoint-2026-11/` (mode 700, not in git).
+  r20261108-3 + F1 hotfix). Copy kept privately at `(kept outside the repo)` (mode 700, not in git).
 - **Code:** monad `b710c5ed` (same as deployed): `app.ts:185-191`, `handlers/ledgerHandler.ts` (`root`, `rootRead`,
   `usersVisibleFrom`, `readBlocks`), `http/shell.ts` (`wantsHtml`), `http/namespace.ts` (`filterBlocksByNamespace`).
 - **Consumers searched:** GUI `src`, cleaker `src`, netget `main` (front end + modules), `apps/`. Tests, stories and

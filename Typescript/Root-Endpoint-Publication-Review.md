@@ -80,7 +80,7 @@ Still to close: the exact fields per surface, and the tests. The tests run again
 ## Test: an NRP read adds memories (2026-11-11)
 
 Disposable monad (the F1 release-tree build, `MONAD_NETGET_DISABLED=1`) on a copy of the cleaned VM snapshot; script
-`~/.get/local/nrp-read-test/run.sh`. `read` memories counted in the snapshot saved at each stop:
+`(kept outside the repo)`. `read` memories counted in the snapshot saved at each stop:
 
 | Step | Memories | `read` memories |
 |---|---|---|

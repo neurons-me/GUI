@@ -35,7 +35,7 @@ The host must serve \`/sw.js\` and \`/manifest.webmanifest\` from the root with 
 
 ## Local preview of cleaker.me
 
-\`/Users/suign/agent-tools/cleaker-me-app\` (outside the repos): \`npx vite build\`, then \`PORT=8775 MONAD=http://127.0.0.1:7401 node serve.mjs\`.
+\`(a local folder outside the repos)\` (outside the repos): \`npx vite build\`, then \`PORT=8775 MONAD=http://127.0.0.1:7401 node serve.mjs\`.
 Open \`http://127.0.0.1:8775/\`. \`node verify.mjs\` runs the installability, cache, offline and claim checks (claim runs against a disposable monad).
 \`src/sites.ts\` is the empty place for a future "sites" list (sites open in Chrome, where the extension cleaks them).
 

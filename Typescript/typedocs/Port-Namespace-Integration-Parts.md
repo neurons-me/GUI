@@ -1,6 +1,6 @@
 # Port-is-the-transport — integration by reviewable parts (2026-10-15)
 
-Nothing here is merged, published or deployed. The reference candidate (`~/.get/candidates/port-is-transport-*`) stays as the
+Nothing here is merged, published or deployed. The reference candidate (`(kept outside the repo)`) stays as the
 verified whole; this document splits it so each part can be reviewed and landed on its own.
 
 Separation criterion: **functional dependency** (a later commit uses something an earlier one introduced; removing the earlier

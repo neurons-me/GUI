@@ -39,7 +39,7 @@ The page is bound to namespace `N` when **all** of these hold (`isBoundToPage` i
 3. what it answered for (`target.namespace.me`) is `N`, or `N` is a handle under it (`ana.N`).
 
 What the door answered decides the name, not the host. A page at `localhost:6006` whose own door answers `namespace` is
-the namespace `namespace`; a page at `fulltrailer.com.mx` whose monad answers `fulltrailer.suis-macbook-air.local` is that
+the namespace `namespace`; a page at `fulltrailer.com.mx` whose monad answers `fulltrailer.my-laptop.local` is that
 namespace. Two hosts that look alike, another port, `www.`, a handle under a host: none is bound until checked. The
 check is what the origin says about itself, not proof of authority over the namespace.
 
