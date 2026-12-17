@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 4.7.0 (2026-12-16)
+
+Requires this.me ^5.2.0: the agent and signed requests use the this.me proof codec.
 
 - Closed tree model of the QR shell (Address-Design.md §13): QR = root, GUI.Address = path, railview = ← + siblings, User Focus Screen Area = the leaf. New pure `qrShell.ts` (state + `qrShellNext` reducer + `computeFocusArea`), `useQrShell.ts` (global listeners) and `qrCapsuleItems.ts` (level items + one shared action table); `Namespace.tsx` reads the shell state and dispatches events instead of loose booleans.
 - Pages in collapsed/railview and open .GUI nodes sit in one centred focus area, stable across routes and QR corners.

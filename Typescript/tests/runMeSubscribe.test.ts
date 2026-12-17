@@ -59,11 +59,9 @@ function kernelCharacterisation() {
 
     assert.equal(me.memories.length, memoriesBefore + 1, '(b) invocation appends exactly one memory');
     assert.deepEqual(memoryPaths(me).slice(-1), ['subscribe']);
-    const stored = me('subscribe');
-    assert.ok(Array.isArray(stored), '(b) two args are normalised into an array value');
-    assert.equal(stored[0], 'a');
-    assert.equal(stored[1], callback, '(b) the live callback function is stored in the kernel');
-    assert.deepEqual(me.explain('subscribe').value, ['a', callback]);
+    // this.me returns a copy on every read (structuredClone), so the stored callback cannot even be read back.
+    assert.throws(() => me('subscribe'), /could not be cloned/, '(b) the stored callback cannot be read: reads are copies');
+    assert.throws(() => me.explain('subscribe'), /could not be cloned/);
     assert.throws(() => me.exportSnapshot(), /could not be cloned/, '(b) the stored function breaks exportSnapshot');
 
     // The returned "unsubscribe" is just the chained path proxy for `subscribe`.
