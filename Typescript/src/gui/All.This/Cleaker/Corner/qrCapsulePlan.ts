@@ -63,8 +63,13 @@ export type CapsulePlacement = {
 
 export type QrCapsulePlan = {
   sides: CapsuleSides;
-  /** The capsule of icons (entries, divider, actions). */
+  /** The capsule of the level's entries, out of the QR. */
   vertical: CapsulePlacement;
+  /**
+   * The QR's own actions (Expand, Sign out), at the FAR end of the same axis: against the viewport edge opposite the QR,
+   * on the same line as the entries. The entries' room stops short of them, so the two never overlap. null: no actions.
+   */
+  foot: CapsulePlacement | null;
   /** The address strip (GUI.Address); null when there is no address to unfold. */
   horizontal: CapsulePlacement | null;
 };
@@ -83,17 +88,17 @@ export type QrCapsuleInput = {
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, Math.max(lo, hi)));
 export const rectsTouch = (a: CapsuleRect, b: CapsuleRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-function vertical(side: VerticalSide, anchor: CapsuleRect, vw: number, vh: number, want: number): CapsulePlacement {
+function vertical(side: VerticalSide, anchor: CapsuleRect, vw: number, vh: number, want: number, reserve = 0): CapsulePlacement {
   const cx = (anchor.left + anchor.right) / 2;
   const left = clamp(Math.round(cx - capsuleThickness / 2), CAPSULE_INSET, vw - capsuleThickness - CAPSULE_INSET);
   if (side === 'down') {
     const top = Math.round(anchor.bottom + CAPSULE_OFFSET);
-    const room = Math.max(0, vh - CAPSULE_INSET - top);
+    const room = Math.max(0, vh - CAPSULE_INSET - reserve - top);
     const length = Math.min(want, room);
     return { side, top, left, length, room, rect: { left, top, right: left + capsuleThickness, bottom: top + length } };
   }
   const edge = Math.round(anchor.top - CAPSULE_OFFSET);
-  const room = Math.max(0, edge - CAPSULE_INSET);
+  const room = Math.max(0, edge - CAPSULE_INSET - reserve);
   const length = Math.min(want, room);
   return { side, bottom: vh - edge, left, length, room, rect: { left, top: edge - length, right: left + capsuleThickness, bottom: edge } };
 }
@@ -117,7 +122,28 @@ function horizontal(side: HorizontalSide, anchor: CapsuleRect, vw: number, vh: n
 export function planQrCapsule({ corner, anchor, viewport, entries, actions, address = 0 }: QrCapsuleInput): QrCapsulePlan {
   const sides = capsuleSides(corner);
   const { width: vw, height: vh } = viewport;
-  const v = vertical(sides.vertical, anchor, vw, vh, capsuleLength(entries + actions, entries > 0 && actions > 0 ? 1 : 0));
+  const footLen = capsuleLength(actions);
+  const reserve = footLen ? footLen + CAPSULE_OFFSET : 0;
+  const v = vertical(sides.vertical, anchor, vw, vh, capsuleLength(entries), reserve);
+  let foot: CapsulePlacement | null = null;
+  if (footLen) {
+    const left = v.left!;
+    // against the far edge; on a window too short for both it never climbs past the entries (or the QR): it gets what
+    // is left and scrolls inside, like the entries do
+    if (sides.vertical === 'down') {
+      const from = v.rect.bottom + CAPSULE_OFFSET;
+      const top = Math.max(from, vh - CAPSULE_INSET - footLen);
+      const room = Math.max(0, vh - CAPSULE_INSET - top);
+      const length = Math.min(footLen, room);
+      foot = { side: 'down', top, left, length, room, rect: { left, top, right: left + capsuleThickness, bottom: top + length } };
+    } else {
+      const to = v.rect.top - CAPSULE_OFFSET;
+      const bottomEdge = Math.min(to, CAPSULE_INSET + footLen);
+      const room = Math.max(0, bottomEdge - CAPSULE_INSET);
+      const length = Math.min(footLen, room);
+      foot = { side: 'up', bottom: vh - bottomEdge, left, length, room, rect: { left, top: bottomEdge - length, right: left + capsuleThickness, bottom: bottomEdge } };
+    }
+  }
   const h = address > 0 ? horizontal(sides.horizontal, anchor, vw, vh, Math.ceil(address)) : null;
-  return { sides, vertical: v, horizontal: h };
+  return { sides, vertical: v, foot, horizontal: h };
 }

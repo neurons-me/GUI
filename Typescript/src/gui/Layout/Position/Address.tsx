@@ -52,6 +52,11 @@ export type AddressProps = {
   hideRootBelow?: 'sm' | 'md';
   /** The full, unambiguous position (copied, read out): the address's title. */
   title?: string;
+  /**
+   * What follows the parts, written as is (` @ localhost:6006/netget`): the site's place when the address is the
+   * namespace's and the page is a site over it (Case 2). The namespace's parts come first, then where it is seen.
+   */
+  after?: string;
   'data-gui-node-id'?: string;
   /**
    * A page drawing rail branches: right after the root, the address writes the whole open view in its COMPACT form
@@ -212,7 +217,7 @@ function LevelMenu({ label, items, onNavigate, links = false, nodeId }: { label:
   );
 }
 
-export default function Address({ root, parts: partsProp = [], levelOf, onNavigate, hideRootBelow, title, 'data-gui-node-id': nodeId = 'GUI.window.layout.address',
+export default function Address({ root, parts: partsProp = [], levelOf, onNavigate, hideRootBelow, title, after, 'data-gui-node-id': nodeId = 'GUI.window.layout.address',
   branches, branchTones, branchFocus = null, onGoBranch, hoveredBranch = null, onHoverBranch }: AddressProps) {
   const drawBranches = Boolean(branches && branches.length);
   // with branches, the page and its fragment are not repeated: the branches' own paths follow the root
@@ -330,6 +335,7 @@ export default function Address({ root, parts: partsProp = [], levelOf, onNaviga
       sx={{ display: 'inline-flex', alignItems: 'center', minWidth: 0, maxWidth: '100%', overflowX: 'auto', whiteSpace: 'nowrap', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' }, verticalAlign: 'middle' }}
     >
       {nodes}
+      {after ? <Box component="span" data-address-after="" sx={{ ...SEP_SX, ml: '6px', whiteSpace: 'pre', flexShrink: 0 }}>{after.trim()}</Box> : null}
     </Box>
   );
 }

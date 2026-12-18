@@ -12,18 +12,27 @@ export type IdentityStandingProps = {
   /** The caller's flow is running: the action waits. */
   busy?: boolean;
   nodeId: string;
+  /** The QR's own label already says who is here (the namespace @ the place): no second line saying it again. */
+  hideLine?: boolean;
+  /**
+   * Only a next step: drawn when there is something to do (an action, a step in progress, an error), never as a label of
+   * the caller's role at this door. The namespace's own home is the person, not the gateway: who administers the door is
+   * the gateway's pages' business.
+   */
+  onlyNextStep?: boolean;
 };
 
-const IdentityStanding: React.FC<IdentityStandingProps> = ({ standing, busy = false, nodeId }) => {
+const IdentityStanding: React.FC<IdentityStandingProps> = ({ standing, busy = false, nodeId, hideLine = false, onlyNextStep = false }) => {
   const view = standingView(standing, busy);
   if (!view) return null;
+  if (onlyNextStep && !view.action && !view.status && !view.hasChildren) return null;
   return (
     <Box
       data-gui-node-id={nodeId}
       data-gui-component="Standing"
-      sx={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.75, mt: 1.5, textAlign: 'center' }}
+      sx={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.75, mt: hideLine ? 0 : 1.5, textAlign: 'center' }}
     >
-      {view.line && (
+      {view.line && !hideLine && (
         <Typography variant="body2" data-gui-node-id={`${nodeId}.line`} sx={{ fontWeight: 600, fontSize: '0.875rem', wordBreak: 'break-word' }}>
           {view.line}
         </Typography>

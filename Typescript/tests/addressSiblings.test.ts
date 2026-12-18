@@ -135,6 +135,14 @@ import { namespaceDeclaredRoutes, qrCapsuleLevel, guiNodeOf, identityChildren } 
   assert.equal(guiNodeOf('/wallet', GUI), null);
   // the landing (identity root, GRO-42 t180u): no lateral pages -- Keys, Wallet, Profile, Contacts are its children,
   // drawn in the focus centre; nothing to climb
+  // docked on the root (/ or /.me, nothing in the middle): the rail carries the root's CHILDREN (identityChildren), with
+  // their icons, none current -- never the root's own siblings (/.me, /users, /blockchain)
+  {
+    const kids = identityChildren(ns);
+    assert.deepEqual(kids.map((x) => x.text).slice(0, 4), four);
+    assert.ok(kids.every((x) => !x.current && x.icon !== undefined), 'icons, none current');
+    assert.ok(!kids.some((x) => x.route === '/.me' || x.route === '/users'));
+  }
   const landing = qrCapsuleLevel(ns, '/.me', { landing: true });
   assert.deepEqual(landing.siblings, []);
   assert.equal(landing.up, null);

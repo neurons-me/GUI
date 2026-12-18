@@ -56,6 +56,8 @@ export type QrCapsuleItem = {
    * ▾'s entry for the same place lights this icon, and hovering this icon lights that entry (useHoverRoute).
    */
   href?: string;
+  /** A keyboard shortcut for the same action (aria-keyshortcuts; shown in the tooltip, never in the name). */
+  shortcut?: string;
 };
 
 export interface QrCapsuleProps {
@@ -63,6 +65,8 @@ export interface QrCapsuleProps {
   onClose: () => void;
   /** The docked QR (its box is where the capsules grow from; a press on it is the QR's own, never "outside"). */
   anchorRef: React.RefObject<HTMLElement | null>;
+  /** The entries' accessible name (default: `.me entries`, or the .GUI level). A site brand's capsule names its site. */
+  label?: string;
   corner: MarkCorner;
   /** The identity's entries (the vertical capsule). */
   entries: QrCapsuleItem[];
@@ -121,7 +125,8 @@ function CapsuleButton({ item, nodeId, glass }: { item: QrCapsuleItem; nodeId: s
       type="button"
       role="menuitem"
       aria-label={item.label}
-      title={item.bare ? undefined : item.label}
+      aria-keyshortcuts={item.shortcut ? item.shortcut.replace('⌘', 'Meta+') : undefined}
+      title={item.bare ? undefined : item.label + (item.shortcut ? ' (' + item.shortcut + ')' : '')}
       aria-current={item.active ? 'page' : undefined}
       data-gui-node-id={nodeId}
       data-gui-component={item.component ?? 'action'}
@@ -359,7 +364,7 @@ function AddressStrip({ placement, open, nodeId, reduced, children, tailFirst = 
 /** The docked QR's capsules. Mounted while the QR is docked, so they can fold away with the same motion they unfold with. */
 export default function QrCapsule({
   open, onClose, anchorRef, corner, entries, actions, address, nodeId = 'GUI.window.layout.marks.identity.capsule',
-  level = 'root', dismissOnOutside = true, framed = false,
+  level = 'root', dismissOnOutside = true, framed = false, label,
 }: QrCapsuleProps) {
   const reduced = useReducedMotion();
   const { setHoveredRoute } = useHoverRoute();
@@ -439,15 +444,18 @@ export default function QrCapsule({
       data-qr-capsule-surface={framed ? 'framed' : 'bare'}
       sx={{ display: 'contents' }}
     >
+      {plan.foot && actions.length > 0 && (
+        // the QR's own actions at the far end of the same line (qrCapsulePlan foot), apart from the level's entries
+        <Track placement={plan.foot} items={actions} open={open} nodeId={nodeId + '.' + plan.foot.side + '.actions'} reduced={reduced} label="QR actions" level="actions" framed={framed} />
+      )}
       <Track
         placement={plan.vertical}
         items={entries}
-        tail={actions}
         open={open}
         // root: capsule.<side>.<item>; a deeper level is its own branch of the tree: capsule.<level>.<item>
         nodeId={level === 'root' ? nodeId + '.' + plan.vertical.side : nodeId + '.' + level}
         reduced={reduced}
-        label={level === 'root' ? '.me entries' : '.GUI ' + level}
+        label={label ?? (level === 'root' ? '.me entries' : '.GUI ' + level)}
         level={level}
         framed={framed}
       />

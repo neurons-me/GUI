@@ -77,6 +77,7 @@ const LeftSidebar = ({
   header,
   brand,
   toggle: customToggle,
+  onToggle: onToggleOverride,
   togglePlacement = 'header',
   collapsedHandle,
   collapsedHandleOpensBar = true,
@@ -163,7 +164,7 @@ const LeftSidebar = ({
     ) : (
       <LeftSidebarToggleButton
         expanded={expanded}
-        onToggle={onToggle}
+        onToggle={onToggleOverride ?? onToggle}
         placement={brand ? placement : 'inline'}
         data-gui-node-id={toggleButtonNodeId}
         data-gui-component="toggle"
@@ -668,7 +669,7 @@ const LeftSidebar = ({
       </Box>
       )}
       {/* Footer stays docked; this flex grow shrinks if the list overflows. */}
-      <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>{renderElements()}</Box>
+      <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>{renderElements()}</Box>
       {renderFooter(!isRail, () => setView(isRail ? 'expanded' : 'rail'), isRail ? 'rail' : 'expanded', 'edge', {
         flexShrink: 0,
         px: isRail ? 1 : 0,

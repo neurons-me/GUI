@@ -3,7 +3,7 @@
 // in all 4 corners.
 import assert from 'node:assert/strict';
 import { QR_SHELL_INITIAL, computeFocusArea, focusAreaPadding, focusNodeId, qrShellNext, qrShellView, qrTreePosition, FOCUS_CLEAR, type QrShellEvent, type QrShellState } from '../src/react/session/qrShell';
-import { CAPSULE_ACTION_IDS, FOOTER_ACTION_IDS, SHELL_ACTIONS, capsuleActionItems, footerActionProps, guiLevelItems, rootLevelItems } from '../src/react/session/qrCapsuleItems';
+import { QR_TOOLS, CAPSULE_ACTION_IDS, FOOTER_ACTION_IDS, SHELL_ACTIONS, capsuleActionItems, footerActionProps, guiLevelItems, rootLevelItems } from '../src/react/session/qrCapsuleItems';
 
 const signedIn = { entriesInRail: true, bareLanding: false };
 const bare = { entriesInRail: false, bareLanding: true };
@@ -146,19 +146,20 @@ assert.deepEqual(focusAreaPadding({ top: 76, right: 76, bottom: 76, left: 76 }).
   const on = { expand: () => calls.push('expand'), settings: () => calls.push('settings'), card: () => calls.push('card'), signout: () => calls.push('signout'), collapse: () => calls.push('collapse') };
   const caps = capsuleActionItems(on);
   assert.deepEqual(caps.map((i) => i.id), [...CAPSULE_ACTION_IDS]);
-  assert.deepEqual(caps.map((i) => i.component), ['action', 'settings', 'action', 'action']);
+  assert.deepEqual(caps.map((i) => i.component), ['action', 'action'], 'the capsule\'s session actions (⚙ is a QR tool, beside 🔍)');
   const foot = footerActionProps(on);
   assert.deepEqual(foot.map((f) => f.label), FOOTER_ACTION_IDS.map((id) => SHELL_ACTIONS[id].label));
-  assert.equal(foot.find((f) => f.label === '.me')?.['data-gui-node-id'], 'GUI.window.layout.bars.left.footer.me');
-  caps[1].onSelect(); foot[3].onClick();
-  assert.deepEqual(calls, ['settings', 'collapse']);
+  assert.equal(foot.find((f) => f.label === '.me'), undefined, 'no .me in the footer: the QR heading the bar is the .me');
+  caps[0].onSelect(); foot[foot.length - 1].onClick();
+  assert.deepEqual(calls, ['expand', 'collapse']);
   const sib = [{ text: 'Keys', href: '/keychain', route: '/keychain', current: false, icon: 'key' }, { text: 'Wallet', href: '/wallet', route: '/wallet', current: true, icon: 'wallet' }];
   const went: string[] = [];
-  const root = rootLevelItems({ siblings: sib, up: '/x', idOf: (s) => s.text.toLowerCase(), iconOf: (s) => String(s.icon), go: (h) => went.push(h) }, () => went.push('search'));
-  assert.deepEqual(root.map((i) => i.id), ['back', 'search', 'keys', 'wallet']);
-  assert.equal(root[0].bare, true);
-  root[0].onSelect(); root[3].onSelect();
-  assert.deepEqual(went, ['/x', '/wallet']);
+  const root = rootLevelItems({ siblings: sib, up: '/x', idOf: (s) => s.text.toLowerCase(), iconOf: (s) => String(s.icon), go: (h) => went.push(h) }, { search: () => went.push('search'), settings: () => went.push('settings') });
+  assert.deepEqual(root.map((i) => i.id), ['search', 'settings', 'back', 'keys', 'wallet'], 'the QR tools first (positions 1 and 2), then the level');
+  assert.equal(root[2].bare, true);
+  root[2].onSelect(); root[4].onSelect(); root[1].onSelect();
+  assert.deepEqual(went, ['/x', '/wallet', 'settings']);
+  assert.deepEqual(QR_TOOLS.map((t) => t.label), ['Search', 'Settings'], 'one accessible name per tool in every state (the shortcut is not part of it)');
   const gui = guiLevelItems({ siblings: sib, idOf: (s) => s.text, iconOf: () => 'i', go: () => {} }, () => went.push('climb'));
   assert.deepEqual(gui.map((i) => i.component), ['action', 'settings', 'settings']);
   gui[0].onSelect();
@@ -188,3 +189,24 @@ console.log('qrShell: ok');
   assert.equal(sx['@media (min-height: 480px)'].pb, 'max(76px, calc(env(safe-area-inset-bottom) + 76px))');
   console.log('qrShell focusAreaSx: ok');
 }
+
+// Expanded shows every menu open: Settings is its whole .GUI level, where you are marked; the footer has no .me (the QR
+// heading the bar is the .me) and ends with Sign out · Collapse.
+{
+  const { expandedSettingsMenu, FOOTER_ACTION_IDS: foot } = await import('../src/react/session/qrCapsuleItems');
+  const went: string[] = [];
+  const level = [
+    { route: '/.gui/position', href: '/.gui/position', text: 'Position', icon: 'picture_in_picture_alt', current: false },
+    { route: '/.gui/themes', href: '/.gui/themes', text: 'Themes', icon: 'palette', current: false },
+  ] as any[];
+  const menu = expandedSettingsMenu({ siblings: level, idOf: (s: any) => s.route.split('/').pop(), iconOf: (s: any) => s.icon, go: (h) => went.push(h) }, '/.gui/themes');
+  assert.equal(menu.label, 'Settings');
+  assert.equal(menu.defaultOpen, true);
+  assert.deepEqual(menu.items.map((i) => i.label), ['Position', 'Themes']);
+  assert.deepEqual(menu.items.map((i) => i.active), [false, true]);
+  assert.deepEqual(menu.items.map((i) => i['data-gui-node-id']), ['GUI.window.layout.bars.left.footer.settings.position', 'GUI.window.layout.bars.left.footer.settings.themes']);
+  menu.items[0].onClick();
+  assert.deepEqual(went, ['/.gui/position']);
+  assert.deepEqual([...foot], ['signout', 'collapse']);
+}
+console.log('qrShell expanded menus: ok');

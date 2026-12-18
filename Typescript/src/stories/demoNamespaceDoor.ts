@@ -22,6 +22,28 @@ function writeClaims(claims: Record<string, string>) {
   sessionStorage.setItem(STORE, JSON.stringify(claims));
 }
 
+// The key each claim recorded: the real monad opens a namespace for the key its claim recorded (claim/records.ts), not
+// for an identity hash, which a sign-in's proof need not repeat. The demo compares the same thing.
+const KEYS = 'gui:demo-namespace:keys';
+
+function readKeys(): Record<string, string> {
+  try {
+    const parsed = typeof sessionStorage === 'undefined' ? {} : JSON.parse(sessionStorage.getItem(KEYS) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeKey(namespace: string, publicKey: string) {
+  if (typeof sessionStorage === 'undefined') return;
+  sessionStorage.setItem(KEYS, JSON.stringify({ ...readKeys(), [namespace]: publicKey }));
+}
+
+function proofKey(body: any): string {
+  return String(body?.proof?.publicKey || '').trim();
+}
+
 function urlOf(input: RequestInfo | URL): string {
   if (typeof input === 'string') return input;
   if (input instanceof URL) return input.href;
@@ -51,9 +73,10 @@ function json(data: unknown, status = 200): Response {
   });
 }
 
-// The namespace this door answers for. Named `namespace` on purpose: the story shows the rule (the page IS the
-// namespace), not a particular host; the page's address (localhost:6006) is only the surface it is served from.
-export const DEMO_NAMESPACE = 'namespace';
+// The namespace this door answers for: the machine's own root, as the real local door: `<user>.localhost` is a user of it. A one-label name that is not
+// `localhost` (it was `namespace`) is read by cleaker as a whole domain (`gwdemo.namespace` has no user part), so a claim's
+// proof never matched it (PROOF_NAMESPACE_MISMATCH) and no story could sign in.
+export const DEMO_NAMESPACE = 'localhost';
 
 export const demoNamespaceFetch: typeof fetch = async (input, init) => {
   const url = urlOf(input);
@@ -102,8 +125,10 @@ export const demoNamespaceFetch: typeof fetch = async (input, init) => {
     const claims = readClaims();
     const stored = claims[namespace];
     if (!stored) return json({ ok: false, error: 'CLAIM_NOT_FOUND' });
-    if (stored !== hash) return json({ ok: false, error: 'IDENTITY_MISMATCH' });
-    return json({ ok: true, namespace, identityHash: hash, openedAt: Date.now(), memories: [] });
+    // the key the claim recorded (a claim made before keys were recorded falls back to its identity hash)
+    const recordedKey = readKeys()[namespace];
+    if (recordedKey ? recordedKey !== proofKey(body) : stored !== hash) return json({ ok: false, error: 'CLAIM_VERIFICATION_FAILED' });
+    return json({ ok: true, namespace, identityHash: stored, openedAt: Date.now(), memories: [] });
   }
 
   if (method === 'POST' && (/\/me\/kernel:claim\//.test(url) || /\/me\/kernel%3Aclaim\//.test(url))) {
@@ -117,6 +142,7 @@ export const demoNamespaceFetch: typeof fetch = async (input, init) => {
     }
     claims[namespace] = hash;
     writeClaims(claims);
+    if (proofKey(body)) writeKey(namespace, proofKey(body));
     return json({ ok: true, namespace, identityHash: hash, createdAt: Date.now() });
   }
 

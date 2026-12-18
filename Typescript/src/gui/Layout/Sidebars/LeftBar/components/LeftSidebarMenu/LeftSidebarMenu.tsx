@@ -3,6 +3,7 @@ import Box from "@/gui/Atoms/Box/Box";
 import Collapse from "@/gui/Molecules/Collapse/Collapse";
 import Typography from "@/gui/Atoms/Typography/Typography";
 import Icon from "@/gui/Atoms/Icon/Icon";
+import { LEAD_GAP, leadColSx, leadInset } from "../../leadColumn";
 
 const VIEWPORT_MARGIN = 12;
 const SIDEBAR_RAIL_FLYOUT_Z_INDEX = 1705;
@@ -11,6 +12,9 @@ type LeftSidebarMenuItem = {
   icon?: string;
   onClick?: () => void;
   inspectorControl?: boolean;
+  /** the item is where you are (drawn as the bar's links draw it) */
+  active?: boolean;
+  'data-gui-node-id'?: string;
 };
 
 type LeftSidebarMenuProps = {
@@ -18,6 +22,10 @@ type LeftSidebarMenuProps = {
   icon?: string;
   items?: LeftSidebarMenuItem[];
   view?: 'rail' | 'expanded' | 'mobile';
+  /** the open bar shows the group's items from the start (an expanded shell shows every menu open) */
+  defaultOpen?: boolean;
+  /** compact rows (the expanded shell) */
+  dense?: boolean;
   onRailTooltipChange?: (payload: {
     open: boolean;
     label?: string;
@@ -41,12 +49,16 @@ const LeftSidebarMenu: React.FC<LeftSidebarMenuProps> = ({
   icon,
   items,
   view,
+  defaultOpen = false,
+  dense = false,
   onRailTooltipChange,
   onRailTooltipOpen,
   onRailTooltipClose,
   ...rest
 }) => {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen && view !== 'rail');
+  // the bar may mount as a rail and open a moment later: an open-by-default group opens with it
+  React.useEffect(() => { if (defaultOpen && view !== 'rail') setOpen(true); }, [defaultOpen, view]);
   const [anchorTop, setAnchorTop] = useState<number | null>(null);
   const [anchorLeft, setAnchorLeft] = useState<number | null>(null);
   const [tooltipTop, setTooltipTop] = useState<number>(VIEWPORT_MARGIN);
@@ -163,7 +175,7 @@ const LeftSidebarMenu: React.FC<LeftSidebarMenuProps> = ({
         display: 'flex',
         flexDirection: 'column',
         alignItems: isRail ? 'center' : 'flex-start',
-        p: isRail ? 0.875 : 1.123,
+        ...(isRail ? { p: 0.875 } : { py: dense ? 0.5 : 1.123, px: 0 }),
         backgroundColor: 'transparent',
         cursor: 'pointer',
         borderRadius: 1,
@@ -177,16 +189,17 @@ const LeftSidebarMenu: React.FC<LeftSidebarMenuProps> = ({
       <Box
         sx={{
           display: 'flex',
-          gap: 1.5,
+          gap: isRail ? 1.5 : 0,
           justifyContent: view === 'rail' ? 'center' : 'flex-start',
           alignItems: 'center',
           width: '100%',
           textAlign: view === 'rail' ? 'center' : 'left',
-          px: view === 'rail' ? 0 : 1.23,
+          // Open bar: the icon in the shared leading column (leadColumn.ts), as the links draw it
+          ...(isRail ? { px: 0 } : { pl: leadInset(), pr: 1 }),
         }}
       >
-        <Icon name={icon ?? ''} />
-        {view !== 'rail' && <Typography variant="body2">{label}</Typography>}
+        {isRail ? <Icon name={icon ?? ''} /> : <Box data-lead-col="" sx={leadColSx}><Icon name={icon ?? ''} /></Box>}
+        {view !== 'rail' && <Typography variant="body2" sx={{ ml: LEAD_GAP, minWidth: 0, flex: 1 }}>{label}</Typography>}
         {!isRail && (
           <Icon name={open ? 'expand_less' : 'expand_more'} />
         )}
@@ -286,22 +299,30 @@ const LeftSidebarMenu: React.FC<LeftSidebarMenuProps> = ({
             return (
             <Box
               key={item.label ?? idx}
-              onClick={item.onClick}
+              role="button"
+              tabIndex={0}
+              onClick={(e: React.MouseEvent) => { e.stopPropagation(); item.onClick?.(); }}
+              onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); item.onClick?.(); } }}
+              aria-current={item.active ? 'page' : undefined}
+              data-gui-node-id={item['data-gui-node-id']}
               data-gui-inspector-control={isInspectorControl ? 'true' : undefined}
               sx={{
                 display: 'flex',
                 alignItems: 'center',
-                px: 2,
-                py: 0.75,
-                gap: 1.123,
+                // the group's items keep the bar's icon column (the group's header row says they are its level)
+                pl: leadInset(1),
+                pr: 1,
+                py: dense ? 0.5 : 0.75,
                 cursor: 'pointer',
                 borderRadius: 1,
-                color: 'text.primary',
+                border: '1px solid',
+                borderColor: item.active ? 'primary.main' : 'transparent',
+                color: item.active ? 'primary.main' : 'text.primary',
                 '&:hover': { backgroundColor: 'action.hover' },
               }}
             >
-              <Icon name={item.icon ?? ''} />
-              <Typography variant="body2">{item.label}</Typography>
+              <Box data-lead-col="" sx={leadColSx}><Icon name={item.icon ?? ''} /></Box>
+              <Typography variant="body2" sx={{ ml: LEAD_GAP, minWidth: 0 }}>{item.label}</Typography>
             </Box>
             );
           })}

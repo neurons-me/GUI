@@ -14,12 +14,16 @@ const inView = (r: { left: number; top: number; right: number; bottom: number },
   r.left >= CAPSULE_INSET - 0.5 && r.top >= CAPSULE_INSET - 0.5 && r.right <= vp.width - CAPSULE_INSET + 0.5 && r.bottom <= vp.height - CAPSULE_INSET + 0.5;
 const TL = { left: 8, top: 8, right: 56, bottom: 56 };
 
-// top-left: every icon down (5 entries | 4 actions, one divider), the address to the right
+// top-left: the entries down from the QR, the actions at the far (bottom) end of the same line, the address to the right
 {
   const p = planQrCapsule({ corner: 'top-left', anchor: TL, viewport, entries: 5, actions: 4, address: 240 });
   assert.equal(p.vertical.side, 'down');
   assert.equal(p.horizontal?.side, 'right');
-  assert.equal(p.vertical.length, capsuleLength(9, 1));
+  assert.equal(p.vertical.length, capsuleLength(5));
+  assert.equal(p.foot!.length, capsuleLength(4));
+  assert.equal(p.foot!.rect.bottom, viewport.height - CAPSULE_INSET, 'the actions sit against the far edge');
+  assert.equal(p.foot!.rect.left, p.vertical.rect.left, 'on the same line as the entries');
+  assert.ok(!rectsTouch(p.vertical.rect, p.foot!.rect) && inView(p.foot!.rect));
   assert.ok(p.vertical.rect.top >= 56 + CAPSULE_OFFSET && p.horizontal!.rect.left >= 56 + CAPSULE_OFFSET);
   assert.equal(p.horizontal!.length, 240);
   assert.ok(inView(p.vertical.rect) && inView(p.horizontal!.rect));
@@ -51,6 +55,9 @@ const TL = { left: 8, top: 8, right: 56, bottom: 56 };
   assert.equal(bl.horizontal?.side, 'right');
   const br = planQrCapsule({ corner: 'bottom-right', anchor: { left: 1224, top: 744, right: 1272, bottom: 792 }, viewport, entries: 5, actions: 4, address: 200 });
   assert.deepEqual([br.vertical.side, br.horizontal?.side], ['up', 'left']);
+  // bottom: the actions at the top edge, the entries' room stopping short of them
+  assert.equal(bl.foot!.rect.top, CAPSULE_INSET);
+  assert.ok(!rectsTouch(bl.vertical.rect, bl.foot!.rect));
 }
 // a phone (390 wide): a long address is capped by its room, never past the edge
 {
@@ -63,6 +70,7 @@ const TL = { left: 8, top: 8, right: 56, bottom: 56 };
 {
   const p = planQrCapsule({ corner: 'top-left', anchor: TL, viewport: { width: 390, height: 240 }, entries: 5, actions: 4 });
   assert.ok(p.vertical.length <= 240 - CAPSULE_INSET - p.vertical.top!);
+  assert.ok(!rectsTouch(p.vertical.rect, p.foot!.rect), 'short: the entries scroll, they never run under the actions');
   assert.equal(p.vertical.length, p.vertical.room);
   assert.equal(p.vertical.rect.right - p.vertical.rect.left, capsuleThickness);
 }

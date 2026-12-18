@@ -10,7 +10,7 @@ import { LEAD_GAP, leadColSx, leadInset } from '../../leadColumn';
 
 const SIDEBAR_RAIL_FLYOUT_Z_INDEX = 1705;
 
-const LeftSidebarLink: React.FC<LeftSidebarItemProps> = ({
+const LeftSidebarLink: React.FC<LeftSidebarItemProps & { dense?: boolean }> = ({
   label,
   icon,
   iconColor,
@@ -21,6 +21,7 @@ const LeftSidebarLink: React.FC<LeftSidebarItemProps> = ({
   onClick,
   children,
   view: viewProp,
+  dense = false,
   ...rest
 }) => {
   const { view: contextView } = useLeftSidebar();
@@ -81,7 +82,7 @@ const LeftSidebarLink: React.FC<LeftSidebarItemProps> = ({
         display: 'flex',
         flexDirection: 'column',
         alignItems: view === 'rail' ? 'center' : 'flex-start',
-        ...(view === 'rail' ? { p: 0.875 } : { py: 1.123, px: 0 }),
+        ...(view === 'rail' ? { p: 0.875 } : { py: dense ? 0.5 : 1.123, px: 0 }),
         ...(roomy ? { py: view === 'rail' ? 1.35 : 1.75 } : {}),
         backgroundColor: 'transparent',
         border: '1px solid',

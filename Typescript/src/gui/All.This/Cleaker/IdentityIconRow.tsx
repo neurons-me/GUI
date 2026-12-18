@@ -44,9 +44,11 @@ export interface IdentityIconRowProps {
    * GUI.Address's ▾ on the root.
    */
   shellNodeIds?: boolean;
+  /** One strip: the entries joined edge to edge in one frame (dividers between them), not separate tiles. */
+  joined?: boolean;
 }
 
-export default function IdentityIconRow({ nodeId, onNavigate: navigate, unfold, visibleIds, shellNodeIds = false }: IdentityIconRowProps) {
+export default function IdentityIconRow({ nodeId, onNavigate: navigate, unfold, visibleIds, shellNodeIds = false, joined = false }: IdentityIconRowProps) {
   const { hoveredRoute, setHoveredRoute } = useHoverRoute();
   // Theme collection hover: Dock magnification (see useDockRow / dockMagnify.ts).
   const dock = useDockRow(nodePx());
@@ -60,9 +62,10 @@ export default function IdentityIconRow({ nodeId, onNavigate: navigate, unfold, 
         display: 'flex',
         flexWrap: 'wrap',
         justifyContent: 'center',
-        gap: 1.5,
+        gap: joined ? 0 : 1.5,
         alignItems: 'center',
-        mt: '13px',
+        mt: joined ? 0 : '13px',
+        ...(joined ? { border: '1px solid', borderColor: 'divider', borderRadius: 1.5, flexWrap: 'nowrap' } : null),
         width: 'max-content',
         maxWidth: '100%',
         boxSizing: 'border-box',
@@ -79,7 +82,7 @@ export default function IdentityIconRow({ nodeId, onNavigate: navigate, unfold, 
           <Box
             data-dock-item
             ref={unfolds ? (el: HTMLElement | null) => unfold?.entryRef?.(entry.id, el) : undefined}
-            sx={{ display: 'flex', position: 'relative' }}
+            sx={{ display: 'flex', position: 'relative', ...(joined ? { '&:not(:last-of-type)': { borderRight: '1px solid', borderColor: 'divider' } } : null) }}
           >
           <Box
             data-dock-avatar
@@ -98,6 +101,7 @@ export default function IdentityIconRow({ nodeId, onNavigate: navigate, unfold, 
               background: 'transparent', color: expanded ? 'primary.main' : 'inherit', cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' },
               '&[data-hover-synced="true"]': { bgcolor: 'action.hover', borderColor: 'primary.main' },
               '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 1 },
+              ...(joined ? { border: 'none', borderRadius: 0 } : null),
             }}
           >
             <Icon name={entry.icon} fontSize={NODE_ICON} />

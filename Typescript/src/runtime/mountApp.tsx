@@ -84,7 +84,10 @@ export interface MountAppOptions {
 }
 
 export function declareApp(me: MeLike, app: AppDeclaration): void {
-  const manifest = { id: app.id, title: app.title, theme: app.theme };
+  // only what the app declares: `theme` (and `title`) are optional, and .me refuses a write with no value
+  const manifest = Object.fromEntries(
+    Object.entries({ id: app.id, title: app.title, theme: app.theme }).filter(([, v]) => v !== undefined),
+  );
   writeMeValue(me, `${app.namespace}.manifest`, manifest);
   // Also write each leaf field individually: the kernel indexes writes by
   // exact path, so a dotted read like `apps.<id>.manifest.title` does not

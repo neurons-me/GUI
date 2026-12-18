@@ -255,6 +255,9 @@ current code and pass only when its requirement holds.
 4. **Recovery** for `agent-only` identities without a back door; whether an independent recovery authority exists
    (section 7).
 5. **The app's session after approval** (who, where, what, how long, how it is kept): [App-Session-Contract.md](App-Session-Contract.md).
+6. **What an app sees of the person** (proposal, 2026-12-17): apps get a key derived for their origin and the account the
+   person chooses, not the identity; claims use a persona; the person's own authorities keep the agent key of this
+   protocol. [App-Keys-And-Personas.md](App-Keys-And-Personas.md).
 Plus, carried from the custody contract: transport details (popup handshake, return channel, browser support) and the
 exact first resource (the domain list) with its server-side projection.
 

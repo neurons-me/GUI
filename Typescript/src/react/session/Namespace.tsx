@@ -9,7 +9,7 @@
 // a demo with a fake local hash; this wires the same shape to the real
 // session (useMeLauncherView(), the same claim/open flow MeLauncher uses).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Routes, Route, Link, Navigate, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Link, Navigate, useSearchParams, useNavigate, useLocation, UNSAFE_NavigationContext } from 'react-router-dom';
 import { RouterProvider } from '@/Router/Router';
 import { normalizeProofMessage } from 'this.me';
 import Box from '@/gui/Atoms/Box/Box';
@@ -19,6 +19,8 @@ import Button from '@/gui/Atoms/Button/Button';
 import Typography from '@/gui/Atoms/Typography/Typography';
 import TextField from '@mui/material/TextField';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
+import { alpha } from '@mui/material/styles';
+import { namespacePlaceOver, isPrivatePlace, namespaceTabHref } from '@/react/session/namespacePlace';
 import { resolveTopbarQrSize } from '@/gui/All.This/me/QR/QR.me';
 import SearchField from '@/gui/Molecules/SearchField/SearchField';
 import type { SearchFieldResult } from '@/gui/Molecules/SearchField/SearchField.types';
@@ -44,7 +46,8 @@ import { setGuiLocalKernel } from '@/runtime/guiLocalKernel';
 import { Me } from '@/react/Me';
 import { useOptionalMe } from '@/react/useMe';
 import { useThemeContext } from '@/gui-internals/Contexts/ThemeContext';
-import { BarBrandCell, FloatingMark, IdentityText, LeftBarPosition, QrBadge, SiteBrand, TopBarPosition, collapsedBarHandleProps, marksInBars, placeMarks, cornerOfSlot, splitPosition, topBarPosition, useNarrowBars, whoLines, type MarkCorner } from '@/gui/Layout/Position/Position';
+import { useQrMorph } from '@/gui/Layout/Position/qrMorph';
+import { BarBrandCell, FloatingMark, IdentityText, LeftBarPosition, QrBadge, SiteBrand, TopBarPosition, collapsedBarHandleProps, marksInBars, opposingCorner, placeMarks, cornerOfSlot, splitPosition, topBarPosition, useNarrowBars, whoLines, type MarkCorner } from '@/gui/Layout/Position/Position';
 import { endpointForRoot } from '@/react/session/remoteRoot';
 import { linkQrValue } from '@/react/linkQr';
 import NamespaceFavicon from './namespaceFavicon';
@@ -89,7 +92,7 @@ import { isMenuBoundsChrome } from '@/gui/All.This/Cleaker/Corner/menuSize';
 import { readBrandPosition, readQrMePosition, writeBrandPosition, writeQrMePosition } from '@/gui/Layout/Position/qrMePosition';
 import { documentBarModes, readBarModes, readStoredBarModes, writeBarMode, type BarMode, type LayoutBarId } from '@/gui/Layout/Position/barMode';
 import MeLoginStatus from '@/gui/All.This/Cleaker/MeLoginStatus';
-import { placeAfterHost, positionExpression as composePosition, shownNamespace, cardNamespace, unresolvedPosition, drawnPosition, isBoundToPage } from '@/react/positionExpression';
+import { placeAfterHost, surfaceToken, positionExpression as composePosition, shownNamespace, cardNamespace, unresolvedPosition, drawnPosition, isBoundToPage } from '@/react/positionExpression';
 import { requireCleakerEndpoint, deriveNamespaceRootLabel, LANDING_ID, type DocumentPageProps } from './documentPages';
 import { GuiPage, GUI_THEMES_ROUTE } from '@/gui/All.This/GUI/GuiPages';
 import { ThemeSettingsContext, GuiPageContext } from '@/runtime/themeSettings';
@@ -97,7 +100,6 @@ import { useAddressAxis, TOP_BAR_TOOLBAR_PL_PX } from '@/runtime/addressAxis';
 import Address from '@/gui/Layout/Position/Address';
 import { routeParts, routeLevel, linksLevel, activeLevelIndex, routeLeftBarElements, levelSiblings, type LevelSibling } from '@/gui/Layout/Position/addressLevels';
 import { LeftBarProvider } from '@/gui-internals/Contexts/LeftSidebarContext';
-import LeftSidebarToggleButton from '@/gui/Layout/Sidebars/LeftBar/components/LeftSidebarToggleButton/LeftSidebarToggleButton';
 import { namespaceDeclaredRoutes, identityChildren, leafChildren, qrCapsuleLevel, guiNodeOf, guiNodeRoute } from './namespaceRoutes';
 import ChildrenTree from './ChildrenTree';
 import ChainsView from './ChainsView';
@@ -105,7 +107,7 @@ import { useQrShell } from './useQrShell';
 import { useGuiStateSync } from './useGuiStateSync';
 import { readGuiCache, storedStage, type GuiStateV1, type GuiStoredStage } from '@/core/session/guiState';
 import { focusAreaSx, focusNodeId, qrTreePosition } from './qrShell';
-import { capsuleActionItems, footerActionProps, guiLevelItems, rootLevelItems, type ShellActionHandlers } from './qrCapsuleItems';
+import { capsuleActionItems, expandedSettingsMenu, footerActionProps, guiLevelItems, QR_TOOLS, rootLevelItems, type QrToolId, type ShellActionHandlers } from './qrCapsuleItems';
 
 interface DirectoryUser {
   username: string;
@@ -137,6 +139,11 @@ export interface NamespaceProps {
    * isn't self-hosting the gateway it's describing.
    */
   netgetMonadOrigin?: string;
+  /**
+   * Case 2 (`site`): the origin of the namespace's own page, where the identity's own pages (`/.me`, `/keychain`,
+   * `/wallet`…) open, in their own tab -- never inside the site's page. Default `https://<root>`.
+   */
+  namespaceOrigin?: string;
   /**
    * A handle the `.me` above this shell declared (`<Me username>`). It pre-fills the sign-in form, once, and that is
    * all: it is context, not proof of who is here.
@@ -367,7 +374,7 @@ const ThemeKernelMirror: React.FC<GuiStateMirrorProps> = ({ session, authenticat
 // through here, whichever root it was made under) and where a pick goes.
 // Filtered client-side -- the list is small enough that a real search
 // endpoint would be overbuilding it.
-const CleakerTopSearch: React.FC<{ cleakerEndpoint?: string; netgetMonadOrigin?: string; onExpandedChange?: (expanded: boolean) => void; collapsedSize?: number; defaultExpanded?: boolean; nodeId?: string }> = ({ cleakerEndpoint, netgetMonadOrigin, onExpandedChange, collapsedSize, defaultExpanded, nodeId }) => {
+const CleakerTopSearch: React.FC<{ cleakerEndpoint?: string; netgetMonadOrigin?: string; onExpandedChange?: (expanded: boolean) => void; collapsedSize?: number; defaultExpanded?: boolean; fullWidth?: boolean; nodeId?: string }> = ({ cleakerEndpoint, netgetMonadOrigin, onExpandedChange, collapsedSize, defaultExpanded, fullWidth, nodeId }) => {
   const resolvedEndpoint = requireCleakerEndpoint(cleakerEndpoint);
   const connectionSeams = React.useContext(ConnectionSeamsContext);
   const sessionCtx = useOptionalSeedSessionContext();
@@ -493,6 +500,7 @@ const CleakerTopSearch: React.FC<{ cleakerEndpoint?: string; netgetMonadOrigin?:
       }}
       collapsedSize={collapsedSize}
       defaultExpanded={defaultExpanded}
+      fullWidth={fullWidth}
       maxResults={8}
       resultsMode={treeMode ? 'none' : 'dropdown'}
       data-gui-node-id={nodeId ?? 'GUI.window.layout.bars.top.search'}
@@ -1668,8 +1676,41 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // is authenticated (session — never re-derived from the path itself, e.g. visiting /@someone must not
   // read as "signed in as someone"). One expression, one QR value, both built from the SAME three parts
   // here — not two independent derivations that could drift (the earlier gap this closes).
-  const location = useLocation();
-  const navigate = useNavigate();
+  const routerLocation = useLocation();
+  const routerNavigate = useNavigate();
+  // Case 2 (a site over the namespace, props.site): the browser's URL is the SITE's place and stays it. A place of the
+  // namespace (its keys, wallet, .me…) is held here instead and drawn over the site page, so the position reads
+  // `namespace/place @ site/page` -- two channels, two values. null: nothing of the namespace is open over the page.
+  const siteOwnRoutes = useMemo(
+    () => (props.site && props.document ? flattenGuiDocument(props.document as any).map((e) => e.route).filter(Boolean).map(String) : null),
+    [props.site, props.document],
+  );
+  const [namespacePlace, setNamespacePlace] = useState<string | null>(null);
+  // The identity's own pages: on a site they open in the namespace's own tab (its origin), never over the site's page.
+  const privateRoutes = useMemo(() => ['/.me', ...PERSONAL_ENTRIES.map((e) => e.to)], []);
+  const openNamespaceTab = useCallback((to: string) => {
+    const href = namespaceTabHref({ root: namespaceRootLabel, origin: props.namespaceOrigin, to });
+    // its own browsing context: no opener back to the site, no referrer naming where it came from
+    if (href && typeof window !== 'undefined') window.open(href, '_blank', 'noopener,noreferrer');
+  }, [namespaceRootLabel, props.namespaceOrigin]);
+  const navigate = useCallback(((to: any, options?: any) => {
+    if (siteOwnRoutes && typeof to === 'string' && isPrivatePlace(privateRoutes, to)) { openNamespaceTab(to); return; }
+    if (siteOwnRoutes && typeof to === 'string') {
+      const over = namespacePlaceOver(siteOwnRoutes, to);
+      // With a session the namespace's root (its landing) IS the QR and its tree: nothing to draw over the page, so going
+      // to it closes what was open (it used to open an empty layer the QR could not close).
+      if (over !== null && authenticated && (over.split(/[?#]/)[0] || '/') === '/') { setNamespacePlace(null); return; }
+      setNamespacePlace(over);
+      if (over !== null) return;
+    }
+    routerNavigate(to, options);
+  }) as ReturnType<typeof useNavigate>, [siteOwnRoutes, routerNavigate, privateRoutes, openNamespaceTab, authenticated]);
+  // what the namespace's parts read as "where": the place open over the page, else the page itself
+  const location = useMemo(() => {
+    if (!namespacePlace) return routerLocation;
+    const url = new URL(namespacePlace, 'http://place.invalid');
+    return { ...routerLocation, pathname: url.pathname, search: url.search, hash: url.hash };
+  }, [namespacePlace, routerLocation]);
   // The theme launcher's gear opens the theme settings as a page of this shell, not a dialog.
   const openThemeSettings = useCallback(() => navigate(GUI_THEMES_ROUTE), [navigate]);
   const openGuiPage = useCallback((route: string) => navigate(route), [navigate]);
@@ -1684,9 +1725,10 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // The surface is the browser's path. useLocation alone misses a history.pushState (the router
   // does not hear it); popstate and the router's own navigations both land here.
   const [surfacePath, setSurfacePath] = useState(location.pathname);
-  useEffect(() => { setSurfacePath(window.location.pathname); }, [location.pathname]);
+  useEffect(() => { setSurfacePath(namespacePlace ? location.pathname : window.location.pathname); }, [location.pathname, namespacePlace]);
   useEffect(() => {
-    const sync = () => setSurfacePath(window.location.pathname);
+    // the browser went back or forward: that moves the page, and what was open over it closes
+    const sync = () => { setNamespacePlace(null); setSurfacePath(window.location.pathname); };
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, []);
@@ -1700,6 +1742,9 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   const treeSearch = useQrTreeSearch();
   const facebook = useFacebookConnect(authenticated && session?.semanticNamespace ? String(session.semanticNamespace) : null);
   const qrCellRef = useRef<HTMLElement>(null);
+  const [qrHome, setQrHome] = useState<'center' | 'corner'>('center');
+  // centred: the QR.me alone until pressed; pressed, its first level under it (signing in opens it)
+  const [homeOpen, setHomeOpen] = useState(false);
   const [identityCorner, setIdentityCorner] = useState<MarkCorner>(() => (
     readQrMePosition(undefined, props.identityCorner ?? 'top-left')
   ));
@@ -1804,6 +1849,8 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     path: shownSemanticPath,
     // the page's exact place: path, query and fragment are part of the surface
     page: typeof window !== 'undefined' ? window.location : null,
+    // a site over the namespace: its path is the site's place, written after ` @ `
+    site: Boolean(props.site),
     root: {
       status: monadOff ? 'off' : verifiedRoot.status,
       cleakerEndpoint: verifiedRoot.cleakerEndpoint,
@@ -2040,8 +2087,10 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // Signed in on the namespace's own page (Case 1, no app brand): the shell unfolds around the session. The QR is the
   // bar's brand (its menu: QR, Settings, Sign out), the identity's own entries (Keys, Wallet, Profile, Contacts) are the
   // left bar's, and the page shows the node, never a second QR card. With an app's brand (Case 2) the card stays
-  // compact and the app's bars stay the app's.
-  const entriesInRail = authenticated && !siteBrand && barModes.left !== 'off';
+  // compact and the app's bars stay the app's. With a site's brand (Case 2) the QR.me is the same: its paths unfold on
+  // its side, the site's pages on the brand's (its capsule, out of the brand); a site starts with its side bars off, so its own bar
+  // mode does not hold the QR's paths back.
+  const entriesInRail = authenticated && (barModes.left !== 'off' || Boolean(siteBrand));
   // The closed tree model's shell (qrShell.ts): ONE state + ONE reducer for the QR (root), ← / siblings (railview), the
   // open .GUI node and the card; its hook owns Escape, ⌘K, the route change and the session reset.
   const { state: qrShell, dispatch: shellDispatch, view: shellView } = useQrShell({
@@ -2055,6 +2104,13 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   const applySavedStage = useCallback((stage: GuiStoredStage) => shellDispatch({ type: 'sessionStart', stage }), [shellDispatch]);
   const qrMenuOpen = qrShell.card;
   const qrCapsuleOpen = shellView.railOpen;
+  // Case 2: the QR folded back (its own press is the only thing that folds the tree, qrShell 'pressQr') takes what was
+  // open over the site page with it -- the QR opens the namespace over the page and closes it again.
+  const foldedStage = shellView.shellStage === 'collapsed';
+  useEffect(() => { if (foldedStage) setNamespacePlace(null); }, [foldedStage]);
+  // the way in (the namespace's landing, open over the page to sign in) closes once the session is open: the page is back,
+  // the QR in its corner
+  useEffect(() => { if (authenticated) setNamespacePlace((p) => (p === '/' ? null : p)); }, [authenticated]);
   const shellExpanded = shellView.expanded;
   const searchOpen = qrShell.search;
   const guiNode = qrShell.node as GuiSettingsNode | null;
@@ -2063,6 +2119,14 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   const barsHidden = entriesInRail && !shellExpanded;
   // Optical centre without bars (neurons.me's welcome rule): a 16px safe margin plus the device's safe areas, a little more
   // room below than above (collapsing to 0 on a short viewport so nothing clips).
+  // Where the signed-in QR lives (dev-env trial): on arrival with nothing open the landing's own QR.me is drawn in the
+  // middle; opening a branch docks it to its corner; closing everything leaves it there, small and folded; pressing it
+  // there brings the QR.me back to the middle. 🔍 · ⚙ never move (their landing corner, in every state).
+  const qrCentered = barsHidden && isNamespaceLanding && !guiNode && qrHome === 'center';
+  // the same root with the QR docked in its corner: nothing in the middle; the root's children ride the rail instead
+  const homeDocked = barsHidden && isNamespaceLanding && !guiNode && qrHome === 'corner';
+  // the docked QR appears out of the centred QR.me and back (one object, qrMorph.ts)
+  useQrMorph(qrCellRef, entriesInRail && !qrCentered);
   const bareLandingSx = {
     ...(props.sx && typeof props.sx === 'object' && !Array.isArray(props.sx) ? props.sx : {}),
     pt: 'max(16px, env(safe-area-inset-top))',
@@ -2071,11 +2135,23 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     pl: 'max(16px, env(safe-area-inset-left))',
     pr: 'max(16px, env(safe-area-inset-right))',
   };
-  const landingProps = { ...props, ...(bareLanding ? { sx: bareLandingSx, startCollapsed: true } : null), shellDocked: entriesInRail, onShellAddressEditor: setShellAddressEditor, onBeatleNamespaceResolved: handleBeatleNamespaceResolved, onSelectedNamespaceAnswered: handleSelectedNamespaceAnswered, onNamespaceSelected: handleNamespaceSelected, onSemanticPathSelected: handleSemanticPathSelected, semanticPath: shownSemanticPath, sharedRootStatus: verifiedRoot.status, sharedRootBinding: { cleakerEndpoint: verifiedRoot.cleakerEndpoint, answeredNamespace: verifiedRoot.answeredNamespace, confirmedLabel: verifiedRoot.confirmedLabel, lastAttemptFailed: verifiedRoot.lastAttemptFailed }, doorLayers, doorOff: monadOff, doorChecking: monadChecking, probeDoor: () => probeDoorLayers({ origin: pageOrigin, monadTransport: verifiedRoot.transportOrigin, fetchImpl: connectionSeams.fetchImpl }), qrMenu: { corner: identityCorner, onMoveTo: moveIdentityCorner, onMoveBrand: siteBrand ? moveBrandCorner : undefined, barModes, onChooseBarMode: chooseBarMode } };
+  // the landing's QR settings place the site's brand in the same grid as the QR (both marks, both movable)
+  const landingProps = { ...props, ...(bareLanding ? { sx: bareLandingSx, startCollapsed: true } : null), shellDocked: entriesInRail, centeredQr: qrCentered, homeOpen, homeHidden: homeDocked, onCenteredQrPress: () => setHomeOpen((o) => !o), onShellAddressEditor: setShellAddressEditor, onBeatleNamespaceResolved: handleBeatleNamespaceResolved, onSelectedNamespaceAnswered: handleSelectedNamespaceAnswered, onNamespaceSelected: handleNamespaceSelected, onSemanticPathSelected: handleSemanticPathSelected, semanticPath: shownSemanticPath, sharedRootStatus: verifiedRoot.status, sharedRootBinding: { cleakerEndpoint: verifiedRoot.cleakerEndpoint, answeredNamespace: verifiedRoot.answeredNamespace, confirmedLabel: verifiedRoot.confirmedLabel, lastAttemptFailed: verifiedRoot.lastAttemptFailed }, doorLayers, doorOff: monadOff, doorChecking: monadChecking, probeDoor: () => probeDoorLayers({ origin: pageOrigin, monadTransport: verifiedRoot.transportOrigin, fetchImpl: connectionSeams.fetchImpl }), qrMenu: { corner: identityCorner, onMoveTo: moveIdentityCorner, onMoveBrand: siteBrand ? moveBrandCorner : undefined, ...(siteBrand ? { otherCorner: brandAt ?? null, layout: { search: true, address: positionExpression || undefined, brand: { label: siteBrand.label, icon: typeof siteBrand.icon === 'string' ? siteBrand.icon : undefined } } } : null), barModes, onChooseBarMode: chooseBarMode } };
 
   // Every page the document declares under GUI.window.layout.content: what renders and
   // where it is served both come from the document. The GUI's own pages nest (`/GUI`, `/GUI/themes`, ...): every routed
   // part under `content.gui` is a page of the shell too.
+  const FOCUS_COLUMN = '34rem';
+  // The User Focus Screen Area's column: one stable focus position, the page's children unfolding downward.
+  const focusColumnSx = {
+              width: '100%', maxWidth: focusWide ? 'none' : FOCUS_COLUMN, minWidth: 0,
+              '& > *': { marginLeft: 'auto !important', marginRight: 'auto !important', paddingTop: '0 !important', marginTop: '0 !important', maxWidth: '100%', boxSizing: 'border-box' },
+              // a page's own first block (the keychain's card) starts at the focus top too, not 24px under it
+              '& > * > :first-of-type': { paddingTop: '0 !important', marginTop: '0 !important' },
+              // the .me root as a leaf: its node starts at the focus position and unfolds its tree centred below it
+              '& [data-landing-node]': { paddingTop: '0 !important', alignItems: 'center', textAlign: 'center' },
+              '& [data-landing-node] > *': { alignSelf: 'center !important', justifyContent: 'center !important' },
+            };
   const documentPageRoutes = flattenGuiDocument(doc)
     .filter((entry) => isShellPage(entry))
     .map((entry) => {
@@ -2166,15 +2242,35 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     brand: Boolean(siteBrand),
     brandCorner: brandAt,
   });
+  // No bars (the QR.me folded in its corner): the QR floats at its corner and a site's brand at the other end (it is
+  // never dropped: it is the way to the site's pages, the brand's capsule).
   const marksPlacement = marksPlacementRaw.identity === 'corner'
-    ? { ...marksPlacementRaw, identity: `float:${identityCorner}` as const }
+    ? {
+        identity: `float:${identityCorner}` as const,
+        brand: siteBrand
+          ? (`float:${brandAt && brandAt !== identityCorner ? brandAt : opposingCorner(identityCorner, { top: false, left: false })}` as const)
+          : ('none' as const),
+      }
     : marksPlacementRaw;
+  // The brand's own capsule (Case 2): open or folded, and the cell it unfolds from.
+  const [brandOpen, setBrandOpen] = useState(false);
+  const brandCellRef = useRef<HTMLElement | null>(null);
+  // The way to the identity page from a bar: on the namespace's own page a route; on a site, its own tab (§9).
+  const identityTabHref = siteOwnRoutes ? namespaceTabHref({ root: namespaceRootLabel, origin: props.namespaceOrigin, to: IDENTITY_ROUTE }) : null;
+  const identityLinkProps: Record<string, unknown> = identityTabHref
+    ? { component: 'a', href: identityTabHref, target: '_blank', rel: 'noopener noreferrer' }
+    : { component: Link, to: IDENTITY_ROUTE };
+  const siteBrandCorner: MarkCorner | null = siteBrand && marksPlacement.brand !== 'none' && marksPlacement.brand !== 'corner'
+    ? cornerOfSlot(marksPlacement.brand, identityCorner)
+    : null;
   brandShownRef.current = siteBrand
     ? (brandAt ?? (marksPlacement.brand !== 'none' && marksPlacement.brand !== 'corner' ? cornerOfSlot(marksPlacement.brand, identityCorner) : null))
     : null;
   // On a narrow screen with no site brand, the QR is the only corner handle, including on the landing.
   // Signed in on the namespace's own page the QR is the way to the identity menu (Settings, Sign out) there too.
-  const identityOpensMenu = !isNamespaceLanding || (narrowBars && !siteBrand) || (authenticated && !siteBrand) || (bareLanding && positionUnfolded);
+  // On a site (Case 2) the QR is always the handle: the namespace's landing open over the page is not its own page, and
+  // the QR is what closes it.
+  const identityOpensMenu = Boolean(siteOwnRoutes) || !isNamespaceLanding || (narrowBars && !siteBrand) || (authenticated && !siteBrand) || (bareLanding && positionUnfolded);
   // ← in the QR's capsule (or the QR itself, or Escape): one level up the tree. Signed in, the root level is the QR's
   // railview (its capsule open again); on the bare landing, the root is the centred QR.me alone.
   const climbGuiTree = () => shellDispatch({ type: 'climb' });
@@ -2184,7 +2280,14 @@ const GUI: React.FC<NamespaceProps> = (props) => {
       component={identityOpensMenu ? 'button' : 'div'}
       type={identityOpensMenu ? 'button' : undefined}
       // the QR is the tree's root: it folds what is open over it, nearest first (qrShellNext 'pressQr')
-      onClick={identityOpensMenu ? () => shellDispatch({ type: 'pressQr' }) : undefined}
+      onClick={identityOpensMenu ? () => {
+        // docked with nothing open: the press floats it back to the centre, open (the circle starts again)
+        if (homeDocked && !qrCapsuleOpen) { setQrHome('center'); setHomeOpen(false); return; }
+        // On a site with a place open over the page: the press closes it and folds the tree, whatever stage it was in
+        // (the QR opens the namespace over the page and closes it again).
+        if (siteOwnRoutes && namespacePlace) { setNamespacePlace(null); shellDispatch({ type: 'collapse' }); return; }
+        shellDispatch({ type: 'pressQr' });
+      } : undefined}
       aria-label={identityOpensMenu ? 'Open .me' : undefined}
       aria-expanded={identityOpensMenu ? (entriesInRail ? (qrCapsuleOpen || shellExpanded) : qrMenuOpen) : undefined}
       data-shell-stage={shellView.shellStage}
@@ -2259,7 +2362,13 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // route's lists the document's routes beside it. What the place adds after the host is the route, split into parts.
   const pagePlace = typeof window !== 'undefined' ? window.location : null;
   const placeRest = pagePlace ? placeAfterHost(pagePlace) : '';
-  const addressRootText = positionExpression && placeRest && positionExpression.endsWith(placeRest)
+  // Case 2: the namespace's address (its root and parts), then where it is seen: ` @ ` the site's page. The root is the
+  // namespace alone then, not `namespace @ host` (the place comes after the parts, not before them).
+  const sitePlace = siteOwnRoutes && pagePlace ? surfaceToken(pagePlace) : '';
+  const siteAfter = sitePlace && !resolvingNamespace && positionIdentity ? `@ ${sitePlace}` : undefined;
+  const addressRootText = siteAfter
+    ? positionIdentity
+    : positionExpression && placeRest && positionExpression.endsWith(placeRest)
     ? positionExpression.slice(0, -placeRest.length)
     : positionExpression;
   // the parts are the ROUTER's place (the shell's routes), which is the page's own path under a browser router and not
@@ -2284,6 +2393,25 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     () => siteRoutes.filter((r) => r.route.split('/').filter(Boolean).length === 1).map((r) => ({ text: r.label || r.route.slice(1), href: r.route, current: false })),
     [siteRoutes],
   );
+  // The site's own pages (props.site: the routes its document declares), the brand's side: the page under one of them is
+  // the site's, so the QR's side does not walk it (its capsule stays at the identity's root, its address at the namespace).
+  const sitePages = useMemo(() => {
+    if (!props.site || !props.document) return [] as typeof siteRoutes;
+    const own = new Set(flattenGuiDocument(props.document as any).map((e) => e.route).filter(Boolean).map(String));
+    return siteRoutes.filter((r) => own.has(r.route));
+  }, [props.site, props.document, siteRoutes]);
+  // the brand's capsule entries: the site's pages to two levels, the one under the page lit
+  const siteCapsuleEntries: QrCapsuleItem[] = sitePages
+    .filter((r) => r.route.split('/').filter(Boolean).length <= 2)
+    .map((r) => ({
+      id: 'site.' + r.route.split('/').filter(Boolean).join('.'),
+      label: r.label || r.route.split('/').filter(Boolean).pop() || r.route,
+      icon: r.icon || 'chevron_right',
+      href: r.route,
+      active: routerLocation.pathname === r.route,
+      onSelect: () => navigate(r.route),
+    }));
+  const onSitePage = sitePages.some((r) => location.pathname === r.route || location.pathname.startsWith(r.route + '/'));
   // Inside Settings the open .GUI node IS where the address stands (`…/.gui/themes`): a node of the namespace's tree,
   // walked from the QR, not a browser route (the page under it stays where it was).
   const guiPath = guiNode ? guiNodeRoute(guiNode) : null;
@@ -2303,7 +2431,10 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     : null;
   // The level the docked QR carries (railview) and the expanded LeftBar lists: the active part's siblings, the same set
   // as its ▾; on the namespace's own landing, the identity's own pages. A personal page keeps its entry id (keys, wallet…).
-  const qrLevel = qrCapsuleLevel(shellRoutes, location.pathname, { landing: isNamespaceLanding });
+  // the root's children are drawn where they are seen: under the centred QR.me (not in the rail), or, docked, in the rail
+  const qrLevel = homeDocked || onSitePage
+    ? { siblings: identityChildren(shellRoutes), at: -1, up: null as string | null }
+    : qrCapsuleLevel(shellRoutes, location.pathname, { landing: isNamespaceLanding });
   const siblingId = (s: LevelSibling) => PERSONAL_ENTRIES.find((e) => e.to === s.route)?.id ?? s.route.split('/').filter(Boolean).pop()!.replace(/^\./, '');
   const siblingIcon = (s: LevelSibling) => (typeof s.icon === 'string' ? s.icon : 'chevron_right');
   // The identity's own entries, while signed in here, are the docked QR's (GRO-35): they deploy out of it in its capsule
@@ -2316,7 +2447,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     collapse: () => shellDispatch({ type: 'collapse' }),
   };
   const capsuleEntries: QrCapsuleItem[] = (entriesInRail
-    ? rootLevelItems({ siblings: qrLevel.siblings, up: qrLevel.up, idOf: siblingId, iconOf: siblingIcon, go: shellNavigate }, () => shellDispatch({ type: 'openSearch' }))
+    ? rootLevelItems({ siblings: qrLevel.siblings, up: qrLevel.up, idOf: siblingId, iconOf: siblingIcon, go: shellNavigate }, null)
     : []
   // a page that draws rail branches (the keychain: Keys, Wallet) answers for those rail items: each one opens or
   // closes its branch beside the others, lit while open, instead of leaving the page
@@ -2351,6 +2482,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
                   ? { kind: 'host', text: placeRest && positionUnresolved.endsWith(placeRest) ? positionUnresolved.slice(0, -placeRest.length) : positionUnresolved, href: addressParts.length ? '/' : null }
                   : { kind: 'namespace', text: addressRootText, href: addressParts.length ? '/' : null }}
                 parts={addressParts}
+                after={siteAfter}
                 levelOf={(i) => (resolvingNamespace && i < 0 ? null : addressLevelOf(i))}
                 onNavigate={addressNavigate}
                 title={positionExpressionFull}
@@ -2380,11 +2512,13 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     {
       identity: positionBrand,
       identityText: siteBrand ? (
-        <Box component={Link} to={IDENTITY_ROUTE} title={positionExpressionFull} data-position-expression={positionExpressionFull} sx={{ display: 'block', minWidth: 0, color: 'inherit', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+        <Box {...identityLinkProps} title={positionExpressionFull} data-position-expression={positionExpressionFull} sx={{ display: 'block', minWidth: 0, color: 'inherit', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
           {splitIdentityText}
         </Box>
       ) : undefined,
-      brand: siteBrand ? <SiteBrand label={siteBrand.label} icon={siteBrand.icon} glyph={siteBrand.glyph} logo={siteBrand.logo} to="/" compact={marksPlacement.brand !== 'left.brand'} floating={typeof marksPlacement.brand === 'string' && marksPlacement.brand.startsWith('float:')} /> : undefined,
+      // The brand mirrors the QR: a press unfolds the site's pages out of it (its capsule), a second press folds them.
+      // A site with no pages of its own keeps the brand a link to its home.
+      brand: siteBrand ? <SiteBrand ref={brandCellRef} label={siteBrand.label} icon={siteBrand.icon} glyph={siteBrand.glyph} logo={siteBrand.logo} {...(sitePages.length ? { onClick: () => setBrandOpen((o) => !o), 'aria-expanded': brandOpen, 'aria-label': siteBrand.label + ' pages', 'data-brand-capsule-trigger': brandOpen ? 'open' : 'closed' } : { to: '/' })} compact={marksPlacement.brand !== 'left.brand'} floating={typeof marksPlacement.brand === 'string' && marksPlacement.brand.startsWith('float:')} /> : undefined,
       brandText: siteBrand && siteWhere ? (
         // Case 2 (a site with .GUI): the site's own address beside its brand, from its host (Address-Design.md).
         <Address
@@ -2415,7 +2549,8 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         root={resolvingNamespace
           ? { kind: 'host', text: placeRest && positionUnresolved.endsWith(placeRest) ? positionUnresolved.slice(0, -placeRest.length) : positionUnresolved, href: addressParts.length ? '/' : null }
           : { kind: 'namespace', text: addressRootText, href: addressParts.length ? '/' : null }}
-        parts={addressParts}
+        parts={onSitePage ? [] : addressParts}
+        after={siteAfter}
         levelOf={(i) => (resolvingNamespace && i < 0 ? null : addressLevelOf(i))}
         onNavigate={addressNavigate}
         title={positionExpressionFull}
@@ -2477,6 +2612,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         data-gui-node-id="GUI.window.layout.marks.identity.capsule.address.path"
         root={{ kind: 'namespace', text: addressRootText || namespaceRootLabel || '.me', href: '/' }}
         parts={addressParts}
+        after={siteAfter}
         levelOf={(i) => (i < 0 ? (entriesInRail ? addressLevelOf(i) : null) : routeLevel(shellRoutes, addressPathname, i))}
         onNavigate={(href) => { if (href === '/') { climbGuiTree(); if (!isNamespaceLanding) navigate('/'); return; } shellNavigate(href); }}
         title={positionExpressionFull}
@@ -2489,10 +2625,25 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // The User Focus Screen Area (qrShell.ts computeFocusArea, Address-Design.md §13): the free area the selected leaf is
   // centred in, clear of the QR + railview + GUI.Address at whichever corner; on a roomy screen mirrored, so the leaf sits
   // at the SAME centre x / top y on every route and in every corner (the tree moves around it).
-  const focusPad = focusAreaSx(treeCorner);
+  // Where the signed-in QR lives (dev-env trial): centred on arrival with nothing open; opening a branch docks it to its
+  // corner; closing everything leaves it there, small and folded; pressing it there floats it back to the centre.
+  const focusPadBase = focusAreaSx(treeCorner);
+  React.useEffect(() => {
+    if (!isNamespaceLanding) {
+      // from the centred first level into a branch: it arrives with the tree open (the rail, GUI.Address, the panes'
+      // headers), the same place it unfolds from, never a bare page under a folded QR
+      if (qrHome === 'center' && barsHidden && !qrCapsuleOpen) shellDispatch({ type: 'pressQr' });
+      setQrHome('corner');
+      return;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNamespaceLanding]);
+  // the group (QR.me, its one status line, the children strip, +) sits around the middle of the window
+  const focusPad = qrCentered ? { pt: homeOpen ? 'max(56px, calc(50vh - 170px))' : 'max(56px, calc(50vh - 120px))', pl: '72px', pr: '72px', pb: '24px' } : focusPadBase;
+  // signing in opens the first level under the centred QR.me (the person just came in: show the way on)
+  React.useEffect(() => { if (authenticated) setHomeOpen(true); }, [authenticated]);
   const focusLeaf = guiPath ?? location.pathname;
   const focusTree = qrTreePosition(focusLeaf);
-  const FOCUS_COLUMN = '34rem';
 
   return (
     <GuiCapabilitiesContext.Provider value={capabilityResolution}>
@@ -2508,21 +2659,14 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         // `elementsLeftSx.pl`: the left bar's expand tab hangs ~5px outside the bar (EDGE_OVERHANG in LeftSidebarToggleButton), over
         // the top bar's first pixels; the location label starts past it, with a gap, instead of under it.
         TopBar={bareLanding || barModes.top === 'off' || barsHidden ? false : { elementsLeft: [...marks.topStart, ...topBarLeftElements], elementsRight: topBarRightElements, noBorder: true, hideBrand: true, toolbarSx: { pl: `${TOP_BAR_TOOLBAR_PL_PX}px` }, elementsLeftSx: { pl: `${axis.addressPl}px` } }}
-        LeftBar={bareLanding || barModes.left === 'off' || barsHidden ? false : {
+        LeftBar={bareLanding || (barModes.left === 'off' && !(entriesInRail && shellExpanded)) || barsHidden ? false : {
           // the signed-in shell's expanded stage is the bar open, with its labels
           initialView: entriesInRail || barModes.left === 'expanded' ? 'expanded' : 'rail',
           brand: marks.leftBrand,
           // Signed in (GRO-42): the expanded bar's < chevron goes back to railview, the tree still open; the footer's
           // Collapse and the QR press are what fold it. Same control, same place as the bar's own arrow.
-          ...(entriesInRail ? {
-            toggle: ({ view }: { view: string }) => (
-              <LeftSidebarToggleButton
-                expanded={view !== 'rail'}
-                onToggle={() => shellDispatch({ type: 'toRailview' })}
-                placement={marks.leftBrand && !narrowBars ? 'edge' : 'inline'}
-              />
-            ),
-          } : {}),
+          // The bar's own chevron (its edge tab and the room it keeps), with the shell's action.
+          ...(entriesInRail ? { onToggle: () => shellDispatch({ type: 'toRailview' }) } : {}),
           togglePlacement: marksPlacement.brand === 'left.footer' ? 'footer' : 'header',
           ...collapsedBarHandleProps({
             narrow: narrowBars,
@@ -2539,15 +2683,17 @@ const GUI: React.FC<NamespaceProps> = (props) => {
               title={positionExpressionFull}
               data-position-expression={positionExpressionFull}
               data-gui-component="namespace"
-              sx={{ whiteSpace: 'nowrap', overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none', minWidth: 0, display: 'flex', alignItems: 'center' }}
+              // a long address keeps its end (the leaf, where you are) in view; what scrolled out on the left fades
+              ref={(el: HTMLElement | null) => keepAddressEnd(el)}
+              sx={{ whiteSpace: 'nowrap', overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none', minWidth: 0, display: 'flex', alignItems: 'center',
+                '&[data-scrolled]': { maskImage: 'linear-gradient(to right, transparent 0, #000 18px)', WebkitMaskImage: 'linear-gradient(to right, transparent 0, #000 18px)' } }}
             >
               {stagedAddress('GUI.window.layout.bars.left.position.address')}
             </LeftBarPosition>
           ) : (
             <LeftBarPosition
               besideMark={!!marks.leftBrand}
-              component={Link}
-              to={IDENTITY_ROUTE}
+              {...identityLinkProps}
               title={positionExpressionFull}
               data-position-expression={positionExpressionFull}
               data-gui-component="namespace"
@@ -2572,11 +2718,18 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           elements: [
             // Expanded (GRO-37): what the docked QR's capsule carries, written out with labels at the head of the bar.
             ...(entriesInRail ? [
-              { type: 'action', props: { label: 'Search', icon: 'search', onClick: () => shellDispatch({ type: 'openSearch' }), 'data-gui-node-id': 'GUI.window.layout.bars.left.search', 'data-gui-component': 'search' } },
+              // Expanded shows every menu open: the search is its field, ready to type (not a button that opens it elsewhere)
+              { type: 'action', props: { label: 'Search', tooltip: false, dense: true, 'data-gui-component': 'search', element: (
+                <Box sx={{ width: '100%', minWidth: 0 }}>
+                  <CleakerTopSearch cleakerEndpoint={props.cleakerEndpoint} netgetMonadOrigin={props.netgetMonadOrigin} defaultExpanded fullWidth nodeId="GUI.window.layout.bars.left.search" />
+                </Box>
+              ) } },
               // a child of the identity root (Keys, Wallet, Profile, Contacts): ← climbs back to the root, as in the capsule
-              ...(qrLevel.up ? [{ type: 'action', props: { label: 'Back', icon: 'arrow_back', onClick: () => shellNavigate(qrLevel.up!), 'data-gui-node-id': 'GUI.window.layout.bars.left.back', 'data-gui-component': 'action' } } as LeftBarElement] : []),
+              ...(qrLevel.up ? [{ type: 'action', props: { label: 'Back', icon: 'arrow_back', dense: true, onClick: () => shellNavigate(qrLevel.up!), 'data-gui-node-id': 'GUI.window.layout.bars.left.back', 'data-gui-component': 'action' } } as LeftBarElement] : []),
               // GRO-39: the same level the docked QR carries (levelSiblings, the active part's ▾), never a second list
-              ...qrLevel.siblings.map((s): LeftBarElement => ({ type: 'link', props: { id: siblingId(s), label: s.text, icon: siblingIcon(s), to: s.href, 'data-gui-node-id': 'GUI.window.layout.bars.left.' + siblingId(s) } })),
+              // on the namespace's own landing its children (Keys, Wallet…) are drawn in the centre in the other stages;
+              // expanded shows every menu, so the bar lists them too
+              ...(isNamespaceLanding && !guiNode && qrLevel.siblings.length === 0 ? identityChildren(shellRoutes) : qrLevel.siblings).map((s): LeftBarElement => ({ type: 'link', props: { id: siblingId(s), label: s.text, icon: siblingIcon(s), to: s.href, dense: true, 'data-gui-node-id': 'GUI.window.layout.bars.left.' + siblingId(s) } })),
             ] as LeftBarElement[] : (siblingRail ?? [...barSlots.start, ...resolved.map((r) => r.element), ...barSlots.end])),
           ]
             .filter((el) => !hiddenBarItems.has(String((el as any)?.props?.id ?? '')))
@@ -2595,6 +2748,8 @@ const GUI: React.FC<NamespaceProps> = (props) => {
             ...(entriesInRail ? [
               // Settings opens from collapsed: the docked QR floats at its corner, the one anchor over the view (t158u).
               // The same action table as the capsule's (qrCapsuleItems.ts SHELL_ACTIONS).
+              // Settings open, its whole level (Position, Themes…), then the way out and the way back to collapsed
+              { type: 'menu', props: expandedSettingsMenu({ siblings: levelSiblings(shellRoutes, guiNodeRoute('position')) ?? [], idOf: siblingId, iconOf: siblingIcon, go: shellNavigate }, location.pathname) },
               ...footerActionProps(shellActionHandlers).map((props) => ({ type: 'action', props })),
             ] as LeftBarElement[] : [
               { type: 'action', props: { label: 'Theme', element: <ThemeLauncher />, tooltip: false } } as LeftBarElement,
@@ -2609,7 +2764,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         RightBar={bareLanding || barModes.right === 'off' || barsHidden ? false : { initialView: barModes.right === 'expanded' ? 'expanded' : 'rail' }}
       >
         {/* GRO-43: the leaf's children, in the margin opposite the QR's rail (outside the focus box; hidden when narrow) */}
-        {barsHidden && entriesInRail && !focusWide ? (
+        {barsHidden && entriesInRail && !focusWide && !onSitePage ? (
           <ChildrenTree
             routes={leafChildren(shellRoutes, focusLeaf, { landing: isNamespaceLanding && !guiPath })}
             side={treeCorner.endsWith('left') ? 'right' : 'left'}
@@ -2648,15 +2803,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
             data-gui-component={barsHidden ? 'focus' : undefined}
             data-gui-focus-node={barsHidden ? (focusTree.leaf ?? '.me') : undefined}
             data-gui-focus-depth={barsHidden ? focusTree.depth : undefined}
-            sx={barsHidden ? {
-              width: '100%', maxWidth: focusWide ? 'none' : FOCUS_COLUMN, minWidth: 0,
-              '& > *': { marginLeft: 'auto !important', marginRight: 'auto !important', paddingTop: '0 !important', marginTop: '0 !important', maxWidth: '100%', boxSizing: 'border-box' },
-              // a page's own first block (the keychain's card) starts at the focus top too, not 24px under it
-              '& > * > :first-of-type': { paddingTop: '0 !important', marginTop: '0 !important' },
-              // the .me root as a leaf: its node starts at the focus position and unfolds its tree centred below it
-              '& [data-landing-node]': { paddingTop: '0 !important', alignItems: 'center', textAlign: 'center' },
-              '& [data-landing-node] > *': { alignSelf: 'center !important', justifyContent: 'center !important' },
-            } : { display: 'contents' }}
+            sx={barsHidden ? focusColumnSx : { display: 'contents' }}
           >
         <FocusWideContext.Provider value={setFocusWide}>
         <RailBranchContext.Provider value={setRailBranches}>
@@ -2684,58 +2831,61 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         </Box>
       </Layout>
       </Box>
-      {!bareLanding && marks.float && <FloatingMark corner={marks.float.corner}>{marks.float.element}</FloatingMark>}
-      {bareLanding && !unfolded && (
-        // Search, at the top of the landing's column (GRO-37), the gear under it.
-        <IconButton
-          type="button"
-          aria-label="Search"
-          title="Search (⌘K)"
-          data-gui-node-id="GUI.window.layout.landing.search"
-          data-gui-component="search"
-          onClick={() => shellDispatch({ type: 'openSearch' })}
-          sx={{
-            position: 'fixed',
-            zIndex: (theme: any) => theme.zIndex?.appBar ?? 1100,
-            top: 'max(21px, calc(env(safe-area-inset-top) + 8px))',
-            right: 'max(21px, calc(env(safe-area-inset-right) + 8px))',
-            width: 40,
-            height: 40,
-            border: '1px solid',
-            borderColor: 'divider',
-            bgcolor: 'background.paper',
-            color: 'text.secondary',
-            '&:hover': { bgcolor: 'action.hover', color: 'text.primary' },
-          }}
+      {/* Case 2: a place of the namespace, open OVER the site page (the page stays where it is, its URL too). The same
+          focus column the namespace's own page uses; the site shows through, lightly, under it. The QR folding back
+          closes it (namespacePlace). */}
+      {namespacePlace ? (
+        <Box
+          data-gui-node-id="GUI.window.layout.focus.over"
+          data-gui-component="focus"
+          data-gui-focus-over={namespacePlace}
+          sx={{ position: 'fixed', inset: 0, overflowY: 'auto', overscrollBehavior: 'contain', boxSizing: 'border-box', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', ...focusPad, bgcolor: (t) => alpha(t.palette.background.default, 0.72), backdropFilter: 'blur(3px)' }}
         >
-          <Icon name="search" fontSize="1.25rem" />
-        </IconButton>
+          <Box data-gui-node-id={focusNodeId(location.pathname)} sx={focusColumnSx}>
+            <FocusWideContext.Provider value={setFocusWide}>
+            <RailBranchContext.Provider value={setRailBranches}>
+            <AddressBranchesContext.Provider value={setAddressBranches}>
+            <RailCollapsedContext.Provider value={entriesInRail && !qrCapsuleOpen && !shellExpanded}>
+            <PlaceNavigation siteRoutes={siteOwnRoutes ?? []} privateRoutes={privateRoutes} onPlace={setNamespacePlace} onPrivate={openNamespaceTab} rootCloses={authenticated}>
+              <Routes location={location}>
+                {documentPageRoutes}
+                <Route path="*" element={<UnknownPath layers={doorLayers} location={pageOrigin} />} />
+              </Routes>
+            </PlaceNavigation>
+            </RailCollapsedContext.Provider>
+            </AddressBranchesContext.Provider>
+            </RailBranchContext.Provider>
+            </FocusWideContext.Provider>
+          </Box>
+        </Box>
+      ) : null}
+      {!bareLanding && !qrCentered && marks.floats.map((f) => <FloatingMark key={f.corner} corner={f.corner}>{f.element}</FloatingMark>)}
+      {siteBrand && sitePages.length > 0 && siteBrandCorner && (
+        // The site's pages, out of its brand (Roles-and-Territories.md §3: the QR's paths are the person's, these the
+        // site's). The same capsule the QR unfolds, mirrored on the brand's side: its icons and, along the other side, the
+        // site's own place. Sticky like the QR's tree: the brand's press (or Escape) folds it.
+        <QrCapsule
+          nodeId="GUI.window.layout.marks.brand.capsule"
+          open={brandOpen && !qrMenuOpen}
+          dismissOnOutside={false}
+          onClose={() => setBrandOpen(false)}
+          anchorRef={brandCellRef}
+          corner={siteBrandCorner}
+          entries={siteCapsuleEntries}
+          actions={[]}
+          label={siteBrand.label + ' pages'}
+          // floating, the brand carries the site's place along its other side (as the QR its namespace); in a bar the
+          // bar already writes it beside the brand
+          address={sitePlace && typeof marksPlacement.brand === 'string' && marksPlacement.brand.startsWith('float:') ? <Box component="span" data-gui-node-id="GUI.window.layout.marks.brand.capsule.address">{sitePlace}</Box> : undefined}
+          framed
+        />
       )}
-      {bareLanding && !unfolded && (
-        // The one control left on the bare landing: Settings, at neurons.me's welcome inset (21px, 40px round) plus safe areas.
-        <IconButton
-          type="button"
-          aria-label="Settings"
-          title="Settings"
-          data-gui-node-id="GUI.window.layout.landing.settings"
-          data-gui-component="settings"
-          onClick={() => shellDispatch({ type: 'openSettings', node: 'position' })}
-          sx={{
-            position: 'fixed',
-            zIndex: (theme: any) => theme.zIndex?.appBar ?? 1100,
-            top: 'max(69px, calc(env(safe-area-inset-top) + 56px))',
-            right: 'max(21px, calc(env(safe-area-inset-right) + 8px))',
-            width: 40,
-            height: 40,
-            border: '1px solid',
-            borderColor: 'divider',
-            bgcolor: 'background.paper',
-            color: 'text.secondary',
-            '&:hover': { bgcolor: 'action.hover', color: 'text.primary' },
-          }}
-        >
-          <Icon name="settings" fontSize="1.25rem" />
-        </IconButton>
+      {(bareLanding || entriesInRail) && !unfolded && !shellExpanded && (
+        // The QR's tools (🔍 · ⚙, QR_TOOLS, the docked track's order), at the landing's corner.
+        <QrToolColumn
+          corner={siteBrand ? toolsRowOf(treeCorner) : toolsCornerOf(treeCorner)}
+          on={{ search: () => shellDispatch({ type: 'openSearch' }), settings: () => shellDispatch({ type: 'openSettings', node: 'position' }) }}
+        />
       )}
       {unfolded && (
         // Case 1 (GRO-38): the open .GUI node, drawn straight on the page. No top bar and no second QR: the docked QR is the
@@ -2798,7 +2948,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
       )}
       {entriesInRail && !unfolded && (
         <QrCapsule
-          open={qrCapsuleOpen && !qrMenuOpen}
+          open={qrCapsuleOpen && !qrMenuOpen && !qrCentered}
           // sticky tree: a press outside never folds it (only the QR, or Escape, does)
           dismissOnOutside={false}
           onClose={() => shellDispatch({ type: 'escape' })}
@@ -2966,6 +3116,106 @@ const OpenIdentityBranch: React.FC<DocumentPageProps> = () => {
   const entry = PERSONAL_ENTRIES.find((e) => e.to === location.pathname);
   return <Navigate replace to={branchPageHref('/keychain', entry?.id ?? 'keys', KEYCHAIN_TREE)} />;
 };
+
+/**
+ * The QR's tools on the bare landing: one column beside the centred QR (its right side, from its top), in QR_TOOLS order.
+ * Anchored by measuring the QR (it moves and resizes: scanning, the sign-in field below it); with no QR found it keeps
+ * the old corner. Each tool keeps its landing node id and the same accessible name as in the docked track.
+ */
+/** The corner the QR's tools take: the QR's own corner mirrored across the window (same edge, other side), so the two
+ *  never overlap wherever QR.Position puts the QR. */
+/** A one-line address that overflows scrolls to its end (the leaf stays readable); `data-scrolled` marks a hidden start. */
+function keepAddressEnd(el: HTMLElement | null) {
+  if (!el) return;
+  el.scrollLeft = el.scrollWidth;
+  if (el.scrollLeft > 0) el.setAttribute('data-scrolled', ''); else el.removeAttribute('data-scrolled');
+}
+
+/** With a site's brand at the other end of the QR's row, the QR's tools take the other row of the QR's own side. */
+export function toolsRowOf(qr: MarkCorner): MarkCorner {
+  return (qr.startsWith('top') ? 'bottom-' : 'top-') + (qr.endsWith('left') ? 'left' : 'right') as MarkCorner;
+}
+
+export function toolsCornerOf(qr: MarkCorner): MarkCorner {
+  return (qr.startsWith('top') ? 'top-' : 'bottom-') + (qr.endsWith('left') ? 'right' : 'left') as MarkCorner;
+}
+
+/**
+ * Case 2: what the pages open over the site navigate with. A page of the namespace (its `<Link>`, `<Navigate>`,
+ * `useNavigate`) moves the place open over the page, never the browser's URL; a route of the site still goes to the
+ * router (the layer closes). The router's own navigator, with push / replace sent through namespacePlaceOver.
+ */
+function PlaceNavigation({ siteRoutes, privateRoutes, onPlace, onPrivate, rootCloses = false, children }: { siteRoutes: readonly string[]; privateRoutes: readonly string[]; onPlace: (place: string | null) => void; onPrivate: (to: string) => void; rootCloses?: boolean; children: React.ReactNode }) {
+  const parent = React.useContext(UNSAFE_NavigationContext);
+  const value = useMemo(() => {
+    const nav = parent.navigator;
+    const go = (to: any, state: any, opts: any, replace: boolean) => {
+      const href = typeof to === 'string' ? to : `${to?.pathname ?? '/'}${to?.search ?? ''}${to?.hash ?? ''}`;
+      // the identity's own pages: their own tab, and what was open over the page closes
+      if (isPrivatePlace(privateRoutes, href)) { onPlace(null); onPrivate(href); return; }
+      const place = namespacePlaceOver(siteRoutes, href);
+      // with a session the namespace's root is the QR itself: going there closes the layer
+      if (place !== null && rootCloses && (place.split(/[?#]/)[0] || '/') === '/') { onPlace(null); return; }
+      onPlace(place);
+      if (place === null) (replace ? nav.replace : nav.push).call(nav, to, state, opts);
+    };
+    return {
+      ...parent,
+      navigator: {
+        createHref: (to: any) => nav.createHref(to),
+        ...(nav.encodeLocation ? { encodeLocation: (to: any) => nav.encodeLocation!(to) } : null),
+        go: (delta: number) => nav.go(delta),
+        push: (to: any, state?: any, opts?: any) => go(to, state, opts, false),
+        replace: (to: any, state?: any, opts?: any) => go(to, state, opts, true),
+      },
+    };
+  }, [parent, siteRoutes, privateRoutes, onPlace, onPrivate, rootCloses]);
+  return <UNSAFE_NavigationContext.Provider value={value}>{children}</UNSAFE_NavigationContext.Provider>;
+}
+
+function QrToolColumn({ anchor = null, on, corner = 'top-right' }: { anchor?: string | null; on: Record<QrToolId, () => void>; corner?: MarkCorner }) {
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  React.useEffect(() => {
+    if (!anchor) return;
+    let raf = 0;
+    const place = () => {
+      raf = 0;
+      const el = document.querySelector(anchor);
+      const r = el?.getBoundingClientRect();
+      const next = r && r.width ? { left: Math.round(r.right + 12), top: Math.round(r.top) } : null;
+      setAt((prev) => (prev && next && prev.left === next.left && prev.top === next.top ? prev : next));
+    };
+    const ask = () => { if (!raf) raf = window.requestAnimationFrame(place); };
+    place();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(ask) : null;
+    const el = document.querySelector(anchor);
+    if (ro && el) ro.observe(el);
+    const mo = new MutationObserver(ask);
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+    window.addEventListener('resize', ask);
+    return () => { ro?.disconnect(); mo.disconnect(); window.removeEventListener('resize', ask); if (raf) window.cancelAnimationFrame(raf); };
+  }, [anchor]);
+  return (
+    <Box role="toolbar" aria-label=".me tools" aria-orientation="vertical" data-gui-node-id="GUI.window.layout.landing.tools"
+      sx={{ position: 'fixed', zIndex: (theme: any) => theme.zIndex?.appBar ?? 1100, display: 'flex', flexDirection: 'column', gap: '8px',
+        // at the bottom the column grows upward: 🔍 stays nearest the edge, as at the top
+        ...(corner.startsWith('bottom') ? { flexDirection: 'column-reverse' } : null),
+        ...(at ? { left: at.left, top: at.top } : {
+          [corner.startsWith('top') ? 'top' : 'bottom']: `max(21px, calc(env(safe-area-inset-${corner.startsWith('top') ? 'top' : 'bottom'}) + 8px))`,
+          [corner.endsWith('right') ? 'right' : 'left']: `max(21px, calc(env(safe-area-inset-${corner.endsWith('right') ? 'right' : 'left'}) + 8px))`,
+        }) }}>
+      {QR_TOOLS.map((t) => (
+        <IconButton key={t.id} type="button" aria-label={t.label} title={t.label + (t.shortcut ? ' (' + t.shortcut + ')' : '')}
+          aria-keyshortcuts={t.shortcut ? t.shortcut.replace('⌘', 'Meta+') : undefined}
+          data-gui-node-id={'GUI.window.layout.landing.' + t.id} data-gui-component={t.component} onClick={on[t.id]}
+          sx={{ width: 40, height: 40, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', color: 'text.secondary',
+            '&:hover': { bgcolor: 'action.hover', color: 'text.primary' } }}>
+          <Icon name={t.icon} fontSize="1.25rem" />
+        </IconButton>
+      ))}
+    </Box>
+  );
+}
 
 // Components the GUI document may name
 const DOCUMENT_PAGES: Record<string, React.ComponentType<any>> = {

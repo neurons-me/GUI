@@ -46,6 +46,9 @@ export type LeftBarProps = {
    * `header` (shown when the bar is not a rail) beside it. Without it the bar keeps its arrow.
    */
   toggle?: (state: { view: LeftBarView; toggle: () => void }) => ReactNode;
+  /** What the bar's own toggle (its chevron) does instead of switching rail/expanded: the bar keeps drawing its control
+   *  (its edge tab, the room it leaves), only the action is the app's (the QR shell: back to railview). */
+  onToggle?: () => void;
   /**
    * Where the collapse/expand chevron sits. `header` (default): the same row as a brand in the top of the bar.
    * `footer`: the brand is at the bottom, so the chevron sits on the right of that brand row and the empty top

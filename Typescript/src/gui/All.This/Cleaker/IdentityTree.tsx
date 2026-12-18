@@ -300,6 +300,9 @@ function useFollowOpenedRow(
 
 /** Shared by every level of the keys tree. */
 type TreeCtx = {
+  /** The tree draws its own entries row: the keys' first level keeps the room for the stem from the Keys icon. Without
+   *  it (the entries are drawn elsewhere, e.g. the home's strip) there is no stem to draw, so no room for one. */
+  stem: boolean;
   namespace: string;
   /** Vault to use for a custom group (`keys.namespace` lives on the root vault). */
   vaultOf: (groupName: string) => string;
@@ -522,7 +525,7 @@ export default function IdentityTree({ nodeId, username: _username, namespace, o
     showNamespaceKeys && isNamespaceOwnedKey(groupName) ? namespaceVault : namespace
   );
   const ctx: TreeCtx = {
-    namespace, vaultOf, cap, inMenu, rowMode, fixed, leaves: visibleLeaves, saved, custom, sel, adding, access, filtering: Boolean(searchQuery),
+    stem: showEntries, namespace, vaultOf, cap, inMenu, rowMode, fixed, leaves: visibleLeaves, saved, custom, sel, adding, access, filtering: Boolean(searchQuery),
     nid, anchor: (p) => anchors.current.get(p), setAnchor, pick, startAdd, closeCard, onCreated, revealPath,
     readers: [me, publicMetaReader(readPublicMeta(namespace))].filter(Boolean) as MeReader[],
     pending,
@@ -835,7 +838,7 @@ function KeysLevel({ prefix }: { prefix: string }) {
   return (
     <>
     <TreeLevel
-      anchor={() => c.anchor(levelPath)} arm={`.${depth === 0 ? KEYS_ROOT : lastSeg(prefix)}`} tall={depth === 0}
+      anchor={() => c.anchor(levelPath)} arm={`.${depth === 0 ? KEYS_ROOT : lastSeg(prefix)}`} tall={depth === 0 && c.stem}
       nodeId={c.nid(levelPath)} collapsing={collapsing}
       activeNodeId={activeNodeId} accentStem={Boolean(sub.item)}
       insetAfterRow={liftEditor ? undefined : insetAfterRow} inset={liftEditor ? undefined : subView}

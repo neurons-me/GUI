@@ -284,3 +284,18 @@ console.log('positionExpression: ok');
   // something already named it (an identity, a link that connected): the composed form, even while re-checking
   assert.equal(drawnPosition({ compact: 'ana.cleaker.me @ localhost:6006', unresolved: 'localhost:6006', answered: 'ana.cleaker.me', rootStatus: 'checking' }), 'ana.cleaker.me @ localhost:6006');
 }
+
+// A site over the namespace (Case 2, Namespace `site`): the page's path is the site's place, never a node of the
+// namespace, even when the page's origin answers for it. `namespace @ place`, the two channels kept apart.
+{
+  const loc = (url: string) => { const u = new URL(url); return { origin: u.origin, host: u.host, protocol: u.protocol, pathname: u.pathname, search: u.search, hash: u.hash }; };
+  const root = confirmed('https://localhost:6006', 'localhost');
+  // the same bound page, as the namespace's own door: its path folds into the namespace (case 1)
+  assert.equal(positionExpression({ namespace: 'localhost', page: loc('https://localhost:6006/users'), root }).compact, 'localhost/users');
+  // as a site: written after ` @ `
+  assert.equal(positionExpression({ namespace: 'localhost', page: loc('https://localhost:6006/netget'), root, site: true }).compact, 'localhost @ localhost:6006/netget');
+  assert.equal(positionExpression({ namespace: 'gwdemo.localhost', page: loc('https://localhost:6006/netget/namespaces'), root, site: true }).compact, 'gwdemo.localhost @ localhost:6006/netget/namespaces');
+  // a semantic path of the namespace stays the namespace's
+  assert.equal(positionExpression({ namespace: 'gwdemo.localhost', path: '/keys', page: loc('https://localhost:6006/netget'), root, site: true }).compact, 'gwdemo.localhost/keys @ localhost:6006/netget');
+  console.log('positionExpression site: ok');
+}

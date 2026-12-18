@@ -27,6 +27,8 @@ export type LeftSidebarActionProps = {
    * same icon and collides with the element's own popper. Defaults to
    * true, matching the plain icon+label rail button's existing tooltip. */
   tooltip?: boolean;
+  /** compact rows (the expanded shell) */
+  dense?: boolean;
 };
 
 const LeftSidebarAction: React.FC<LeftSidebarActionProps> = ({
@@ -42,6 +44,7 @@ const LeftSidebarAction: React.FC<LeftSidebarActionProps> = ({
   resolver,
   view,
   tooltip = true,
+  dense = false,
   ...rest
 }) => {
   const legacyResolver = typeof resolver === 'string' ? resolver.trim() : '';
@@ -154,7 +157,7 @@ const LeftSidebarAction: React.FC<LeftSidebarActionProps> = ({
         style={style}
         sx={{
           // Open bar: the element starts at the shared inset (its own mark leads it); the rail keeps its padding.
-          ...(view === 'rail' ? { p: 0.5 } : { py: 1.123, pl: leadInset(), pr: LEAD_INSET }),
+          ...(view === 'rail' ? { p: 0.5 } : { py: dense ? 0.375 : 1.123, pl: leadInset(), pr: LEAD_INSET }),
           display: 'flex',
           justifyContent: view === 'rail' ? 'center' : 'flex-start',
           alignItems: 'center',
@@ -177,7 +180,7 @@ const LeftSidebarAction: React.FC<LeftSidebarActionProps> = ({
       className={clsx('LeftSidebarAction', className)}
       style={style}
       sx={{
-        ...(view === 'rail' ? { p: 0.875 } : { py: 1.123, px: 0 }),
+        ...(view === 'rail' ? { p: 0.875 } : { py: dense ? 0.5 : 1.123, px: 0 }),
         display: 'flex',
         flexDirection: 'column',
         alignItems: view === 'rail' ? 'center' : 'flex-start',

@@ -37,6 +37,7 @@ export default function SearchField({
   onExpandedChange,
   collapsedSize = 40,
   defaultExpanded = false,
+  fullWidth = false,
   maxResults = 6,
   resultsMode = 'dropdown',
   className,
@@ -109,7 +110,7 @@ export default function SearchField({
           component="form"
           autoComplete="off"
           onSubmit={(e: React.FormEvent) => { e.preventDefault(); }}
-          sx={{ position: 'relative', width: 'min(280px, calc(100vw - 32px))' }}
+          sx={{ position: 'relative', width: fullWidth ? '100%' : 'min(280px, calc(100vw - 32px))', minWidth: 0 }}
         >
           <TextField
             inputRef={inputRef}

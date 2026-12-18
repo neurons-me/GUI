@@ -13,6 +13,7 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import QRme, { SETTLE as DOOR } from '@/gui/All.This/me/QR/QR.me';
 import ConnectFailure from './ConnectFailure';
 import IdentityStanding from './IdentityStanding';
+import { useQrMorph } from '@/gui/Layout/Position/qrMorph';
 import { identityConnectContext, identityGesture, sameIdentityContext, type NamespaceIdentityConnect, type NamespaceIdentityContext, type NamespaceStanding } from '@/react/session/identityConnect';
 import { connectTrace } from '@/react/session/connectTrace';
 import { positionExpression as composePosition, cardNamespace, unresolvedPosition } from '@/react/positionExpression';
@@ -210,12 +211,15 @@ function LandingSignedInNode({
   inRouter,
   profile,
   standing,
+  centered = false,
 }: {
   nodeId: string;
   namespace: string;
   username: string;
   rootLabel?: string;
   inRouter: boolean;
+  /** Under the centred QR.me: one tight group (no page padding), the children as one joined strip. */
+  centered?: boolean;
   profile?: React.ReactNode;
   /** identityConnect signHere: the caller's standing and next step (claim, standing), signed by the page. */
   standing?: React.ReactNode;
@@ -241,7 +245,7 @@ function LandingSignedInNode({
     <Box
       data-gui-node-id={`${nodeId}.node`}
       data-landing-node=""
-      sx={{ px: { xs: 3, sm: 6 }, py: { xs: 5, sm: 8 }, pt: { xs: 10, sm: 8 }, width: '100%', maxWidth: 706, mx: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 1 }}
+      sx={{ ...(centered ? { px: 2, py: 0 } : { px: { xs: 3, sm: 6 }, py: { xs: 5, sm: 8 }, pt: { xs: 10, sm: 8 } }), width: '100%', maxWidth: 706, mx: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: centered ? 0 : 1 }}
     >
       {/* The namespace is GUI.Address's root: no ".me" heading and no second title on the page. The node stays (hidden
           visually) for assistive tech and as the node's name. */}
@@ -252,10 +256,10 @@ function LandingSignedInNode({
       {standing ? <Box sx={{ alignSelf: 'center', width: '100%', maxWidth: 420 }}>{standing}</Box> : null}
       {/* GRO-42 (t180u): Keys, Wallet, Profile, Contacts are the identity root's CHILDREN: drawn here, in the focus
           centre, as the tree unfolding from the root, above the keys' "+". Each follows its route (Keys -> /keychain). */}
-      <Box data-identity-children="" sx={{ mt: 2, display: 'flex', justifyContent: 'center' }}>
-        {inRouter ? <RoutedChildren /> : <IdentityIconRow nodeId={nodeId} shellNodeIds onNavigate={() => {}} />}
+      <Box data-identity-children="" sx={{ mt: centered ? 1 : 2, display: 'flex', justifyContent: 'center' }}>
+        {inRouter ? <RoutedChildren joined={centered} /> : <IdentityIconRow nodeId={nodeId} shellNodeIds joined={centered} onNavigate={() => {}} />}
       </Box>
-      <Box sx={{ mt: 3, display: 'flex', justifyContent: 'center' }}>
+      <Box sx={{ mt: centered ? 0.5 : 3, display: 'flex', justifyContent: 'center' }}>
         {inRouter ? <RoutedTree render={tree} /> : tree(() => {})}
       </Box>
       {facebook.pagesNotice ? (
@@ -267,9 +271,9 @@ function LandingSignedInNode({
   );
 }
 
-function RoutedChildren() {
+function RoutedChildren({ joined = false }: { joined?: boolean }) {
   const navigate = useNavigate();
-  return <IdentityIconRow nodeId="" shellNodeIds onNavigate={(to) => navigate(to)} />;
+  return <IdentityIconRow nodeId="" shellNodeIds joined={joined} onNavigate={(to) => navigate(to)} />;
 }
 
 function RoutedTree({ render }: { render: (onNavigate: (to: string) => void) => React.ReactNode }) {
@@ -378,6 +382,8 @@ export type QRConnectProps = DocumentPageProps & {
    * is abbreviated.
    */
   sharedRootBinding?: { cleakerEndpoint: string; answeredNamespace: string | null; confirmedLabel?: string | null; lastAttemptFailed?: boolean };
+  /** The page is a site over the namespace (Namespace's `site`): its path is the site's place, never the namespace's. */
+  site?: boolean;
   /** The semantic path the label shows after the namespace ('/' = its root). Never a GUI route. */
   semanticPath?: string;
   /**
@@ -427,6 +433,14 @@ export type QRConnectProps = DocumentPageProps & {
    * QR.me card again. It shows the identity node itself (who, the live profile, the keys tree).
    */
   shellDocked?: boolean;
+  /** Signed in and docked, with nothing open: the landing's own QR.me is drawn in the middle, above the identity node. */
+  centeredQr?: boolean;
+  /** Centred, the QR.me alone (reduced) until it is pressed; open, its first level under it. */
+  homeOpen?: boolean;
+  /** Docked with nothing open: the home draws nothing (the small QR in its corner is all there is). */
+  homeHidden?: boolean;
+  /** The centred QR.me's own press (opens / folds its first level). */
+  onCenteredQrPress?: () => void;
   /**
    * With `shellDocked`, the QR's address editor (the pencil) lives on the docked QR's menu, not on this page: the card
    * hands its editor (what it opens with, and what applying an edit does) to the shell, and null when it stops owning it.
@@ -445,7 +459,7 @@ export type QRConnectProps = DocumentPageProps & {
   standing?: NamespaceStanding | null;
 };
 
-const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: declaredUsername, onBeatleNamespaceResolved, onSelectedNamespaceAnswered, onNamespaceSelected, onSemanticPathSelected, sharedRootStatus = 'checking', sharedRootBinding, semanticPath = '/', namespaceSource = 'declared', doorLayers, doorOff = false, doorChecking = false, probeDoor, compact, startCollapsed = false, qrStatus, qrMenu, pageLocation, shellDocked = false, onShellAddressEditor, identityConnect, onNamespaceChange, standing, 'data-gui-node-id': nodeId = LANDING_ID, 'data-gui-component': nodeComponent = 'Landing' }) => {
+const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: declaredUsername, onBeatleNamespaceResolved, onSelectedNamespaceAnswered, onNamespaceSelected, onSemanticPathSelected, sharedRootStatus = 'checking', sharedRootBinding, site = false, semanticPath = '/', namespaceSource = 'declared', doorLayers, doorOff = false, doorChecking = false, probeDoor, compact, startCollapsed = false, qrStatus, qrMenu, pageLocation, shellDocked = false, centeredQr = false, homeOpen = false, homeHidden = false, onCenteredQrPress, onShellAddressEditor, identityConnect, onNamespaceChange, standing, 'data-gui-node-id': nodeId = LANDING_ID, 'data-gui-component': nodeComponent = 'Landing' }) => {
   // No useRegisterGuiNode here: the page is declared by the GUI document
   // (GUI.window.layout.content.landing) -- declared is not the same as mounted.
   const view = useMeLauncherView();
@@ -584,6 +598,10 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
     }
   }, [linkEndpoint, namespaceRootLabel, username]);
 
+  // the centred QR.me and the docked QR are one object: each appears out of the other (qrMorph.ts)
+  const qrWrapRef = useRef<HTMLDivElement | null>(null);
+  useQrMorph(qrWrapRef, shellDocked && centeredQr, '[data-gui-node-id$=".qr.code"]');
+
   if (!view) return null;
 
   const { authenticated, label, pending, error, onEnter, onLogout, credentialsForm, semanticNamespace } = view;
@@ -629,6 +647,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
     path: labelCut < 0 ? shownSemanticPath : String(labelBase).slice(labelCut),
     // the page's exact place: path, query and fragment are part of the surface
     page: pageLocation !== undefined ? pageLocation : (typeof window !== 'undefined' ? window.location : null),
+    site,
     root: sharedRootBinding
       ? {
           status: sharedRootStatus,
@@ -823,6 +842,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
 
   // Signed in on the namespace's own page: the shell holds the QR, so its pencil goes to the shell too.
   const dockedSignedIn = shellDocked && signedInCard;
+  const centeredPress = dockedSignedIn && centeredQr && Boolean(onCenteredQrPress);
   // Handed up through a ref so the shell gets ONE stable function: editAddress changes identity with every render (its
   // applyLink does), and re-handing it would re-render the shell forever (starving the router's navigations).
   const editAddressRef = useRef(editAddress);
@@ -871,29 +891,33 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
         ...(startCollapsed ? { position: 'relative' } : null),
         // The identity node as a page under the bars: from the top, not a card in the middle of the window.
         ...(dockedSignedIn ? { justifyContent: 'flex-start', alignItems: 'stretch', p: 0, pb: 0 } : null),
+        // under the centred QR.me: the status, the strip and + hang close under it (one group)
+        ...(dockedSignedIn && centeredQr ? { gap: 0.5 } : null),
         ...sx,
       }}
     >
       {/* The QR is the one control for "where am I connected": clicking it runs its expression (useQRConnect). Not in
           register / recover mode: Claim draws its own QR previewing the typed username, RecoverAccount has no identity yet. */}
-      {qrActive && !signedInCard && (
+      {qrActive && (!signedInCard || (dockedSignedIn && centeredQr)) && (
         <Box
           role="button"
           tabIndex={0}
+          ref={qrWrapRef}
           data-gui-node-id={`${nodeId}.qr`}
           title={positionExpressionFull}
           data-position-expression={positionExpressionFull}
-          aria-label={conn.executes ? `Connect to ${namespaceRootLabel}` : qrGrown ? 'Shrink .me QR' : 'Expand .me QR to scan'}
-          onClick={onQrActivate}
+          aria-label={centeredPress ? (homeOpen ? 'Fold .me' : 'Open .me') : conn.executes ? `Connect to ${namespaceRootLabel}` : qrGrown ? 'Shrink .me QR' : 'Expand .me QR to scan'}
+          aria-expanded={centeredPress ? homeOpen : undefined}
+          onClick={centeredPress ? onCenteredQrPress : onQrActivate}
           onKeyDown={(event: React.KeyboardEvent) => {
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
-              onQrActivate();
+              if (centeredPress) onCenteredQrPress?.(); else onQrActivate();
             }
           }}
           // A mouse click must not leave a rectangular focus box around the bubble and its label (it read as
           // something outside the QR); keyboard focus keeps a visible ring.
-          sx={{ ...(startCollapsed ? { anchorName: '--landing-qr' } : null), cursor: 'pointer', display: 'inline-flex', '&:focus': { outline: 'none' }, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 4, borderRadius: 1.5 } }}
+          sx={{ ...(startCollapsed ? { anchorName: '--landing-qr' } : null), ...(dockedSignedIn && centeredQr ? { alignSelf: 'center', mb: 0 } : null), cursor: 'pointer', display: 'inline-flex', '&:focus': { outline: 'none' }, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 4, borderRadius: 1.5 } }}
         >
           <QRme
             value={qrValue}
@@ -910,7 +934,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
             cursor="pointer"
             status={shownStatus}
             statusLabel={shownStatusLabel}
-            perimeterLabel={perimeterLabel}
+            perimeterLabel={dockedSignedIn && centeredQr && positionExpressionFull ? positionExpressionFull.replace(/@\s*"?[a-z][a-z0-9+.-]*:\/\/([^"]+)"?/i, '@ $1') : perimeterLabel}
             perimeterRootLabel={namespaceRootLabel}
             perimeterHandleHref={perimeterHandleHref}
             // In a panel (compact) the namespace is chosen in the panel's settings: no pencil on the QR. On the namespace's
@@ -941,7 +965,7 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
       {(doorChecking && !remoteRoot) || (qrActive && conn.failureShown) || (remoteRoot ? shownStatus !== 'confirmed' : doorOff) ? null : authenticated
       && (mode !== 'register' || registrationComplete)
       && (mode !== 'recover' || recoveryComplete) ? (
-        dockedSignedIn ? (
+        dockedSignedIn ? (homeHidden || (centeredQr && !homeOpen) ? null :
           <LandingSignedInNode
             nodeId={nodeId}
             namespace={semanticNamespace || (authenticatedHandle ? `${authenticatedHandle}.${namespaceRootLabel}` : '')}
@@ -949,7 +973,8 @@ const QRConnect: React.FC<QRConnectProps> = ({ sx, cleakerEndpoint, username: de
             rootLabel={namespaceRootLabel}
             inRouter={inRouter}
             profile={activeSession && ownUsername ? <LiveOwnProfile session={activeSession} username={ownUsername} /> : null}
-            standing={showStanding ? <IdentityStanding standing={standing} busy={Boolean(identityConnect?.busy)} nodeId={`${nodeId}.standing`} /> : null}
+            standing={showStanding ? <IdentityStanding standing={standing} busy={Boolean(identityConnect?.busy)} nodeId={`${nodeId}.standing`} hideLine={centeredQr} onlyNextStep /> : null}
+            centered={centeredQr}
           />
         ) : (
         <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>

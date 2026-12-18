@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import Theme from "@/gui/Theme/Theme";
 import { SeedSessionProvider } from "@/react/session/SeedSessionProvider";
 import Namespace from "@/react/session/Namespace";
+import { useNavigate } from "react-router-dom";
 import { setActiveNamespaceRoot } from "@/gui/All.This/Cleaker/signedRequest";
 import { ConnectionSeamsContext } from "@/gui/All.This/Cleaker/useQRConnect";
 import { DEMO_NAMESPACE, demoNamespaceFetch, demoNamespaceSeams } from "./demoNamespaceDoor";
@@ -21,6 +22,8 @@ import IdentityTree from '@/gui/All.This/Cleaker/IdentityTree';
 import { DEMO_CUSTOM_GROUPS, DEMO_NS, META_KEY_GROUPS, Seeded } from '@/gui/All.This/Cleaker/Keys/serviceKeys.storyFixtures';
 import type { ServiceId } from '@/gui/All.This/Cleaker/Keys/serviceKeyVault';
 import { isLoginExcluded } from '@/gui/All.This/Cleaker/Keys/keyVisibility';
+import NetgetMachineView from '@/gui/All.This/netget/Tree/NetgetMachineView';
+import type { NetgetAppRow, NetgetDomainRow, NetgetNamespaceRow, NetgetNotServed } from '@/gui/All.This/netget/Tree/netgetTreePresentation';
 
 // PUBLIC, reproducible test seed for this story only: not an identity, grants no authority.
 // Passing it explicitly keeps the identity the same on every .me: up to 4.5.0 a seedless new ME() generated + persisted a random
@@ -322,4 +325,149 @@ export const CleakerOnAnyPage: StoryObj<any> = {
     left: { control: 'inline-radio', options: BAR_STATES },
   },
   render: (args) => <CleakerOnAPage {...(args as OnAPageArgs)} />,
+};
+
+// ── 4 · A gateway's door (netget as the site) ────────────────────────────────────────────────────────────────────────
+// A door that is not a namespace -- this machine's address (127.0.0.1), a VM's IP, netget.site -- is netget's site over
+// the namespace it serves: Case 2 (Address-Design.md §2) with netget as the site. netget's brand is a patch cable (netget
+// e307b38: a router, a patch bay -- mount, point, change, disconnect), at the opposite end of the person's QR; the
+// content is netget's own home; the namespace (localhost here) is only in the QR, minimized in its corner, with Claim /
+// Recover in its card until there is a session. A door grants nothing: what netget's parts show is still decided by the
+// identity and what it is granted (`requires`), never by having reached this address.
+// Earlier design (netget, before 2abc5af, 2026-12-15): root mode mounted NETGET_DOCUMENT with `site` and this brand on the
+// machine's own address; 2abc5af replaced it by the bare QR.me landing on every door. This story is the proposal to bring
+// the site back as Case 2, story first.
+const NETGET_BRAND = { label: 'Netget', icon: 'cable' };
+
+function NetgetHome() {
+  return (
+    <Hero height="100vh" mode="left" padding={{ xs: 3, md: 8 }} contentMaxWidth={680}>
+      <Stack spacing={2} alignItems="flex-start">
+        <Typography variant="overline" sx={{ letterSpacing: '0.2em', color: 'text.secondary' }}>netget</Typography>
+        <Typography variant="h3">This machine's gateway</Typography>
+        <Typography variant="body1" sx={{ color: 'text.secondary' }}>
+          netget routes this machine's names to the monads that answer for them: it mounts, points, changes and
+          disconnects. Your identity is not here: it is the QR in the corner, in the namespace this gateway serves.
+        </Typography>
+      </Stack>
+    </Hero>
+  );
+}
+
+// netget's site, on the namespace's own shell (Namespace, `site` + `brand`): the QR.me is the person's, with its paths
+// (Keys, Wallet…) unfolding on its side; netget's pages are the site's, as icons on the brand's side. netget is the
+// /netget site of the namespace it serves (its document adds parts; "/" stays the namespace's landing).
+// SAMPLE data, shaped as netget's own routes answer (GET /apps-tree, GET /domains, GET /main-server-namespace): not any
+// real machine's state. A machine = its main server name and the namespaces it resolves (the installation's root and the
+// ones the operator added); each namespace has its own netget branch (apps, domains).
+// local: this computer while its apps are built (apps reached at <root>/apps/<name>, no public domains yet).
+// vm: a production machine with its public domains.
+type NetgetBranch = { apps: NetgetAppRow[]; notServed: NetgetNotServed[]; domains: NetgetDomainRow[] };
+type NetgetMachineSample = { mainServer?: string; address: string; namespaces: NetgetNamespaceRow[]; branches: Record<string, NetgetBranch> };
+const NETGET_SAMPLES: Record<'local' | 'vm', NetgetMachineSample> = {
+  local: {
+    address: '127.0.0.1',
+    namespaces: [
+      { name: 'localhost', source: 'installation', monad: 'netget', live: true },
+      { name: 'suis-macbook-air.local', source: 'route', monad: 'macbook', live: true },
+    ],
+    branches: {
+      localhost: {
+        apps: [
+          { name: 'polls', entry: 'vite', title: 'Polls Studio (dev server)', owner: 'localhost', source: 'root', releaseOnThisMachine: null, domains: [] },
+          { name: 'fulltrailer', entry: 'server', title: 'FullTrailer', owner: 'localhost', source: 'root', releaseOnThisMachine: null, domains: [] },
+          { name: 'neurons.me', entry: 'static', title: 'neurons.me site', release: 'r20261213-1', owner: 'localhost', source: 'root', releaseOnThisMachine: false, domains: [] },
+        ],
+        notServed: [{ name: 'delpais', owner: 'sui.localhost', reason: 'NEEDS_ROOT_APPROVAL' }],
+        domains: [],
+      },
+      'suis-macbook-air.local': { apps: [], notServed: [], domains: [] },
+    },
+  },
+  vm: {
+    mainServer: 'netget.site',
+    address: 'the VM',
+    namespaces: [{ name: 'cleaker.me', source: 'installation', monad: 'netget', live: true }],
+    branches: {
+      'cleaker.me': {
+        apps: [
+          { name: 'neurons.me', entry: 'static', title: 'neurons.me site', release: 'r20261213-1', owner: 'cleaker.me', source: 'root', releaseOnThisMachine: true, domains: ['neurons.me', 'www.neurons.me'] },
+          { name: 'polls', entry: 'dist', title: 'Polls Studio', release: 'v7', owner: 'sui.cleaker.me', source: 'node', releaseOnThisMachine: true, domains: ['polls.studio'] },
+        ],
+        notServed: [],
+        domains: [
+          { domain: 'neurons.me', type: 'server', tlsConfigured: true },
+          { domain: 'www.neurons.me', type: 'server', tlsConfigured: true },
+          { domain: 'polls.studio', type: 'server', tlsConfigured: true },
+        ],
+      },
+    },
+  },
+};
+
+type GatewayDoorArgs = { corner: MarkCorner; environment: 'local' | 'vm' };
+
+// The site's document: its pages, with their icons (the brand's column) and routes under /netget. `/netget` is already
+// the namespace's own node (GUI.document.json content.netget, component `Netget`: the gateway that serves it), and the base
+// document wins a merge: the site does not declare a second /netget, it supplies its own `Netget` page by name (`pages`).
+const NETGET_SITE_DOCUMENT = {
+  GUI: { children: { content: { children: {
+    netget: { label: 'Netget', component: 'Netget', route: '/netget', icon: 'cable' },
+    namespaces: { label: 'Namespaces', component: 'NetgetNamespaces', route: '/netget/namespaces', icon: 'account_tree' },
+  } } } },
+} as any;
+
+// The story's page is the site's home (/netget), restored on leave (the preview iframe's own path). Set before the first
+// render: the shell's router reads the address when it mounts, and a child's effects run before this component's.
+function useSitePath(path: string) {
+  const [before] = React.useState(() => {
+    const { pathname, search, hash } = window.location;
+    window.history.replaceState(window.history.state, '', path);
+    return pathname + search + hash;
+  });
+  React.useEffect(() => () => window.history.replaceState(window.history.state, '', before), [before]);
+  // Storybook's MemoryRouter (.storybook/preview.tsx) starts at "/": the shell's routes follow it, the address bar is the
+  // shell's surface path (window.location); both are set.
+  const navigate = useNavigate();
+  // once: useNavigate's function changes with every location, and the story must not send each move back here
+  const arrived = React.useRef(false);
+  React.useEffect(() => { if (arrived.current) return; arrived.current = true; navigate(path, { replace: true }); }, [navigate, path]);
+}
+
+function GatewayDoorPreview({ corner, environment }: GatewayDoorArgs) {
+  useSitePath('/netget');
+  const sample = NETGET_SAMPLES[environment] ?? NETGET_SAMPLES.local;
+  const pages = React.useMemo(() => ({
+    Netget: NetgetHome,
+    NetgetNamespaces: () => <NetgetMachineView mainServer={sample.mainServer} address={sample.address} namespaces={sample.namespaces} branchOf={(ns) => sample.branches[ns]} />,
+  }), [sample]);
+  return (
+    <Theme>
+      <ConnectionSeamsContext.Provider value={demoNamespaceSeams}>
+        <SeedSessionProvider transportOrigin={PAGE_ORIGIN} sessionBackend="cleaker" fetchImpl={demoNamespaceFetch}>
+          <Namespace
+            key={corner + environment}
+            site
+            brand={NETGET_BRAND}
+            document={NETGET_SITE_DOCUMENT}
+            pages={pages}
+            identityCorner={corner}
+            namespaceSource="address"
+            cleakerEndpoint={PAGE_ORIGIN}
+            netgetMonadOrigin={PAGE_ORIGIN}
+          />
+        </SeedSessionProvider>
+      </ConnectionSeamsContext.Provider>
+    </Theme>
+  );
+}
+
+export const GatewayDoor: StoryObj<any> = {
+  name: '4 · A gateway door (netget as the site)',
+  args: { corner: 'top-left', environment: 'local' } satisfies GatewayDoorArgs,
+  argTypes: {
+    environment: { control: 'inline-radio', options: ['local', 'vm'], description: "sample data: a machine's own root (local) or a production root (vm)" },
+    corner: { control: 'inline-radio', options: [...MARK_CORNERS], description: "the person's QR corner; netget's brand takes the other end" },
+  },
+  render: (args) => <GatewayDoorPreview {...(args as GatewayDoorArgs)} />,
 };

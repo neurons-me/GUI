@@ -228,6 +228,12 @@ export function positionExpression(input: {
   /** The page's location (window.location works as is): path, query and fragment are part of the surface. */
   page: (PageLocation & { origin: string }) | null;
   root: RootCheck | null | undefined;
+  /**
+   * The page is a site over the namespace (Case 2), even when its origin answers for it: the page's path is the site's
+   * place, never a node of the namespace, so it is always written after ` @ ` (`localhost @ localhost:6006/netget`), not
+   * folded into the namespace (`localhost/netget`). The two channels stay two.
+   */
+  site?: boolean;
 }): PositionExpression {
   const ns = String(input.namespace || '').trim();
   if (!ns) return { compact: '', full: '', bound: false };
@@ -242,6 +248,7 @@ export function positionExpression(input: {
   if (!page || !page.host) return { compact: base, full: base, bound: false };
   const full = `${base} @ ${surfaceOf(page)?.full ?? ''}`;
   const bound = isBoundToPage({ namespace: ns, pageOrigin: page.origin, root: input.root });
+  if (input.site) return { compact: `${base} @ ${surfaceToken(page)}`, full, bound };
   // bound: the host IS the namespace, so it is written once, with what the place adds after it (nothing at the root)
   if (bound) {
     // A page on this machine bound to the namespace its local monad answered (jabellae.<localroot> at 127.0.0.1:8790):

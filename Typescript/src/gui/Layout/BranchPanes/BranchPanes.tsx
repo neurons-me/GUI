@@ -96,6 +96,9 @@ export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, o
   const wrapRef = React.useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = React.useState(0);
   const [lines, setLines] = React.useState<Line[]>([]);
+  // the rail's side: 'right' when the QR (and its rail) is docked on the right; the trunk is then routed in mirrored
+  // coordinates by the same trunkRoutes and drawn mirrored, so both sides are one geometry
+  const [railSide, setRailSide] = React.useState<'left' | 'right'>('left');
   const stacked = panes.length > 1 && width > 0 && width < stackBelow;
   const key = panes.map((p) => p.id).join(',') + '|' + collapsed.join(',') + '|' + stacked + '|' + leafOnly;
   // the menu bar and the panes share one column grid, so each branch's level menu sits right over its pane
@@ -106,17 +109,26 @@ export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, o
     if (!wrap || typeof window === 'undefined') return;
     const w = wrap.getBoundingClientRect();
     setWidth((prev) => (Math.abs(prev - w.width) < 1 ? prev : Math.round(w.width)));
-    const icons: TrunkIcon[] = []; const boxes: TrunkPane[] = [];
+    // each side measured as if it were the left one: on the right, x is taken from the wrap's right edge inward
+    const sides = { left: { icons: [] as TrunkIcon[], boxes: [] as TrunkPane[] }, right: { icons: [] as TrunkIcon[], boxes: [] as TrunkPane[] } };
     for (const p of panes) {
       const el = p.anchor ? document.querySelector(p.anchor) : null;
       const pane = wrap.querySelector('[data-branch="' + p.id + '"]') as HTMLElement | null;
       if (!el || !pane) continue;
       const a = el.getBoundingClientRect(); const h = pane.getBoundingClientRect();
-      if (!a.width || a.right > w.left) continue;
-      icons.push({ id: p.id, x: a.right - w.left + 3, y: a.top + a.height / 2 - w.top });
-      boxes.push({ id: p.id, left: h.left - w.left, top: h.top - w.top, bottom: h.bottom - w.top });
+      if (!a.width) continue;
+      const y = a.top + a.height / 2 - w.top;
+      if (a.right <= w.left) {
+        sides.left.icons.push({ id: p.id, x: a.right - w.left + 3, y });
+        sides.left.boxes.push({ id: p.id, left: h.left - w.left, top: h.top - w.top, bottom: h.bottom - w.top });
+      } else if (a.left >= w.right) {
+        sides.right.icons.push({ id: p.id, x: w.right - a.left + 3, y });
+        sides.right.boxes.push({ id: p.id, left: w.right - h.right, top: h.top - w.top, bottom: h.bottom - w.top });
+      }
     }
-    const next = trunkRoutes(icons, boxes, stacked, { offset: 3 }).routes;
+    const side: 'left' | 'right' = sides.left.icons.length || !sides.right.icons.length ? 'left' : 'right';
+    const next = trunkRoutes(sides[side].icons, sides[side].boxes, stacked, { offset: 3 }).routes;
+    setRailSide((prev) => (prev === side ? prev : side));
     setLines((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
   }, [panes, stacked]);
 
@@ -162,11 +174,13 @@ export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, o
       sx={{ position: 'relative', width: '100%', boxSizing: 'border-box', pt: 1, pb: 6 }}>
       <Box component="svg" aria-hidden data-branch-lines="" data-branch-trunk={leafOnly ? undefined : String(lines.length)} sx={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none', color: 'primary.main', zIndex: 1 }}>
         {/* the trunk: one line per branch in its colour; where they share the way they run side by side (trunk offset) */}
+        <g transform={railSide === 'right' ? 'translate(' + width + ' 0) scale(-1 1)' : undefined}>
         {(leafOnly ? [] : lines).map((l) => (
           <g key={l.id} data-branch-line={l.id} style={{ color: toneOf(l.id), transition: 'opacity 150ms' }} opacity={quiet(l.id) ? 0.5 : 0.9}>
             <path d={l.d} fill="none" stroke="currentColor" strokeWidth={hover === l.id ? 2.25 : 1.5} strokeLinejoin="round" strokeLinecap="round" />
           </g>
         ))}
+        </g>
       </Box>
       {!panes.length ? (empty ?? null) : (
         <Box sx={{ display: 'grid', gap: stacked ? 3 : 2.5, alignItems: 'start', gridTemplateColumns: columns }}>
@@ -177,7 +191,7 @@ export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, o
             return (
               <Box key={p.id} data-gui-node-id={nodeId + '.' + p.id} data-branch={p.id} data-branch-lit={lit ? '' : undefined} aria-label={p.title}
                 onMouseEnter={() => setBranchHover(p.id)} onMouseLeave={() => setBranchHover(null)}
-                sx={() => ({ position: 'relative', minWidth: 0, containerType: 'inline-size', borderRadius: '0 8px 8px 0', boxSizing: 'border-box',
+                sx={() => ({ position: 'relative', minWidth: 0, containerType: 'inline-size', borderRadius: railSide === 'right' ? '8px 0 0 8px' : '0 8px 8px 0', boxSizing: 'border-box',
                   // the branch's colour for everything inside it (BranchLevel's accent lines read it)
                   '--branch-color': color,
                   p: leafOnly ? 0 : 1.25, pt: leafOnly ? 0 : 1.25,
