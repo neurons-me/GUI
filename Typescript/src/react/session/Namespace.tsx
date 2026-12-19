@@ -2558,6 +2558,19 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // Where the site is: the position's `@where`, or, for a page that is a site over the namespace it answers for
   // (props.site, whose position collapses to the namespace), the page's own host.
   const siteWhere = splitParts.where || (props.site ? (pagePlace?.host || (typeof window !== 'undefined' ? window.location.host : '')) : '');
+  // Three roles, one window (this.gui rule, any branding): the BRANDING is the site and unfolds its tree from its mark;
+  // the QR.me is the identity and unfolds its own; 🔍 ⚙ are the WINDOW's tools. With a branding in the top bar and the
+  // QR at a bottom corner, the bottom row is the identity's (QR + its GUI Address) and the tools go to the top bar,
+  // between the site's address and its brand: a fixed place (the address text folds before they move). Without a
+  // branding, or with the QR at a top corner, they stay beside the QR.
+  const qrCornerNow: MarkCorner = entriesInRail ? cornerOfSlot(marksPlacement.identity, identityCorner) : identityCorner;
+  const brandSlot = typeof marksPlacement.brand === 'string' ? marksPlacement.brand : '';
+  const toolsInTopBar = Boolean(siteBrand && siteWhere) && qrCornerNow.startsWith('bottom')
+    && (brandSlot.startsWith('top.') || brandSlot === 'right.brand') && !barsHidden && barModes.top !== 'off';
+  const qrToolsOn: Record<QrToolId, () => void> = {
+    search: () => shellDispatch({ type: 'openSearch' }),
+    settings: () => shellDispatch({ type: 'openSettings', node: 'position' }),
+  };
   const splitWho = whoLines(splitParts.who, authenticated && session?.semanticNamespace ? String(session.semanticNamespace).split('.')[0] : null);
   // The corner QR is its own control (the menu, off the landing). The text beside it, shown while the bar is
   // open, is a separate link to the identity page. They are never one element: a joined cell would nest or
@@ -2579,7 +2592,10 @@ const GUI: React.FC<NamespaceProps> = (props) => {
       // A site with no pages of its own keeps the brand a link to its home.
       brand: siteBrand ? <SiteBrand ref={brandCellRef} label={siteBrand.label} icon={siteBrand.icon} glyph={siteBrand.glyph} logo={siteBrand.logo} {...(sitePages.length || brandBranches ? { onClick: () => setBrandOpen((o) => !o), 'aria-expanded': brandOpen, 'aria-label': siteBrand.label + ' pages', 'data-brand-capsule-trigger': brandOpen ? 'open' : 'closed' } : { to: '/' })} compact={marksPlacement.brand !== 'left.brand'} floating={typeof marksPlacement.brand === 'string' && marksPlacement.brand.startsWith('float:')} /> : undefined,
       brandText: siteBrand && siteWhere ? (
-        // Case 2 (a site with .GUI): the site's own address beside its brand, from its host (Address-Design.md).
+        // Case 2 (a site with .GUI): the site's own address beside its brand, from its host (Address-Design.md). With
+        // the QR at a bottom corner the window's tools sit between it and the brand (toolsInTopBar).
+        <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: BAR_TOOLS_GAP + 'px', minWidth: 0 }}>
+        <Box component="span" sx={{ display: 'flex', minWidth: 0, overflow: 'hidden' }}>
         <Address
           data-gui-node-id="GUI.window.layout.marks.brand.where"
           root={{ kind: 'host', text: pagePlace?.host || siteWhere, href: location.pathname !== '/' ? '/' : null }}
@@ -2597,6 +2613,9 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           muted={brandAddressMuted}
           {...brandAddressBranchProps}
         />
+        </Box>
+        {toolsInTopBar ? <QrToolButtons on={qrToolsOn} nodeId="GUI.window.layout.bars.top.tools" /> : null}
+        </Box>
       ) : undefined,
     },
     { topText: !narrowBars },
@@ -2694,11 +2713,11 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // GUI.Address on the tree path (`ns / .gui / themes ▾`): every part but the last climbs up (the root leaves Settings for
   // the namespace's own page, .gui leads to its first node), the last part's ▾ is the level beside it.
   // the namespace open over a site page (signed out): its address beside the corner QR, as in Settings
-  const namespaceOverAddress = siteSignedOut && namespacePlace !== null && !positionUnfolded ? (
+  const namespaceOverAddress = siteSignedOut && (namespacePlace !== null || toolsInTopBar) && !positionUnfolded ? (
     <Address
       data-gui-node-id="GUI.window.layout.marks.identity.capsule.address.path"
       root={{ kind: 'namespace', text: addressRootText || namespaceRootLabel || '.me', href: addressParts.length ? '/' : null }}
-      parts={addressParts}
+      parts={namespacePlace !== null ? addressParts : []}
       muted={qrAddressMuted}
       levelOf={(i) => (i < 0 ? null : routeLevel(shellRoutes, addressPathname, i))}
       onNavigate={(href) => { shellNavigate(href); }}
@@ -2993,7 +3012,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           // no frame on a site either: the same capsule as the namespace's own page (no pill, no background)
         />
       )}
-      {(bareLanding || entriesInRail || siteSignedOut) && !unfolded && !shellExpanded && (
+      {(bareLanding || entriesInRail || siteSignedOut) && !unfolded && !shellExpanded && !toolsInTopBar && (
         // The QR's tools (🔍 · ⚙, QR_TOOLS): the root's own, so they sit WITH the QR, in its row, on the screen's inner side,
         // wherever the QR is and whatever else is on the page (decided 2026-12-19: they never change side nor go to another
         // corner). Their trees start there: ⚙ opens Settings in the QR's capsule, 🔍 the search.
@@ -3004,7 +3023,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           // and the tools stay with it -- never beside the page's big QR, over its namespace ring)
           besideSelector={bareLanding ? '[data-gui-node-id^="GUI.window.layout.content."][data-gui-node-id$=".qr.code"]' : undefined}
           corner={treeCorner}
-          on={{ search: () => shellDispatch({ type: 'openSearch' }), settings: () => shellDispatch({ type: 'openSettings', node: 'position' }) }}
+          on={qrToolsOn}
         />
       )}
       {unfolded && (
@@ -3084,8 +3103,8 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           entries={[]}
           actions={[]}
           address={namespaceOverAddress}
-          // the root's tools sit between the QR and its address
-          addressInset={QR_TOOLS_BESIDE}
+          // the root's tools sit between the QR and its address (unless they went to the top bar)
+          addressInset={toolsInTopBar ? 0 : QR_TOOLS_BESIDE}
         />
       )}
       {entriesInRail && !unfolded && (
@@ -3100,7 +3119,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           actions={capsuleActions}
           address={railAddress}
           // the root's tools sit between the QR and its address
-          addressInset={shellExpanded ? 0 : QR_TOOLS_BESIDE}
+          addressInset={shellExpanded || toolsInTopBar ? 0 : QR_TOOLS_BESIDE}
           // no frame on a site either: the same capsule as the namespace's own page (no pill, no background)
         />
       )}
@@ -3364,18 +3383,34 @@ function QrToolColumn({ beside, besideSelector, on, corner = 'top-left' }: { bes
         flexDirection: toLeft ? 'row-reverse' : 'row',
         visibility: at ? 'visible' : 'hidden',
         ...(at ? { top: at.top, ...(at.left !== undefined ? { left: at.left } : { right: at.right }) } : { top: 0, left: 0 }) }}>
-      {QR_TOOLS.map((t) => (
-        <IconButton key={t.id} type="button" aria-label={t.label} title={t.label + (t.shortcut ? ' (' + t.shortcut + ')' : '')}
-          aria-keyshortcuts={t.shortcut ? t.shortcut.replace('⌘', 'Meta+') : undefined}
-          data-gui-node-id={'GUI.window.layout.landing.' + t.id} data-gui-component={t.component} onClick={on[t.id]}
-          sx={{ width: QR_TOOL_SIZE, height: QR_TOOL_SIZE, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', color: 'text.secondary',
-            '&:hover': { bgcolor: 'action.hover', color: 'text.primary' } }}>
-          <Icon name={t.icon} fontSize="1.25rem" />
-        </IconButton>
-      ))}
+      {qrToolIcons(on)}
     </Box>
   );
 }
+
+/** The window's tools (🔍 ⚙), the same nodes, actions and shortcuts wherever they sit. */
+function qrToolIcons(on: Record<QrToolId, () => void>) {
+  return QR_TOOLS.map((t) => (
+    <IconButton key={t.id} type="button" aria-label={t.label} title={t.label + (t.shortcut ? ' (' + t.shortcut + ')' : '')}
+      aria-keyshortcuts={t.shortcut ? t.shortcut.replace('⌘', 'Meta+') : undefined}
+      data-gui-node-id={'GUI.window.layout.landing.' + t.id} data-gui-component={t.component} onClick={on[t.id]}
+      sx={{ width: QR_TOOL_SIZE, height: QR_TOOL_SIZE, flexShrink: 0, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', color: 'text.secondary',
+        '&:hover': { bgcolor: 'action.hover', color: 'text.primary' } }}>
+      <Icon name={t.icon} fontSize="1.25rem" />
+    </IconButton>
+  ));
+}
+
+/** The tools in the top bar, between the site's address and its brand (search first, then settings). */
+function QrToolButtons({ on, nodeId }: { on: Record<QrToolId, () => void>; nodeId: string }) {
+  return (
+    <Box role="toolbar" aria-label="window tools" aria-orientation="horizontal" data-gui-node-id={nodeId}
+      sx={{ display: 'flex', alignItems: 'center', gap: QR_TOOL_GAP + 'px', flexShrink: 0 }}>
+      {qrToolIcons(on)}
+    </Box>
+  );
+}
+const BAR_TOOLS_GAP = 12;
 
 // Components the GUI document may name
 const DOCUMENT_PAGES: Record<string, React.ComponentType<any>> = {
