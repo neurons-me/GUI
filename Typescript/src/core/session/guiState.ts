@@ -54,6 +54,81 @@ export function parseGuiState(raw: unknown): ParsedGuiState {
   };
 }
 
+/**
+ * What one read of the stored `gui` record established. Not knowing is not knowing it is absent: only `absent` (the
+ * monad answered 404, so `readConfirmed` resolved `undefined`) may let this device initialize the record. Everything
+ * else that is not a usable value leaves the stored record exactly as it is.
+ *   value           a v1 state was read and opened
+ *   absent          confirmed: nothing stored at `gui`
+ *   transport       the read itself failed (network, 5xx, a non-JSON answer...): try again later
+ *   closed          the monad answered but did not disclose the value (`null`)
+ *   undecryptable   a sealed record that this session cannot open
+ *   malformed       something is stored, but it is not a sealed gui record
+ *   unknown-version a newer schema than this code knows
+ */
+export type GuiReadOutcome =
+  | { kind: 'value'; state: GuiStateV1 }
+  | { kind: 'absent' }
+  | { kind: 'transport' }
+  | { kind: 'closed' }
+  | { kind: 'undecryptable' }
+  | { kind: 'malformed' }
+  | { kind: 'unknown-version' };
+
+/** Read `gui` once and say what that established (never throws). */
+export async function readGuiRecord(io: {
+  readConfirmed: (path: string) => Promise<unknown>;
+  openForSelf: (sealed: SelfSealed) => Promise<unknown>;
+}): Promise<GuiReadOutcome> {
+  let raw: unknown;
+  try { raw = await io.readConfirmed(GUI_STATE_PATH); } catch { return { kind: 'transport' }; }
+  if (raw === undefined) return { kind: 'absent' };
+  if (raw === null) return { kind: 'closed' };
+  if (!isSelfSealed(raw)) return { kind: 'malformed' };
+  let opened: unknown;
+  try { opened = await io.openForSelf(raw); } catch { return { kind: 'undecryptable' }; }
+  const parsed = parseGuiState(opened);
+  if (parsed.unknownVersion) return { kind: 'unknown-version' };
+  if (!parsed.state) return { kind: 'malformed' };
+  return { kind: 'value', state: parsed.state };
+}
+
+/** Only a confirmed absence lets this device write the first record. */
+export const guiReadMayInitialize = (o: GuiReadOutcome) => o.kind === 'absent';
+/** A failed read is worth repeating; the others are answers, and repeating them changes nothing. */
+export const guiReadRetryable = (o: GuiReadOutcome) => o.kind === 'transport';
+
+/**
+ * The one decision per sign-in, apart from React:
+ *   apply  a stored state (or, with the record confirmed absent, a legacy `profile.theme.*`) — no write
+ *   seed   confirmed absent and nothing legacy: the device's state becomes the first record (the only write path)
+ *   hold   anything else: the stored record is kept, nothing is written; `retry` when the read itself failed
+ */
+export type GuiReconcile =
+  | { action: 'apply'; state: GuiStateV1; outcome: GuiReadOutcome }
+  | { action: 'seed'; outcome: GuiReadOutcome }
+  | { action: 'hold'; retry: boolean; outcome: GuiReadOutcome };
+
+export async function reconcileGuiRecord(io: {
+  readConfirmed: (path: string) => Promise<unknown>;
+  openForSelf: (sealed: SelfSealed) => Promise<unknown>;
+}, current: GuiStateV1): Promise<GuiReconcile> {
+  const outcome = await readGuiRecord(io);
+  if (outcome.kind !== 'value' && !guiReadMayInitialize(outcome)) return { action: 'hold', retry: guiReadRetryable(outcome), outcome };
+  let stored: GuiStateV1 | null = outcome.kind === 'value' ? outcome.state : null;
+  if (!stored?.theme.id) {
+    try {
+      const id = await io.readConfirmed('profile.theme.id');
+      const mode = await io.readConfirmed('profile.theme.mode');
+      if (typeof id === 'string' && id) {
+        const base = stored ?? { ...current };
+        stored = { ...base, theme: { id, mode: mode === 'dark' || mode === 'light' ? mode : base.theme.mode } };
+      }
+    } catch { /* no legacy theme */ }
+  }
+  return stored ? { action: 'apply', state: mergeGuiState(current, stored), outcome } : { action: 'seed', outcome };
+}
+
 /** `over` wins wherever it says something (a null leaves `base`'s value); bars merge per bar. */
 export function mergeGuiState(base: GuiStateV1, over: GuiStateV1 | null): GuiStateV1 {
   if (!over) return base;

@@ -1,15 +1,17 @@
 // useGuiStateSync.ts — the signed-in identity's .GUI state (guiState.ts) kept in its .me session.
 //
 // One reconciliation per sign-in: the sealed blob at `gui` is read (readConfirmed) and opened; when it holds something
-// it wins over this device (applied, and the identity-scoped cache updated); when it is empty it is SEEDED from what the
-// device shows now (a theme picked before the first sign-in is not lost). A legacy `profile.theme.*` fills the theme
-// when the blob has none. After that every change is cached at once and written ~800 ms later as ONE signed write of the
+// it wins over this device (applied, and the identity-scoped cache updated). Only a CONFIRMED absence (404) lets the
+// device SEED it from what it shows now (a theme picked before the first sign-in is not lost); a legacy
+// `profile.theme.*` fills the theme then. Not knowing is not knowing it is absent (guiState.ts readGuiRecord): a failed
+// read is retried, and a closed answer, a record this session cannot open, a malformed one or a newer version leave the
+// stored record untouched — nothing is written for the rest of that sign-in. After that every change is cached at once and written ~800 ms later as ONE signed write of the
 // whole sealed blob, only when it differs from the last one saved or applied (the loop guard); pagehide flushes.
 // Signed out: nothing is read or written here (localStorage alone, as before).
 import { useCallback, useEffect, useRef } from 'react';
 import type { SeedSession } from '@/core/session/createSeedSession';
 import {
-  GUI_STATE_PATH, guiStateKey, isSelfSealed, mergeGuiState, parseGuiState, writeGuiCache, type GuiStateV1,
+  guiStateKey, reconcileGuiRecord, writeGuiCache, GUI_STATE_PATH, type GuiReadOutcome, type GuiStateV1,
 } from '@/core/session/guiState';
 
 export type UseGuiStateSyncInput = {
@@ -22,11 +24,17 @@ export type UseGuiStateSyncInput = {
   /** make the GUI show a state read from the session */
   apply: (state: GuiStateV1) => void;
   debounceMs?: number;
+  /** waits between repeated reads after a failed one (then it stays unconfirmed: no writes for this sign-in) */
+  retryDelaysMs?: number[];
+  /** what the last read established (for a status line, and for tests) */
+  onOutcome?: (outcome: GuiReadOutcome) => void;
 };
 
-export type GuiStateSyncStatus = 'off' | 'hydrating' | 'ready' | 'local-only';
+/** `unconfirmed`: the stored record could not be read or must be kept as it is — this device writes nothing. */
+export type GuiStateSyncStatus = 'off' | 'hydrating' | 'ready' | 'unconfirmed' | 'local-only';
+const RETRY_DELAYS_MS = [2000, 5000, 15000];
 
-export function useGuiStateSync({ session, authenticated, identityHash, current, apply, debounceMs = 800 }: UseGuiStateSyncInput) {
+export function useGuiStateSync({ session, authenticated, identityHash, current, apply, debounceMs = 800, retryDelaysMs = RETRY_DELAYS_MS, onOutcome }: UseGuiStateSyncInput) {
   const statusRef = useRef<GuiStateSyncStatus>('off');
   const hydratedForRef = useRef<string | null>(null);
   const savedKeyRef = useRef<string | null>(null);
@@ -36,6 +44,10 @@ export function useGuiStateSync({ session, authenticated, identityHash, current,
   currentRef.current = current;
   const applyRef = useRef(apply);
   applyRef.current = apply;
+  const onOutcomeRef = useRef(onOutcome);
+  onOutcomeRef.current = onOutcome;
+  const retryDelaysRef = useRef(retryDelaysMs);
+  retryDelaysRef.current = retryDelaysMs;
   const scope = authenticated && session?.semanticNamespace ? String(session.semanticNamespace) + '|' + String(identityHash ?? '') : null;
   const canSync = Boolean(session?.signAndWrite && session?.readConfirmed && session?.sealForSelf && session?.openForSelf);
 
@@ -68,40 +80,34 @@ export function useGuiStateSync({ session, authenticated, identityHash, current,
     if (!canSync) { statusRef.current = 'local-only'; return; }
     statusRef.current = 'hydrating';
     let cancelled = false;
-    (async () => {
-      let stored: GuiStateV1 | null = null;
-      try {
-        const raw = await session.readConfirmed!(GUI_STATE_PATH);
-        if (isSelfSealed(raw)) {
-          const parsed = parseGuiState(await session.openForSelf!(raw));
-          stored = parsed.state;
-          blockedRef.current = parsed.unknownVersion;
-        }
-      } catch { /* unreadable: treated as empty */ }
-      if (!stored?.theme.id) {
-        try {
-          const id = await session.readConfirmed!<string>('profile.theme.id');
-          const mode = await session.readConfirmed!<string>('profile.theme.mode');
-          if (typeof id === 'string' && id) {
-            const base = stored ?? { ...currentRef.current };
-            stored = { ...base, theme: { id, mode: mode === 'dark' || mode === 'light' ? mode : base.theme.mode } };
-          }
-        } catch { /* no legacy theme */ }
-      }
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    const io = { readConfirmed: (p: string) => session.readConfirmed!(p), openForSelf: (x: any) => session.openForSelf!(x) };
+    const attempt = async (n: number): Promise<void> => {
+      const r = await reconcileGuiRecord(io, currentRef.current);
       if (cancelled || hydratedForRef.current !== scope) return;
-      if (stored) {
-        const next = mergeGuiState(currentRef.current, stored);
-        savedKeyRef.current = guiStateKey(next);
-        writeGuiCache(identityHash, next);
-        applyRef.current(next);
+      onOutcomeRef.current?.(r.outcome);
+      if (r.action === 'hold') {
+        // keep the stored record: nothing is written while it is not known
+        statusRef.current = 'unconfirmed';
+        blockedRef.current = true;
+        const delay = retryDelaysRef.current[n];
+        if (r.retry && delay !== undefined) retryTimer = setTimeout(() => { void attempt(n + 1); }, delay);
+        return;
+      }
+      blockedRef.current = false;
+      if (r.action === 'apply') {
+        savedKeyRef.current = guiStateKey(r.state);
+        writeGuiCache(identityHash, r.state);
+        applyRef.current(r.state);
         statusRef.current = 'ready';
       } else {
         statusRef.current = 'ready';
-        savedKeyRef.current = null; // empty: seed it with what the device shows
+        savedKeyRef.current = null; // confirmed absent: seed it with what the device shows
         void flush();
       }
-    })();
-    return () => { cancelled = true; };
+    };
+    void attempt(0);
+    return () => { cancelled = true; if (retryTimer) clearTimeout(retryTimer); };
   }, [scope, session, canSync, identityHash, flush]);
 
   // every change: cached now, written debounced
