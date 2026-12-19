@@ -293,13 +293,23 @@ export type ChildKind = 'secret' | 'next' | 'name' | 'address';
 export const CHILD_KIND_LABEL: Readonly<Record<ChildKind, string>> = { secret: 'a secret', next: 'the next one', name: 'a name', address: 'an address' };
 
 /**
- * How a level draws once something in it is chosen (the Address's rule: the path, a ▾ per level). `folded`: only the
- * chosen node(s), `others` siblings behind the ▾. Revealed (the ▾ pressed for THIS choice): every sibling, until the
- * choice changes. Nothing chosen: every child, nothing to fold.
+ * How a level draws once something in it is chosen (the Address's rule: the path, a ▾ per level): `folded` -- only the
+ * chosen node(s), `others` siblings behind the ▾. Nothing chosen: every child, nothing to fold.
  */
-export function foldLevel(kidIds: readonly string[], openIds: ReadonlySet<string>, revealedFor: string | null): { folded: boolean; others: number; choiceKey: string } {
-  const chosen = kidIds.filter((id) => openIds.has(id));
-  const choiceKey = [...chosen].sort().join(',');
-  if (!chosen.length) return { folded: false, others: 0, choiceKey };
-  return { folded: revealedFor !== choiceKey, others: kidIds.length - chosen.length, choiceKey };
+export function foldLevel(kidIds: readonly string[], openIds: ReadonlySet<string>): { folded: boolean; others: number } {
+  const chosen = kidIds.filter((id) => openIds.has(id)).length;
+  return { folded: chosen > 0, others: chosen ? kidIds.length - chosen : 0 };
+}
+
+/**
+ * The ▾'s list as you type: the level's children whose name or id contains the text (case-insensitive), and `add` -- the
+ * typed name to create here when no child has exactly that name and the level accepts new children. Empty text: every
+ * child, nothing to add.
+ */
+export function pickLevel<T extends { id: string; label: string }>(kids: readonly T[], typed: string, canAdd: boolean): { matches: T[]; add: string | null } {
+  const q = typed.trim().toLowerCase();
+  if (!q) return { matches: [...kids], add: null };
+  const matches = kids.filter((k) => k.label.toLowerCase().includes(q) || k.id.toLowerCase().includes(q));
+  const exact = kids.some((k) => k.label.toLowerCase() === q || k.id.toLowerCase() === q);
+  return { matches, add: canAdd && !exact ? typed.trim() : null };
 }

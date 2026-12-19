@@ -97,9 +97,9 @@ export default function KeysBranch({
     // keys accepts a secret: your own key group (name + fields), in the same vault as the service keys
     accepts: (at) => (ns && at.length === 0 ? [{
       kind: 'secret', noun: 'key group',
-      form: (done, cancel) => (
+      form: (done, cancel, name) => (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <CustomKeyCard namespace={ns} group={null} tone="branch" onSaved={() => done()} onClose={cancel} />
+          <CustomKeyCard namespace={ns} group={null} tone="branch" initialName={name} onSaved={() => done()} onClose={cancel} />
           <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
             Its name and fields become keys.&lt;name&gt;.&lt;field&gt;. A service (Twitch, PayPal…) is already a child: open it below.
           </Typography>

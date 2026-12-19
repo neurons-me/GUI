@@ -124,8 +124,8 @@ function ThisWalletBranch({ path, onPath, walks, onToggle, leafOnly = false, net
 
   const watchSpec = (network: string): ChildSpec => ({
     kind: 'address', noun: 'watched address',
-    form: (done, cancel) => (
-      <NewChildForm valueLabel="Address (0x…)" onCancel={cancel}
+    form: (done, cancel, name) => (
+      <NewChildForm valueLabel="Address (0x…)" onCancel={cancel} initialName={name}
         validate={(_, v) => (!isEvmAddress(v) ? 'Not an address (0x + 40 hex)'
           : (accounts[network] ?? []).some((a) => a.address.toLowerCase() === v.toLowerCase()) ? 'Already watched here' : null)}
         onCreate={(label, address) => { setAccounts((m) => ({ ...m, [network]: [...(m[network] ?? []), { label, address }] })); done(); }} />
@@ -144,8 +144,8 @@ function ThisWalletBranch({ path, onPath, walks, onToggle, leafOnly = false, net
   };
   const networkSpec: ChildSpec = {
     kind: 'name', noun: 'network',
-    form: (done, cancel) => (
-      <NewChildForm valueLabel="RPC URL (optional)" onCancel={cancel}
+    form: (done, cancel, name) => (
+      <NewChildForm valueLabel="RPC URL (optional)" onCancel={cancel} initialName={name}
         validate={(_, v) => (!v || /^https?:\/\//.test(v) ? null : 'An RPC URL starts with https://')}
         onCreate={(label, rpcUrl) => { setNetworks((n) => addNetwork(n, label, rpcUrl).networks); done(); }} />
     ),
@@ -207,9 +207,9 @@ function SampleWalletBranch({ path, onPath, walks, onToggle, leafOnly = false }:
     // the sample tree accepts a name (+ an optional value) under any place
     accepts: (at) => (walletNodeAt(root, at)?.children ? [{
       kind: 'name', noun: 'child',
-      form: (done, cancel) => {
+      form: (done, cancel, name) => {
         const parent = walletNodeAt(root, at);
-        return <NewChildForm valueLabel={parent && newChildIsData(parent) ? 'Amount / value (optional)' : 'Status line (optional)'} onCancel={cancel}
+        return <NewChildForm valueLabel={parent && newChildIsData(parent) ? 'Amount / value (optional)' : 'Status line (optional)'} onCancel={cancel} initialName={name}
           onCreate={(label, value) => { setRoot((r) => addWalletChild(r, at, label, value || undefined).root); done(); }} />;
       },
     }] : []),

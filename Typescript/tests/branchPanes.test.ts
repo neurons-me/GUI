@@ -10,7 +10,7 @@ import { trunkRoutes } from '../src/gui/Layout/BranchPanes/trunk';
 import { DEFAULT_STAGE_THRESHOLDS, nextSiblingStage } from '../src/gui/Layout/BranchPanes/siblingStage';
 import { SERVICE_DEFINITIONS } from '../src/gui/All.This/Cleaker/Keys/serviceKeyVault';
 import { DEMO_ACCOUNT, MINE, WATCHING, addNetwork, balanceKey, formatWei, isEvmAddress, rpcLabel, thisWalletTree } from '../src/gui/All.This/Cleaker/Wallet/thisWalletTree';
-import { addTarget, childId, foldLevel, groupNodes, resolveWalk, type LevelNodeBase } from '../src/gui/Layout/BranchPanes/branchPath';
+import { addTarget, childId, foldLevel, groupNodes, pickLevel, resolveWalk, type LevelNodeBase } from '../src/gui/Layout/BranchPanes/branchPath';
 import { branchPageHref, readStored, writeStored } from '../src/gui/Layout/BranchPanes/branchKept';
 import { compactExpression, compactWalks, focusBranchNode, focusWalk, isOpenNode, normalizeWalks, toggleBranchNode, toggleWalk, walksOf } from '../src/gui/Layout/BranchPanes/branchPath';
 
@@ -277,14 +277,20 @@ eq(focusBranchNode([{ id: 'keys', path: ['twitch'] }, { id: 'wallet', path: [] }
 }
 console.log('branchPanes: ' + n + ' checks passed');
 
-// v9: a chosen level folds to its path (the Address's rule); its ▾ brings the siblings back until the next choice
+// v9: a chosen level folds to its path (the Address's rule); its ▾ is a select you can type in, and adds what is not there
 {
   const ids = ['balances', 'accounts', 'cards', 'requests'];
-  eq(foldLevel(ids, new Set(), null), { folded: false, others: 0, choiceKey: '' }, 'nothing chosen: every child shows');
-  eq(foldLevel(ids, new Set(['accounts']), null), { folded: true, others: 3, choiceKey: 'accounts' }, 'one chosen: only it stays, 3 behind the ▾');
-  eq(foldLevel(ids, new Set(['cards', 'accounts']), null).others, 2, 'two chosen (a free walk): both stay, 2 behind the ▾');
-  eq(foldLevel(ids, new Set(['accounts']), 'accounts').folded, false, 'the ▾ pressed for this choice: the siblings are back');
-  eq(foldLevel(ids, new Set(['cards']), 'accounts').folded, true, 'another choice folds the level again');
-  eq(foldLevel(['only'], new Set(['only']), null), { folded: true, others: 0, choiceKey: 'only' }, 'an only child: folded, no ▾ (nothing beside it)');
+  eq(foldLevel(ids, new Set()), { folded: false, others: 0 }, 'nothing chosen: every child shows');
+  eq(foldLevel(ids, new Set(['accounts'])), { folded: true, others: 3 }, 'one chosen: only it stays, 3 behind the ▾');
+  eq(foldLevel(ids, new Set(['cards', 'accounts'])).others, 2, 'two chosen (a free walk): both stay, 2 behind the ▾');
+  eq(foldLevel(['only'], new Set(['only'])), { folded: true, others: 0 }, 'an only child: folded, nothing behind the ▾');
+  const nets = [{ id: 'sepolia', label: 'Sepolia Testnet' }, { id: 'mainnet', label: 'Ethereum Mainnet' }, { id: 'bsc', label: 'BNB Smart Chain' }];
+  eq(pickLevel(nets, '', true), { matches: nets, add: null }, 'nothing typed: every child, nothing to add');
+  eq(pickLevel(nets, 'net', true).matches.map((k) => k.id), ['sepolia', 'mainnet'], 'typing filters by name');
+  eq(pickLevel(nets, 'BSC', true).matches.map((k) => k.id), ['bsc'], 'and by id, ignoring case');
+  eq(pickLevel(nets, 'net', true).add, 'net', 'a partial name is not a child: it can be added');
+  eq(pickLevel(nets, 'sepolia testnet', true).add, null, 'an exact name is the child itself: nothing to add');
+  eq(pickLevel(nets, '  Polygon ', true), { matches: [], add: 'Polygon' }, 'no match: the typed name (trimmed) is offered to add');
+  eq(pickLevel(nets, 'Polygon', false).add, null, 'a level that accepts nothing offers no add');
 }
 console.log('branchPanes v9 fold: ok');

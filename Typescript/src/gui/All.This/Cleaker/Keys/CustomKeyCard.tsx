@@ -38,6 +38,8 @@ export interface CustomKeyCardProps {
   onClose?: () => void;
   /** New group only: the tree level it is created under (e.g. "meta."); the name typed goes after it. */
   namePrefix?: string;
+  /** A new group's name to start with (typed in the keys level's ▾). */
+  initialName?: string;
   /** edit (default) | read (show/copy with the passphrase) | none (path only). */
   access?: KeyAccess;
   /** `branch`: flush with the keys tree (square, no paper fill). Default keeps the standalone card. */
@@ -95,7 +97,7 @@ type Row = { key: number; name: string; value: string; saved: boolean };
 let rowSeq = 0;
 const newRow = (name = '', saved = false): Row => ({ key: ++rowSeq, name, value: '', saved });
 
-export default function CustomKeyCard({ namespace, group = null, fieldPath, fieldNodeId = fieldPath, onSaved, onRemoved, header, onClose, namePrefix = '', access = 'edit', tone = 'card', onOpenPath, connection }: CustomKeyCardProps) {
+export default function CustomKeyCard({ namespace, group = null, fieldPath, fieldNodeId = fieldPath, onSaved, onRemoved, header, onClose, namePrefix = '', initialName = '', access = 'edit', tone = 'card', onOpenPath, connection }: CustomKeyCardProps) {
   const caps = capsOf(access);
   const branch = tone === 'branch';
   const fieldSx = branch ? branchInputSx : inputSx;
@@ -110,7 +112,7 @@ export default function CustomKeyCard({ namespace, group = null, fieldPath, fiel
   const builtinMark: CustomKeyMark | undefined = (group?.name === 'meta.app' || group?.name === NAMESPACE_META_APP) ? { kind: 'icon', name: 'apps' } : undefined;
   const igUser = auto && group?.name.startsWith('meta.instagram.') ? group?.publicValues?.username?.trim() : undefined;
   const personName = auto ? (igUser ? `@${igUser.replace(/^@/, '')}` : group?.publicValues?.name?.trim() || undefined) : undefined;
-  const [name, setName] = React.useState(group?.name ?? '');
+  const [name, setName] = React.useState(group?.name ?? initialName);
   const [rows, setRows] = React.useState<Row[]>(() => {
     if (!group?.fields.length) return [newRow(), newRow()];
     return group.fields.map((f) => {

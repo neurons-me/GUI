@@ -9,8 +9,8 @@
 //   the children     the same nodes everywhere: cards, grouped when the nodes carry a group (a derived view). Choosing
 //                    one walks the path (wallet → wallet.accounts → wallet.accounts.main) and folds the level to its
 //                    path: only the chosen node(s) stay, the siblings wait behind the level's ▾ -- the Address's rule
-//                    (its parts, a ▾ per level). Opened on the ▾ they step back by stages chosen from the pane's room
-//                    (siblingStage.ts: dimmed / compact rows / icon chips) until the next choice folds them again.
+//                    (its parts, a ▾ per level). The ▾ is a select you can type in (LevelPick): it lists the level's
+//                    children, filters as you type, and offers "+ Add" for a name that is not there.
 //                    A chosen branch unfolds its children under it on the accent line; a chosen leaf opens its content
 //                    in place; rows (data, not places) are listed.
 //   leaf-only        rail collapsed: only what the walk reached.
@@ -23,7 +23,7 @@ import LevelMenu, { addAnchor, moreAnchor } from './LevelMenu';
 import { branchAccent, NodeCard, NodeChip, NodeLeaf, NodeRow, NodeRows, StatusDot, nodeIcon } from './BranchNode';
 import type { SiblingStage } from './siblingStage';
 import { useSiblingStage } from './useSiblingStage';
-import { CHILD_KIND_LABEL, addTarget, foldLevel, branchExpression, groupNodes, normalizeWalks, resolveWalk, toggleWalk, type ChildKind, type NodeKind } from './branchPath';
+import { CHILD_KIND_LABEL, addTarget, foldLevel, pickLevel, branchExpression, groupNodes, normalizeWalks, resolveWalk, toggleWalk, type ChildKind, type NodeKind } from './branchPath';
 
 export interface LevelNode {
   id: string;
@@ -52,7 +52,8 @@ export interface ChildSpec {
   kind: ChildKind;
   /** "key", "account", "network", "watched address" */
   noun: string;
-  form: (done: () => void, cancel: () => void) => React.ReactNode;
+  /** `name`: what was typed in a level's ▾ (the child to create), to start the form with. */
+  form: (done: () => void, cancel: () => void, name?: string) => React.ReactNode;
 }
 
 export interface BranchAdapter {
@@ -72,7 +73,8 @@ export interface BranchAdapter {
   note?: string;
 }
 
-type Panel = { kind: 'add'; spec: number } | { kind: 'action'; id: string } | null;
+/** `at`/`name`: + Add opened from a level's ▾ with a typed name (that level, that name); without them, the level menu's. */
+type Panel = { kind: 'add'; spec: number; at?: string[]; name?: string } | { kind: 'action'; id: string } | null;
 
 export default function BranchLevel({ adapter, path, onPath, walks, onToggle, leafOnly = false }: {
   adapter: BranchAdapter;
@@ -94,7 +96,8 @@ export default function BranchLevel({ adapter, path, onPath, walks, onToggle, le
   const stage = useSiblingStage(rootRef, open.length > 0, '[data-level-open]');
   const [panel, setPanel] = React.useState<Panel>(null);
   const closePanel = React.useCallback(() => setPanel(null), []);
-  const at = addTarget(walked, last);
+  const menuAt = addTarget(walked, last);
+  const at = panel?.kind === 'add' && panel.at ? panel.at : menuAt;
   const specs = adapter.accepts?.(at) ?? [];
   const spec = panel?.kind === 'add' ? specs[Math.min(panel.spec, specs.length - 1)] ?? null : null;
   const action = panel?.kind === 'action' ? adapter.actions?.find((a) => a.id === panel.id) ?? null : null;
@@ -102,22 +105,25 @@ export default function BranchLevel({ adapter, path, onPath, walks, onToggle, le
   if (leafOnly) return <LeafOnly adapter={adapter} walked={walked} last={last} onPath={onPath} />;
 
   const here = branchExpression({ id: branch, path: at });
-  const add = specs.length ? {
-    id: 'add', label: 'Add', icon: 'add', title: 'Add ' + specs.map((s) => s.noun).join(' or ') + ' under ' + here, active: panel?.kind === 'add',
-    onClick: () => setPanel((p) => (p?.kind === 'add' ? null : { kind: 'add', spec: 0 })),
+  const menuSpecs = adapter.accepts?.(menuAt) ?? [];
+  const add = menuSpecs.length ? {
+    id: 'add', label: 'Add', icon: 'add', title: 'Add ' + menuSpecs.map((s) => s.noun).join(' or ') + ' under ' + branchExpression({ id: branch, path: menuAt }), active: panel?.kind === 'add' && !panel.at,
+    onClick: () => setPanel((p) => (p?.kind === 'add' && !p.at ? null : { kind: 'add', spec: 0 })),
   } : undefined;
   const more = (adapter.actions ?? []).map((a) => ({
     id: a.id, label: a.label, icon: a.icon, active: panel?.kind === 'action' && panel.id === a.id,
     onClick: () => setPanel((p) => (p?.kind === 'action' && p.id === a.id ? null : { kind: 'action', id: a.id })),
   }));
-  const anchorId = panel?.kind === 'add' ? addAnchor(branch) : panel ? moreAnchor(branch) : null;
+  const anchorId = panel?.kind === 'add' ? (panel.at ? pickAnchor(branch, panel.at) : addAnchor(branch)) : panel ? moreAnchor(branch) : null;
+  // a name typed in a level's ▾ that is not there: + Add opens on that ▾, for that level, with the name
+  const addHere = (where: string[], name: string) => setPanel({ kind: 'add', spec: 0, at: where, name });
 
   return (
     <Box ref={rootRef} data-gui-node-id={branch + '.branch'} data-level-branch={branch} data-level-stage={walked.length ? stage : undefined}
       sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
       <LevelMenu branch={branch} add={add} more={more} note={adapter.note} />
       {adapter.banner?.(at)}
-      <Level adapter={adapter} at={[]} walks={open} onToggle={toggle} stage={stage} />
+      <Level adapter={adapter} at={[]} walks={open} onToggle={toggle} stage={stage} onAdd={addHere} />
       <AnchoredPanel anchorId={anchorId} onClose={closePanel} width={action?.width ?? 380}
         title={panel?.kind === 'add' ? 'New child of ' + here : action?.label ?? ''}>
         {panel?.kind === 'add' && spec ? (
@@ -125,7 +131,7 @@ export default function BranchLevel({ adapter, path, onPath, walks, onToggle, le
             {specs.length > 1 ? (
               <Box data-child-specs="" sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                 {specs.map((s, i) => (
-                  <Box key={s.noun} component="button" type="button" data-child-spec={s.kind} aria-pressed={s === spec} onClick={() => setPanel({ kind: 'add', spec: i })}
+                  <Box key={s.noun} component="button" type="button" data-child-spec={s.kind} aria-pressed={s === spec} onClick={() => setPanel((p) => (p?.kind === 'add' ? { ...p, spec: i } : { kind: 'add', spec: i }))}
                     sx={(t) => ({ px: 1, py: 0.25, borderRadius: 1, font: 'inherit', fontSize: '0.72rem', cursor: 'pointer', bgcolor: s === spec ? alpha(t.palette.primary.main, 0.14) : 'transparent',
                       border: '1px solid ' + (s === spec ? t.palette.primary.main : t.palette.divider), color: s === spec ? t.palette.primary.main : t.palette.text.secondary })}>
                     {s.noun}
@@ -134,7 +140,7 @@ export default function BranchLevel({ adapter, path, onPath, walks, onToggle, le
               </Box>
             ) : null}
             <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.66rem' }}>Accepts {CHILD_KIND_LABEL[spec.kind]} — {spec.noun}</Typography>
-            {spec.form(closePanel, closePanel)}
+            {spec.form(closePanel, closePanel, panel?.kind === 'add' ? panel.name : undefined)}
           </Box>
         ) : action ? action.render(closePanel) : null}
       </AnchoredPanel>
@@ -152,7 +158,7 @@ function LevelCard({ node: k, nodeId, selected = false, chevron = false, onClick
 
 const fade = { transition: 'opacity 180ms ease, filter 180ms ease', '@media (prefers-reduced-motion: reduce)': { transition: 'none' } };
 
-function Level({ adapter, at, walks, onToggle, stage }: { adapter: BranchAdapter; at: string[]; walks: string[][]; onToggle: (node: string[]) => void; stage: SiblingStage }) {
+function Level({ adapter, at, walks, onToggle, stage, onAdd }: { adapter: BranchAdapter; at: string[]; walks: string[][]; onToggle: (node: string[]) => void; stage: SiblingStage; onAdd: (at: string[], name: string) => void }) {
   const depth = at.length;
   const kids = adapter.children(at);
   // the children open here: every one some walk passes through (walks reaching this level all start with `at`)
@@ -160,11 +166,7 @@ function Level({ adapter, at, walks, onToggle, stage }: { adapter: BranchAdapter
   const opened = kids.filter((k) => openIds.has(k.id));
   const nodeId = (k: LevelNode) => adapter.nodeIdPrefix + '.' + [...at, k.id].join('.');
   const choose = (k: LevelNode) => onToggle([...at, k.id]);
-  const [revealedFor, setRevealedFor] = React.useState<string | null>(null);
-  const fold = foldLevel(kids.map((k) => k.id), openIds, revealedFor);
-  // any change of choice (here, from the address, or back) folds the level again: a reveal is for the choice it was
-  // pressed on, never one the walk comes back to later
-  React.useEffect(() => { if (revealedFor !== null && revealedFor !== fold.choiceKey) setRevealedFor(null); }, [fold.choiceKey, revealedFor]);
+  const fold = foldLevel(kids.map((k) => k.id), openIds);
 
   if (!kids.length) {
     return <Box data-level-empty={branchExpression({ id: adapter.branch, path: at })}>{adapter.empty?.(at) ?? (
@@ -186,7 +188,7 @@ function Level({ adapter, at, walks, onToggle, stage }: { adapter: BranchAdapter
           {sel.label}
         </Typography>
       ) : null}
-      <Level adapter={adapter} at={[...at, sel.id]} walks={walks.filter((w) => w[depth] === sel.id)} onToggle={onToggle} stage={stage} />
+      <Level adapter={adapter} at={[...at, sel.id]} walks={walks.filter((w) => w[depth] === sel.id)} onToggle={onToggle} stage={stage} onAdd={onAdd} />
     </Box>
   ));
   const openBranches = opened.filter((k) => k.kind === 'branch').map((k) => openBlock(k));
@@ -203,14 +205,8 @@ function Level({ adapter, at, walks, onToggle, stage }: { adapter: BranchAdapter
           {opened.map((k) => (
             <NodeChip key={k.id} nodeId={nodeId(k)} selected icon={k.icon} label={k.label} on={k.on} title={'Close ' + branchExpression({ id: adapter.branch, path: [...at, k.id] })} onClick={() => choose(k)} />
           ))}
-          {others > 0 ? (
-            <Box component="button" type="button" data-level-reveal={expr} aria-expanded={false} aria-label={'The others in ' + expr + ' (' + others + ')'} title={'The others in ' + expr}
-              onClick={() => setRevealedFor(fold.choiceKey)}
-              sx={(t) => ({ display: 'inline-flex', alignItems: 'center', gap: 0.25, px: 0.6, py: 0.4, borderRadius: 99, border: '1px solid ' + t.palette.divider, bgcolor: 'transparent',
-                color: t.palette.text.secondary, font: 'inherit', fontSize: '0.7rem', cursor: 'pointer', '&:hover': { color: t.palette.text.primary, borderColor: branchAccent(t, 0.6) } })}>
-              <Icon name="expand_more" fontSize="0.95rem" />{others}
-            </Box>
-          ) : null}
+          <LevelPick branch={adapter.branch} at={at} kids={kids} openIds={openIds} others={others} nodeId={nodeId}
+            canAdd={(adapter.accepts?.(at) ?? []).length > 0} onToggle={choose} onAdd={(name) => onAdd(at, name)} />
         </Box>
         {/* one chosen: the chip above is its name, no second title; several: each block keeps its own, or what opened
             under Bitcoin would read as Ethereum's */}
@@ -265,6 +261,76 @@ function Level({ adapter, at, walks, onToggle, stage }: { adapter: BranchAdapter
   );
 }
 
+const pickAnchor = (branch: string, at: readonly string[]) => 'level-pick:' + branchExpression({ id: branch, path: at });
+
+/**
+ * A folded level's ▾: a select you can type in. It lists the level's children (the chosen ones checked); typing filters
+ * them, a click (or Enter on the only match) opens or closes one beside the others -- the same toggle as the tree --
+ * and a name that is not there is offered as "+ Add" when the level accepts children: + Add opens on this ▾ with it.
+ */
+function LevelPick({ branch, at, kids, openIds, others, nodeId, canAdd, onToggle, onAdd }: {
+  branch: string; at: string[]; kids: readonly LevelNode[]; openIds: ReadonlySet<string>; others: number; nodeId: (k: LevelNode) => string;
+  canAdd: boolean; onToggle: (k: LevelNode) => void; onAdd: (name: string) => void;
+}) {
+  const expr = branchExpression({ id: branch, path: at });
+  const anchor = pickAnchor(branch, at);
+  const [open, setOpen] = React.useState(false);
+  const [typed, setTyped] = React.useState('');
+  const close = React.useCallback(() => { setOpen(false); setTyped(''); }, []);
+  const { matches, add } = pickLevel(kids, typed, canAdd);
+  if (!others && !canAdd) return null;
+  const pick = (k: LevelNode) => { close(); onToggle(k); };
+  const create = (name: string) => { close(); onAdd(name); };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (matches.length === 1) pick(matches[0]); else if (add && !matches.length) create(add);
+  };
+  return (
+    <>
+      <Box component="button" type="button" data-level-pick={expr} data-anchor-id={anchor} aria-expanded={open} aria-haspopup="listbox"
+        aria-label={'Pick in ' + expr + (others ? ' (' + others + ' more)' : '')} title={'Pick or add in ' + expr} onClick={() => (open ? close() : setOpen(true))}
+        sx={(t) => ({ display: 'inline-flex', alignItems: 'center', gap: 0.25, px: 0.6, py: 0.4, borderRadius: 99, border: '1px solid ' + (open ? branchAccent(t, 0.6) : t.palette.divider), bgcolor: 'transparent',
+          color: open ? t.palette.text.primary : t.palette.text.secondary, font: 'inherit', fontSize: '0.7rem', cursor: 'pointer', '&:hover': { color: t.palette.text.primary, borderColor: branchAccent(t, 0.6) } })}>
+        <Icon name={open ? 'expand_less' : 'expand_more'} fontSize="0.95rem" />{others || null}
+      </Box>
+      <AnchoredPanel anchorId={open ? anchor : null} onClose={close} width={260} title={expr}>
+        <Box data-level-pick-list={expr} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+          <Box component="input" autoFocus value={typed} placeholder={canAdd ? 'Search or add…' : 'Search…'} aria-label={'Search in ' + expr}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTyped(e.target.value)} onKeyDown={onKey} data-level-pick-input=""
+            sx={(t) => ({ width: '100%', boxSizing: 'border-box', px: 1, py: 0.6, borderRadius: 1, border: '1px solid ' + t.palette.divider, bgcolor: 'transparent',
+              color: t.palette.text.primary, font: 'inherit', fontSize: '0.8rem', outline: 'none', '&:focus': { borderColor: branchAccent(t, 1) } })} />
+          <Box role="listbox" aria-multiselectable aria-label={expr} sx={{ display: 'flex', flexDirection: 'column', gap: 0.25, maxHeight: 280, overflowY: 'auto' }}>
+            {matches.map((k) => {
+              const on = openIds.has(k.id);
+              return (
+                <Box key={k.id} component="button" type="button" role="option" aria-selected={on} data-gui-node-id={nodeId(k) + '.pick'} onClick={() => pick(k)}
+                  title={k.label + (k.status ? ' · ' + k.status : '')}
+                  sx={(t) => ({ display: 'flex', alignItems: 'center', gap: 0.75, px: 0.75, py: 0.5, borderRadius: 1, border: 0, bgcolor: on ? branchAccent(t, 0.12) : 'transparent',
+                    color: on ? branchAccent(t, 1) : t.palette.text.primary, fontWeight: on ? 700 : 400, font: 'inherit', fontSize: '0.78rem', cursor: 'pointer', textAlign: 'left',
+                    '&:hover': { bgcolor: branchAccent(t, 0.08) } })}>
+                  <Box component="span" sx={{ display: 'flex', flex: '0 0 auto' }}>{nodeIcon(k.icon, '0.95rem')}</Box>
+                  <Box component="span" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{k.label}</Box>
+                  {on ? <Icon name="check" fontSize="0.9rem" /> : k.on === undefined ? null : <StatusDot on={k.on} />}
+                </Box>
+              );
+            })}
+            {add ? (
+              <Box component="button" type="button" data-level-pick-add={add} onClick={() => create(add)}
+                sx={(t) => ({ display: 'flex', alignItems: 'center', gap: 0.75, px: 0.75, py: 0.5, borderRadius: 1, border: '1px dashed ' + t.palette.divider, bgcolor: 'transparent',
+                  color: branchAccent(t, 1), font: 'inherit', fontSize: '0.78rem', cursor: 'pointer', textAlign: 'left', mt: matches.length ? 0.5 : 0 })}>
+                <Icon name="add" fontSize="0.95rem" /> Add “{add}” under {expr}
+              </Box>
+            ) : !matches.length ? (
+              <Typography variant="caption" sx={{ color: 'text.disabled', px: 0.75 }}>Nothing called “{typed.trim()}” in {expr}.</Typography>
+            ) : null}
+          </Box>
+        </Box>
+      </AnchoredPanel>
+    </>
+  );
+}
+
 /** Rail collapsed: only what the walk reached — a leaf's content, or the walked branch with what it holds. */
 function LeafOnly({ adapter, walked, last, onPath }: { adapter: BranchAdapter; walked: string[]; last: LevelNode | null; onPath: (p: string[]) => void }) {
   const expr = branchExpression({ id: adapter.branch, path: walked });
@@ -297,14 +363,16 @@ function LeafOnly({ adapter, walked, last, onPath }: { adapter: BranchAdapter; w
 }
 
 /** The generic child form: a name (and an optional value / status line). Used by any branch without a richer form. */
-export function NewChildForm({ valueLabel = 'Value (optional)', validate, onCreate, onCancel }: {
+export function NewChildForm({ valueLabel = 'Value (optional)', validate, onCreate, onCancel, initialName = '' }: {
   valueLabel?: string;
+  /** The name typed in the level's ▾, to start with. */
+  initialName?: string;
   /** A reason the pair can't be created (e.g. "not an address"), or null when it can. */
   validate?: (label: string, value: string) => string | null;
   onCreate: (label: string, value: string) => void;
   onCancel: () => void;
 }) {
-  const [label, setLabel] = React.useState('');
+  const [label, setLabel] = React.useState(initialName);
   const [value, setValue] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const field = (t: any) => ({ width: '100%', boxSizing: 'border-box', px: 1, py: 0.75, borderRadius: 1, border: '1px solid ' + t.palette.divider, bgcolor: 'transparent',
