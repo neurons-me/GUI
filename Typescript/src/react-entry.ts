@@ -59,6 +59,11 @@ export type { HostSurfaceProps } from '@/gui/All.This/Host/HostSurface';
 // what netget answers (/main-server-namespace, /apps-tree, /domains). netget draws it as a page of its site.
 export { default as NetgetMachineView } from '@/gui/All.This/netget/Tree/NetgetMachineView';
 export type { NetgetMachineViewProps } from '@/gui/All.This/netget/Tree/NetgetMachineView';
+// The machine as one tree (the dashboard of 127.0.0.1/): Gateway · Monads · Namespaces → WebApps → a web app's parts.
+export { default as NetgetBranch } from '@/gui/All.This/netget/Tree/NetgetBranch';
+export type { NetgetBranchProps } from '@/gui/All.This/netget/Tree/NetgetBranch';
+export type { NetgetMachineInput, NetgetGatewayRead, NetgetNamespaceInput, NetgetMonadsInput, NetgetYou } from '@/gui/All.This/netget/Tree/netgetMachineTree';
+export { default as NetgetTreePanes } from '@/gui/All.This/netget/Tree/NetgetTreePanes';
 export type { NetgetAppRow, NetgetDomainRow, NetgetNamespaceRow, NetgetNotServed, NetgetEvidenceState, NetgetSourceRead } from '@/gui/All.This/netget/Tree/netgetTreePresentation';
 export { useMe, useOptionalMe } from '@/react/useMe';
 export { readMeUsername } from '@/react/meIdentity';

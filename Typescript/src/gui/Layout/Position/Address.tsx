@@ -59,6 +59,11 @@ export type AddressProps = {
   after?: string;
   'data-gui-node-id'?: string;
   /**
+   * Out of focus: two addresses on screen (the namespace's beside the QR, the site's beside its brand), the one the
+   * person is not acting on reads in gray; the pointer on it brings its colours back. Default: in focus.
+   */
+  muted?: boolean;
+  /**
    * A page drawing rail branches: right after the root, the address writes the whole open view in its COMPACT form
    * (branchPath compactExpression) — `ns / keys.facebook + wallet.ethereum.{mainnet, sepolia}` — in the rail's order
    * (a click never moves the text under the pointer), the focus in bold, each branch in its own colour. Every step is a place: clicking it goes there (what was open below closes).
@@ -217,7 +222,7 @@ function LevelMenu({ label, items, onNavigate, links = false, nodeId }: { label:
   );
 }
 
-export default function Address({ root, parts: partsProp = [], levelOf, onNavigate, hideRootBelow, title, after, 'data-gui-node-id': nodeId = 'GUI.window.layout.address',
+export default function Address({ root, parts: partsProp = [], levelOf, onNavigate, hideRootBelow, title, after, 'data-gui-node-id': nodeId = 'GUI.window.layout.address', muted = false,
   branches, branchTones, branchFocus = null, onGoBranch, hoveredBranch = null, onHoverBranch }: AddressProps) {
   const drawBranches = Boolean(branches && branches.length);
   // with branches, the page and its fragment are not repeated: the branches' own paths follow the root
@@ -331,8 +336,10 @@ export default function Address({ root, parts: partsProp = [], levelOf, onNaviga
       component="span"
       data-gui-node-id={nodeId}
       data-address-root={root.kind}
+      data-address-focus={muted ? 'muted' : 'focus'}
       title={title}
-      sx={{ display: 'inline-flex', alignItems: 'center', minWidth: 0, maxWidth: '100%', overflowX: 'auto', whiteSpace: 'nowrap', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' }, verticalAlign: 'middle' }}
+      sx={{ transition: 'filter 150ms, opacity 150ms', ...(muted ? { filter: 'grayscale(1)', opacity: 0.6, '&:hover, &:focus-within': { filter: 'none', opacity: 1 } } : null),
+        display: 'inline-flex', alignItems: 'center', minWidth: 0, maxWidth: '100%', overflowX: 'auto', whiteSpace: 'nowrap', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' }, verticalAlign: 'middle' }}
     >
       {nodes}
       {after ? <Box component="span" data-address-after="" sx={{ ...SEP_SX, ml: '6px', whiteSpace: 'pre', flexShrink: 0 }}>{after.trim()}</Box> : null}

@@ -34,14 +34,48 @@ export interface RailBranchHost {
 /** The shell's side: while a page registers a host, those rail entries toggle branches instead of leaving the page. */
 export const RailBranchContext = React.createContext<((host: RailBranchHost | null) => void) | null>(null);
 
-export function useRailBranches(ids: readonly string[], open: readonly string[], toggle: (id: string) => void) {
-  const set = React.useContext(RailBranchContext);
+export function useRailBranches(ids: readonly string[], open: readonly string[], toggle: (id: string) => void, enabled = true) {
+  const set = useEnabled(React.useContext(RailBranchContext), enabled);
   const toggleRef = React.useRef(toggle);
   toggleRef.current = toggle;
   const idsKey = ids.join(','); const openKey = open.join(',');
   React.useLayoutEffect(() => {
     set?.({ ids: idsKey.split(',').filter(Boolean), open: openKey.split(',').filter(Boolean), toggle: (id) => toggleRef.current(id) });
   }, [set, idsKey, openKey]);
+  React.useLayoutEffect(() => () => set?.(null), [set]);
+}
+
+/** A hook's context only when the hook is enabled (hooks are always called; a disabled one registers nothing). */
+function useEnabled<T>(set: T | null, enabled: boolean): T | null { return enabled ? set : null; }
+
+// ── The brand's side: the same tree, unfolded out of the SITE's mark ─────────────────────────────────────────────────
+// The QR's icons are the person's branches (Keys, Wallet…); a site's own tree (netget: Gateway, Monad mesh, Namespaces)
+// unfolds out of its BRAND the same way: the page registers its branches, the shell makes them the brand capsule's
+// icons, and each open branch is a pane joined to its icon by a line (BranchPanes). Unlike the rail's entries, the
+// brand's icons come from the page itself (a site's tree is the site's, the shell has no list of it).
+export interface BrandBranchHost extends RailBranchHost {
+  items: readonly { id: string; label: string; icon?: string }[];
+}
+export const BrandBranchContext = React.createContext<((host: BrandBranchHost | null) => void) | null>(null);
+/** True while the brand's capsule is folded: the site's branches then show only their walked leaves (as the QR's). */
+export const BrandCollapsedContext = React.createContext(false);
+/**
+ * The page is under the namespace's overlay (namespace @ url): the brand's branches fold away -- no panes, no icon lit --
+ * without touching the page's fragment, so closing the overlay brings them back exactly as they were.
+ */
+export const BrandFoldedContext = React.createContext(false);
+/** The selector of a brand capsule icon: a pane's line starts there. */
+export const brandItemAnchor = (id: string) => '[data-gui-node-id="GUI.window.layout.marks.brand.capsule"] [data-qr-capsule-item="' + id + '"]';
+
+export function useBrandBranches(items: BrandBranchHost['items'], open: readonly string[], toggle: (id: string) => void, enabled = true) {
+  const set = useEnabled(React.useContext(BrandBranchContext), enabled);
+  const toggleRef = React.useRef(toggle);
+  toggleRef.current = toggle;
+  const itemsKey = JSON.stringify(items); const openKey = open.join(',');
+  React.useLayoutEffect(() => {
+    const it = JSON.parse(itemsKey) as BrandBranchHost['items'];
+    set?.({ ids: it.map((i) => i.id), items: it, open: openKey.split(',').filter(Boolean), toggle: (id) => toggleRef.current(id) });
+  }, [set, itemsKey, openKey]);
   React.useLayoutEffect(() => () => set?.(null), [set]);
 }
 
@@ -77,6 +111,9 @@ interface BranchPanesProps {
   focus?: string | null;
 }
 
+/** Room left between an icon over the panes' box and the panes (the line's way out of it). */
+const ICON_CLEARANCE = 20;
+
 type Line = { id: string; d: string; end: { x: number; y: number } };
 
 /**
@@ -99,6 +136,9 @@ export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, o
   // the rail's side: 'right' when the QR (and its rail) is docked on the right; the trunk is then routed in mirrored
   // coordinates by the same trunkRoutes and drawn mirrored, so both sides are one geometry
   const [railSide, setRailSide] = React.useState<'left' | 'right'>('left');
+  // the icons the panes come from may sit OVER this box (the brand's capsule floats in the page's corner, where the
+  // QR's rail has the shell's own room): the panes then leave that side free, so every line runs out of its icon
+  const [inset, setInset] = React.useState({ left: 0, right: 0 });
   const stacked = panes.length > 1 && width > 0 && width < stackBelow;
   const key = panes.map((p) => p.id).join(',') + '|' + collapsed.join(',') + '|' + stacked + '|' + leafOnly;
   // the menu bar and the panes share one column grid, so each branch's level menu sits right over its pane
@@ -111,6 +151,17 @@ export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, o
     setWidth((prev) => (Math.abs(prev - w.width) < 1 ? prev : Math.round(w.width)));
     // each side measured as if it were the left one: on the right, x is taken from the wrap's right edge inward
     const sides = { left: { icons: [] as TrunkIcon[], boxes: [] as TrunkPane[] }, right: { icons: [] as TrunkIcon[], boxes: [] as TrunkPane[] } };
+    const need = { left: 0, right: 0 };
+    for (const p of panes) {
+      const el = p.anchor ? document.querySelector(p.anchor) : null;
+      if (!el) continue;
+      const a = el.getBoundingClientRect();
+      if (!a.width || a.right <= w.left || a.left >= w.right) continue;
+      if (a.left + a.width / 2 > w.left + w.width / 2) need.right = Math.max(need.right, Math.ceil(w.right - a.left + ICON_CLEARANCE));
+      else need.left = Math.max(need.left, Math.ceil(a.right - w.left + ICON_CLEARANCE));
+    }
+    setInset((prev) => (prev.left === need.left && prev.right === need.right ? prev : need));
+    const innerLeft = w.left + need.left, innerRight = w.right - need.right;
     for (const p of panes) {
       const el = p.anchor ? document.querySelector(p.anchor) : null;
       const pane = wrap.querySelector('[data-branch="' + p.id + '"]') as HTMLElement | null;
@@ -118,10 +169,10 @@ export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, o
       const a = el.getBoundingClientRect(); const h = pane.getBoundingClientRect();
       if (!a.width) continue;
       const y = a.top + a.height / 2 - w.top;
-      if (a.right <= w.left) {
+      if (a.right <= innerLeft + 1) {
         sides.left.icons.push({ id: p.id, x: a.right - w.left + 3, y });
         sides.left.boxes.push({ id: p.id, left: h.left - w.left, top: h.top - w.top, bottom: h.bottom - w.top });
-      } else if (a.left >= w.right) {
+      } else if (a.left >= innerRight - 1) {
         sides.right.icons.push({ id: p.id, x: w.right - a.left + 3, y });
         sides.right.boxes.push({ id: p.id, left: w.right - h.right, top: h.top - w.top, bottom: h.bottom - w.top });
       }
@@ -171,7 +222,7 @@ export default function BranchPanes({ panes, collapsed = [], onToggleCollapse, o
 
   return (
     <Box ref={wrapRef} data-gui-node-id={nodeId} data-gui-component="BranchPanes" data-branches={panes.map((p) => p.id).join(',')} data-branch-layout={stacked ? 'stacked' : 'side'} data-branch-leaf-only={leafOnly ? '' : undefined}
-      sx={{ position: 'relative', width: '100%', boxSizing: 'border-box', pt: 1, pb: 6 }}>
+      sx={{ position: 'relative', width: '100%', boxSizing: 'border-box', pt: 1, pb: 6, pl: inset.left + 'px', pr: inset.right + 'px' }}>
       <Box component="svg" aria-hidden data-branch-lines="" data-branch-trunk={leafOnly ? undefined : String(lines.length)} sx={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none', color: 'primary.main', zIndex: 1 }}>
         {/* the trunk: one line per branch in its colour; where they share the way they run side by side (trunk offset) */}
         <g transform={railSide === 'right' ? 'translate(' + width + ' 0) scale(-1 1)' : undefined}>

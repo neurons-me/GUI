@@ -5,15 +5,17 @@
 // Wired to the rail (its icons toggle branches) and to the address (its steps walk the focused branch back up).
 import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useRailBranches } from './BranchPanes';
+import { BrandFoldedContext, useBrandBranches, useRailBranches, type BrandBranchHost } from './BranchPanes';
 import type { BranchTone } from './branchTone';
 import { useAddressBranches } from './branchHover';
 import { readStored, WALKED_KEY, writeStored } from './branchKept';
 export { branchPageHref } from './branchKept';
 import { closeBranch, focusBranchNode, parseBranches, parseView, viewHash, rememberWalks, setBranchPath, settleFocus, toggleBranch, toggleBranchNode, walksOf, type OpenBranch, type ParseOptions, type ViewState } from './branchPath';
 
-export function useBranchFragment({ known, legacy, normalize, tones, emptyTo = '/' }: Pick<ParseOptions, 'known' | 'legacy' | 'normalize'> & {
+export function useBranchFragment({ known, legacy, normalize, tones, emptyTo = '/', brand }: Pick<ParseOptions, 'known' | 'legacy' | 'normalize'> & {
   tones?: Readonly<Record<string, BranchTone>>;
+  /** A site's own tree: its branches unfold out of the site's BRAND (these are its icons), not the QR's rail. */
+  brand?: BrandBranchHost['items'];
   /** Where the page folds back to when its last branch closes (the namespace's first row of icons). */
   emptyTo?: string;
 }) {
@@ -24,15 +26,28 @@ export function useBranchFragment({ known, legacy, normalize, tones, emptyTo = '
   const stored = React.useMemo(() => readStored(walkedKey, parse), [walkedKey, parse]);
   const [viewState, setViewState] = React.useState<ViewState>(stored.view);
   const walksRef = React.useRef<Record<string, string[]>>(stored.walks);
+  const brandRef = React.useRef(Boolean(brand));
+  brandRef.current = Boolean(brand);
 
   // the view as the address says it (canonical: every open walk, the focus first); no fragment, the view as kept
   const named = parseView(location.hash, { known, legacy, normalize });
   const base = named ?? viewState;
-  const view = settleFocus(base.open.length ? base.open : [{ id: known[0], path: [] }], base.focus);
+  // the QR's pages always show a branch (none open: the first); a site's tree out of its brand may close to nothing —
+  // only the brand's icons left (and, folded, the site's own landing)
+  const view = settleFocus(base.open.length || brand ? base.open : [{ id: known[0], path: [] }], base.focus);
   // several changes can land in one tick (a click that closes a panel AND toggles a rail branch): each builds on the last
   const viewRef = React.useRef<ViewState>(view);
   viewRef.current = view;
   const commit = React.useCallback((next: ViewState) => {
+    if (!next.open.length && brandRef.current) {
+      // a site's tree closed to nothing: stay on the page, nothing open (no fragment)
+      walksRef.current = rememberWalks(walksRef.current, viewRef.current.open);
+      writeStored(walkedKey, { view: { open: [], focus: null }, walks: walksRef.current, collapsed: [] });
+      viewRef.current = { open: [], focus: null };
+      setViewState(viewRef.current);
+      navigate({ pathname: location.pathname, search: location.search, hash: '' });
+      return;
+    }
     if (!next.open.length) {
       // everything closed: keep that (nothing open) and fold back to where the branches came from
       walksRef.current = rememberWalks(walksRef.current, viewRef.current.open);
@@ -59,7 +74,9 @@ export function useBranchFragment({ known, legacy, normalize, tones, emptyTo = '
     commit(settleFocus(closeBranch(viewRef.current.open, id), viewRef.current.focus));
   }, [commit]);
   const toggleCollapsed = React.useCallback((id: string) => setCollapsed((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id])), []);
-  useRailBranches(known, view.open.map((b) => b.id), toggle);
+  useRailBranches(known, view.open.map((b) => b.id), toggle, !brand);
+  const folded = React.useContext(BrandFoldedContext) && Boolean(brand);
+  useBrandBranches(brand ?? [], folded ? [] : view.open.map((b) => b.id), toggle, Boolean(brand));
   // the address shows the whole view (compact), in the rail's order — clicking moves the focus, never the text under the
   // pointer (the fragment, canonical, puts the focus first; the address does not need to)
   // …and inside a branch, in the order things were opened (kept across renders), so a fork's children stay put too
@@ -70,7 +87,7 @@ export function useBranchFragment({ known, legacy, normalize, tones, emptyTo = '
   const shown = view.open.map((b) => ({ id: b.id, path: b.path, walks: [...walksOf(b)].sort((x, y) => rank(b.id, x) - rank(b.id, y)) }));
   useAddressBranches(shown, React.useCallback((id: string, path: string[]) => {
     commit({ open: focusBranchNode(viewRef.current.open, id, path), focus: id });
-  }, [commit]), tones, view.focus);
+  }, [commit]), tones, view.focus, brand ? 'brand' : 'identity');
 
   const expr = viewHash(view);
   const kept = JSON.stringify(view);
@@ -83,5 +100,5 @@ export function useBranchFragment({ known, legacy, normalize, tones, emptyTo = '
     if (expr && location.hash !== expr) navigate({ pathname: location.pathname, search: location.search, hash: expr }, { replace: true });
   }, [walkedKey, expr, kept, collapsed, location.hash, location.pathname, location.search, navigate]);
 
-  return { branches: view.open, focus: view.focus, setPath, toggleNode, close, collapsed, toggleCollapsed };
+  return { branches: folded ? [] : view.open, focus: view.focus, setPath, toggleNode, close, collapsed, toggleCollapsed };
 }

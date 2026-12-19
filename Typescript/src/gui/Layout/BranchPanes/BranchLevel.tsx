@@ -74,7 +74,7 @@ export interface BranchAdapter {
 }
 
 /** `at`/`name`: + Add opened from a level's ▾ with a typed name (that level, that name); without them, the level menu's. */
-type Panel = { kind: 'add'; spec: number; at?: string[]; name?: string } | { kind: 'action'; id: string } | null;
+type Panel = { kind: 'add'; spec: number; at?: string[]; name?: string; from?: 'card' } | { kind: 'action'; id: string } | null;
 
 export default function BranchLevel({ adapter, path, onPath, walks, onToggle, leafOnly = false }: {
   adapter: BranchAdapter;
@@ -105,23 +105,19 @@ export default function BranchLevel({ adapter, path, onPath, walks, onToggle, le
   if (leafOnly) return <LeafOnly adapter={adapter} walked={walked} last={last} onPath={onPath} />;
 
   const here = branchExpression({ id: branch, path: at });
-  const menuSpecs = adapter.accepts?.(menuAt) ?? [];
-  const add = menuSpecs.length ? {
-    id: 'add', label: 'Add', icon: 'add', title: 'Add ' + menuSpecs.map((s) => s.noun).join(' or ') + ' under ' + branchExpression({ id: branch, path: menuAt }), active: panel?.kind === 'add' && !panel.at,
-    onClick: () => setPanel((p) => (p?.kind === 'add' && !p.at ? null : { kind: 'add', spec: 0 })),
-  } : undefined;
   const more = (adapter.actions ?? []).map((a) => ({
     id: a.id, label: a.label, icon: a.icon, active: panel?.kind === 'action' && panel.id === a.id,
     onClick: () => setPanel((p) => (p?.kind === 'action' && p.id === a.id ? null : { kind: 'action', id: a.id })),
   }));
-  const anchorId = panel?.kind === 'add' ? (panel.at ? pickAnchor(branch, panel.at) : addAnchor(branch)) : panel ? moreAnchor(branch) : null;
-  // a name typed in a level's ▾ that is not there: + Add opens on that ▾, for that level, with the name
-  const addHere = (where: string[], name: string) => setPanel({ kind: 'add', spec: 0, at: where, name });
+  const anchorId = panel?.kind === 'add' ? (panel.at ? (panel.from === 'card' ? addCardAnchor(branch, panel.at) : pickAnchor(branch, panel.at)) : addAnchor(branch)) : panel ? moreAnchor(branch) : null;
+  // + Add lives IN the level it adds to: a card beside its cards, or an entry of its folded ▾ (a typed name that is not
+  // there, or "Add <noun>" itself); it opens on that card / that ▾, for that level
+  const addHere = (where: string[], name: string, from?: 'card') => setPanel((p) => (p?.kind === 'add' && p.from === from && p.at && p.at.join('/') === where.join('/') && from ? null : { kind: 'add', spec: 0, at: where, name, ...(from ? { from } : {}) }));
 
   return (
     <Box ref={rootRef} data-gui-node-id={branch + '.branch'} data-level-branch={branch} data-level-stage={walked.length ? stage : undefined}
       sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
-      <LevelMenu branch={branch} add={add} more={more} note={adapter.note} />
+      <LevelMenu branch={branch} more={more} note={adapter.note} />
       {adapter.banner?.(at)}
       <Level adapter={adapter} at={[]} walks={open} onToggle={toggle} stage={stage} onAdd={addHere} />
       <AnchoredPanel anchorId={anchorId} onClose={closePanel} width={action?.width ?? 380}
@@ -158,7 +154,23 @@ function LevelCard({ node: k, nodeId, selected = false, chevron = false, onClick
 
 const fade = { transition: 'opacity 180ms ease, filter 180ms ease', '@media (prefers-reduced-motion: reduce)': { transition: 'none' } };
 
-function Level({ adapter, at, walks, onToggle, stage, onAdd }: { adapter: BranchAdapter; at: string[]; walks: string[][]; onToggle: (node: string[]) => void; stage: SiblingStage; onAdd: (at: string[], name: string) => void }) {
+const addCardAnchor = (branch: string, at: readonly string[]) => 'level-add:' + branchExpression({ id: branch, path: at });
+
+/** "+ <noun>": the level's own Add, drawn as one more card of the level (dashed: it is not a node yet). */
+function AddCard({ branch, at, nouns, compact, onAdd }: { branch: string; at: string[]; nouns: string[]; compact?: boolean; onAdd: () => void }) {
+  const expr = branchExpression({ id: branch, path: at });
+  return (
+    <Box component="button" type="button" data-level-add={expr} data-anchor-id={addCardAnchor(branch, at)} data-gui-node-id={'GUI.level.add.' + [branch, ...at].join('.')}
+      title={'Add ' + nouns.join(' or ') + ' under ' + expr} onClick={onAdd}
+      sx={(t) => ({ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5, minHeight: compact ? 30 : 52, px: 1, borderRadius: 2,
+        border: '1px dashed ' + alpha(t.palette.text.primary, 0.22), bgcolor: 'transparent', color: t.palette.text.secondary, font: 'inherit', fontSize: '0.78rem', cursor: 'pointer',
+        '&:hover': { color: branchAccent(t, 1), borderColor: branchAccent(t, 0.6) } })}>
+      <Icon name="add" fontSize="1rem" /> {nouns[0]}
+    </Box>
+  );
+}
+
+function Level({ adapter, at, walks, onToggle, stage, onAdd }: { adapter: BranchAdapter; at: string[]; walks: string[][]; onToggle: (node: string[]) => void; stage: SiblingStage; onAdd: (at: string[], name: string, from?: 'card') => void }) {
   const depth = at.length;
   const kids = adapter.children(at);
   // the children open here: every one some walk passes through (walks reaching this level all start with `at`)
@@ -167,11 +179,13 @@ function Level({ adapter, at, walks, onToggle, stage, onAdd }: { adapter: Branch
   const nodeId = (k: LevelNode) => adapter.nodeIdPrefix + '.' + [...at, k.id].join('.');
   const choose = (k: LevelNode) => onToggle([...at, k.id]);
   const fold = foldLevel(kids.map((k) => k.id), openIds);
+  const nouns = (adapter.accepts?.(at) ?? []).map((s) => s.noun);
+  const addCard = (compact?: boolean) => (nouns.length ? <AddCard key="+add" branch={adapter.branch} at={at} nouns={nouns} compact={compact} onAdd={() => onAdd(at, '', 'card')} /> : null);
 
   if (!kids.length) {
-    return <Box data-level-empty={branchExpression({ id: adapter.branch, path: at })}>{adapter.empty?.(at) ?? (
-      <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.78rem' }}>Nothing under {branchExpression({ id: adapter.branch, path: at })} yet — + Add creates the first.</Typography>
-    )}</Box>;
+    return <Box data-level-empty={branchExpression({ id: adapter.branch, path: at })} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>{adapter.empty?.(at) ?? (
+      <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.78rem' }}>Nothing under {branchExpression({ id: adapter.branch, path: at })} yet{nouns.length ? '.' : ''}</Typography>
+    )}{nouns.length ? <Box sx={{ maxWidth: 220 }}>{addCard()}</Box> : null}</Box>;
   }
   if (kids.every((k) => k.kind === 'row')) return <NodeRows nodes={kids} />;
 
@@ -205,8 +219,18 @@ function Level({ adapter, at, walks, onToggle, stage, onAdd }: { adapter: Branch
           {opened.map((k) => (
             <NodeChip key={k.id} nodeId={nodeId(k)} selected icon={k.icon} label={k.label} on={k.on} title={'Close ' + branchExpression({ id: adapter.branch, path: [...at, k.id] })} onClick={() => choose(k)} />
           ))}
-          <LevelPick branch={adapter.branch} at={at} kids={kids} openIds={openIds} others={others} nodeId={nodeId}
-            canAdd={(adapter.accepts?.(at) ?? []).length > 0} onToggle={choose} onAdd={(name) => onAdd(at, name)} />
+          {/* nothing else to pick here: no ▾ over an empty list, only what can be added */}
+          {others > 0 ? (
+            <LevelPick branch={adapter.branch} at={at} kids={kids} openIds={openIds} others={others} nodeId={nodeId}
+              nouns={nouns} onToggle={choose} onAdd={(name) => onAdd(at, name)} />
+          ) : nouns.length ? (
+            <Box component="button" type="button" data-level-add={expr} data-anchor-id={addCardAnchor(adapter.branch, at)} title={'Add ' + nouns.join(' or ') + ' under ' + expr}
+              onClick={() => onAdd(at, '', 'card')}
+              sx={(t) => ({ display: 'inline-flex', alignItems: 'center', gap: 0.25, px: 0.75, py: 0.4, borderRadius: 99, border: '1px dashed ' + alpha(t.palette.text.primary, 0.22), bgcolor: 'transparent',
+                color: t.palette.text.secondary, font: 'inherit', fontSize: '0.7rem', cursor: 'pointer', '&:hover': { color: branchAccent(t, 1), borderColor: branchAccent(t, 0.6) } })}>
+              <Icon name="add" fontSize="0.9rem" />{nouns[0]}
+            </Box>
+          ) : null}
         </Box>
         {/* one chosen: the chip above is its name, no second title; several: each block keeps its own, or what opened
             under Bitcoin would read as Ethereum's */}
@@ -231,9 +255,10 @@ function Level({ adapter, at, walks, onToggle, stage, onAdd }: { adapter: Branch
   }
 
   const compact = anyOpen && stage === 1;
+  const groups = groupNodes(kids);
   return (
     <Box data-level={depth} data-level-siblings={anyOpen ? (compact ? 'rows' : 'dimmed') : undefined} sx={{ display: 'flex', flexDirection: 'column', gap: compact ? 1 : 1.25 }}>
-      {groupNodes(kids).map((g) => (
+      {groups.map((g) => (
         <Box key={g.group ?? '-'} data-level-group={g.group ?? ''}>
           {g.group ? <Typography variant="caption" sx={{ display: 'block', mb: 0.5, color: 'text.disabled', fontSize: '0.66rem' }}>{g.group}</Typography> : null}
           <Box sx={{ display: 'grid', gridTemplateColumns: compact ? 'repeat(auto-fill, minmax(min(100%, 150px), 1fr))' : 'repeat(auto-fill, minmax(min(100%, 180px), 1fr))', gap: compact ? 0.5 : 1 }}>
@@ -253,6 +278,7 @@ function Level({ adapter, at, walks, onToggle, stage, onAdd }: { adapter: Branch
                 </Box>
               );
             })}
+            {g === groups[groups.length - 1] ? addCard(compact) : null}
           </Box>
         </Box>
       ))}
@@ -268,10 +294,12 @@ const pickAnchor = (branch: string, at: readonly string[]) => 'level-pick:' + br
  * them, a click (or Enter on the only match) opens or closes one beside the others -- the same toggle as the tree --
  * and a name that is not there is offered as "+ Add" when the level accepts children: + Add opens on this ▾ with it.
  */
-function LevelPick({ branch, at, kids, openIds, others, nodeId, canAdd, onToggle, onAdd }: {
+function LevelPick({ branch, at, kids, openIds, others, nodeId, nouns, onToggle, onAdd }: {
   branch: string; at: string[]; kids: readonly LevelNode[]; openIds: ReadonlySet<string>; others: number; nodeId: (k: LevelNode) => string;
-  canAdd: boolean; onToggle: (k: LevelNode) => void; onAdd: (name: string) => void;
+  /** what this level accepts (none: no Add in its ▾) */
+  nouns: readonly string[]; onToggle: (k: LevelNode) => void; onAdd: (name: string) => void;
 }) {
+  const canAdd = nouns.length > 0;
   const expr = branchExpression({ id: branch, path: at });
   const anchor = pickAnchor(branch, at);
   const [open, setOpen] = React.useState(false);
@@ -320,6 +348,12 @@ function LevelPick({ branch, at, kids, openIds, others, nodeId, canAdd, onToggle
                 sx={(t) => ({ display: 'flex', alignItems: 'center', gap: 0.75, px: 0.75, py: 0.5, borderRadius: 1, border: '1px dashed ' + t.palette.divider, bgcolor: 'transparent',
                   color: branchAccent(t, 1), font: 'inherit', fontSize: '0.78rem', cursor: 'pointer', textAlign: 'left', mt: matches.length ? 0.5 : 0 })}>
                 <Icon name="add" fontSize="0.95rem" /> Add “{add}” under {expr}
+              </Box>
+            ) : canAdd && !typed.trim() ? (
+              <Box component="button" type="button" data-level-pick-add="" onClick={() => create('')}
+                sx={(t) => ({ display: 'flex', alignItems: 'center', gap: 0.75, px: 0.75, py: 0.5, borderRadius: 1, border: '1px dashed ' + t.palette.divider, bgcolor: 'transparent',
+                  color: branchAccent(t, 1), font: 'inherit', fontSize: '0.78rem', cursor: 'pointer', textAlign: 'left', mt: matches.length ? 0.5 : 0 })}>
+                <Icon name="add" fontSize="0.95rem" /> {nouns[0]}
               </Box>
             ) : !matches.length ? (
               <Typography variant="caption" sx={{ color: 'text.disabled', px: 0.75 }}>Nothing called “{typed.trim()}” in {expr}.</Typography>

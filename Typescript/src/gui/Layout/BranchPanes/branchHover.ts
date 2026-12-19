@@ -37,9 +37,14 @@ export interface AddressBranchesHost {
 }
 
 export const AddressBranchesContext = React.createContext<((host: AddressBranchesHost | null) => void) | null>(null);
+/** The brand's address (the site's place beside its mark): a site's open branches are written there, not in the namespace's. */
+export const BrandAddressBranchesContext = React.createContext<((host: AddressBranchesHost | null) => void) | null>(null);
 
-export function useAddressBranches(branches: readonly OpenBranch[], go: (id: string, path: string[]) => void, tones?: Readonly<Record<string, BranchTone>>, focus: string | null = null) {
-  const set = React.useContext(AddressBranchesContext);
+export function useAddressBranches(branches: readonly OpenBranch[], go: (id: string, path: string[]) => void, tones?: Readonly<Record<string, BranchTone>>, focus: string | null = null,
+  side: 'identity' | 'brand' = 'identity') {
+  const identity = React.useContext(AddressBranchesContext);
+  const brand = React.useContext(BrandAddressBranchesContext);
+  const set = side === 'brand' ? brand : identity;
   const goRef = React.useRef(go);
   goRef.current = go;
   // a stable key: the host is re-sent only when what the address shows changes

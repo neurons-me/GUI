@@ -340,7 +340,8 @@ function LeadRow({ mark, text }: { mark: React.ReactNode; text: React.ReactNode 
 const leadRow = (mark: React.ReactNode, text: React.ReactNode) => <LeadRow mark={mark} text={text} />;
 
 const markRow = (mark: React.ReactNode, text: React.ReactNode, nameThenMark = false) => (
-  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.375, minWidth: 0 }}>
+  // the same gap as beside a rail mark (BESIDE_MARK_GAP_PX): 3px read as the address glued to the brand's icon
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: BESIDE_MARK_GAP_PX + 'px', minWidth: 0 }}>
     {nameThenMark ? <>{text}{mark}</> : <>{mark}{text}</>}
   </Box>
 );
