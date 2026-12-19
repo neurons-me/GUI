@@ -63,6 +63,13 @@ export type SearchFieldProps = {
    * does not draw a list — used when the QR Keys tree is itself the list.
    */
   resultsMode?: 'dropdown' | 'none';
+  /**
+   * Quick filters drawn at the head of the open dropdown (Instagram-style: Top · Users · Pages). The caller owns the
+   * filtering; SearchField only draws the chips and reports a pick. With `resultsMode: 'none'` the chips still show.
+   */
+  scopes?: ReadonlyArray<{ id: string; label: string; icon?: string }>;
+  scope?: string;
+  onScopeChange?: (scope: string) => void;
   className?: string;
   sx?: SxProps<Theme>;
   ['data-gui-node-id']?: string;

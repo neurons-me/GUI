@@ -25,7 +25,7 @@ import { resolveTopbarQrSize } from '@/gui/All.This/me/QR/QR.me';
 import SearchField from '@/gui/Molecules/SearchField/SearchField';
 import type { SearchFieldResult } from '@/gui/Molecules/SearchField/SearchField.types';
 import { forgetSearchRecent, readSearchRecent, rememberSearchRecent } from '@/gui/All.This/Cleaker/searchRecent';
-import { isPlaceQuery, isWalkQuery, querySearchGraph, URL_ROUTE } from '@/runtime/searchGraph';
+import { effectiveScope, isPlaceQuery, isWalkQuery, querySearchGraph, SEARCH_GRAPH_MAX, SEARCH_SCOPES, SEARCH_USERS_MAX, URL_ROUTE, type SearchScope } from '@/runtime/searchGraph';
 import URLExplorer from '@/gui/All.This/URL/URLExplorer';
 import IdentityTree from '@/gui/All.This/Cleaker/IdentityTree';
 import { hideKeysInTree, isRootOwnerView } from '@/gui/All.This/Cleaker/Keys/keyVisibility';
@@ -406,35 +406,28 @@ const CleakerTopSearch: React.FC<{ cleakerEndpoint?: string; netgetMonadOrigin?:
   const treeSearch = useQrTreeSearch();
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState('');
+  // Instagram-style quick filters: Top (as before), Users (who has a claim in this namespace), Pages; `@…` is Users
+  const [scope, setScope] = useState<SearchScope>('top');
+  const scopeNow = effectiveScope(searchQuery, scope);
   // the page /url has open, if any: a walk typed here starts from it
   const openHref = location.pathname.replace(/\/+$/, '').endsWith(URL_ROUTE) ? new URLSearchParams(location.search).get('open') : null;
   const urlQuery = isPlaceQuery(searchQuery) || isWalkQuery(searchQuery);
   const graphMatches = useMemo<SearchFieldResult[]>(
     () => querySearchGraph(searchQuery, {
+      scope,
       openHref,
       recents,
       handles: directoryUsers.map((user) => ({ username: user.username, profileImg: user.profileImg })),
-    }),
-    [directoryUsers, searchQuery, recents, openHref],
+      // signed in, the identity's own branches are places too (each lands on its branch pane, branchKept.ts)
+      entries: sessionCtx?.authenticated ? PERSONAL_ENTRIES : undefined,
+    }, scopeNow === 'users' ? SEARCH_USERS_MAX : SEARCH_GRAPH_MAX),
+    [directoryUsers, searchQuery, recents, openHref, scope, scopeNow, sessionCtx?.authenticated],
   );
-  const treeMatches = useMemo<SearchFieldResult[]>(
-    () => (treeSearch?.matches ?? []).map((hit) => ({
-      id: hit.id,
-      label: hit.label,
-      route: hit.to,
-    })),
-    [treeSearch?.matches],
-  );
-  // a URL or a walk is never a filter over the Keys tree: it gets its own (url) results, signed in or not
-  const treeMode = Boolean(treeSearch && sessionCtx?.authenticated) && !urlQuery;
-  const searchMatches = treeMode ? treeMatches : graphMatches;
+  // One list, in the dropdown, signed in or not. The search no longer opens the QR card to filter the old Keys tree
+  // there: the tree lives in the rail and its branches now, so that card opened with nothing in it.
+  const searchMatches = graphMatches;
 
-  const setQuery = (value: string) => {
-    setSearchQuery(value);
-    const forTree = !(isPlaceQuery(value) || isWalkQuery(value));
-    treeSearch?.setQuery(forTree ? value : '');
-    if (treeMode && forTree && value.trim()) treeSearch?.requestOpen();
-  };
+  const setQuery = (value: string) => setSearchQuery(value);
 
   const visitResult = (result: SearchFieldResult) => {
     if (treeSearch) {
@@ -487,23 +480,26 @@ const CleakerTopSearch: React.FC<{ cleakerEndpoint?: string; netgetMonadOrigin?:
       onQueryChange={setQuery}
       results={searchMatches}
       onSelectResult={visitResult}
-      onRemoveResult={treeMode ? undefined : (connectedMe ? removeRecent : undefined)}
-      placeholder="Search or https://…"
+      onRemoveResult={connectedMe ? removeRecent : undefined}
+      scopes={SEARCH_SCOPES}
+      scope={scopeNow}
+      onScopeChange={(id) => setScope(id as SearchScope)}
+      placeholder={scopeNow === 'users' ? 'Search users…' : 'Search or https://…'}
       ariaLabel="Search"
       emptyLabel={isWalkQuery(searchQuery) && !openHref ? 'Open a page (https://…) first, then walk from it' : undefined}
       onExpandedChange={(expanded) => {
         onExpandedChange?.(expanded);
-        if (expanded && treeMode) treeSearch?.requestOpen();
         if (!expanded) {
           setSearchQuery('');
+          setScope('top');
           treeSearch?.setQuery('');
         }
       }}
       collapsedSize={collapsedSize}
       defaultExpanded={defaultExpanded}
       fullWidth={fullWidth}
-      maxResults={8}
-      resultsMode={treeMode ? 'none' : 'dropdown'}
+      maxResults={scopeNow === 'users' ? SEARCH_USERS_MAX : SEARCH_GRAPH_MAX}
+      resultsMode="dropdown"
       data-gui-node-id={nodeId ?? 'GUI.window.layout.bars.top.search'}
     />
   );

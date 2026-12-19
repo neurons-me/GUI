@@ -31,11 +31,34 @@ export type SearchGraphHandles = {
   profileImg?: string | null;
 };
 
+/**
+ * What the search looks in, Instagram-style: `top` (everything, ranked), `users` (the namespace's directory: who has a
+ * claim here), `pages` (the GUI's own pages and tools). A query starting with `@` is a users query in any scope.
+ */
+export type SearchScope = 'top' | 'users' | 'pages';
+export const SEARCH_SCOPES: ReadonlyArray<{ id: SearchScope; label: string; icon: string }> = [
+  { id: 'top', label: 'Top', icon: 'search' },
+  { id: 'users', label: 'Users', icon: 'group' },
+  { id: 'pages', label: 'Pages', icon: 'space_dashboard' },
+];
+
+/** The scope a query actually searches: `@…` is always users; otherwise the chosen one. */
+export function effectiveScope(query: string, scope: SearchScope = 'top'): SearchScope {
+  return /^\s*@/.test(query) ? 'users' : scope;
+}
+
+/** Users scope: a cap that lists a namespace's directory, not the 8 of the ranked top. */
+export const SEARCH_USERS_MAX = 50;
+
 export type SearchGraphSources = {
+  /** Which kind of thing to look for (default `top`). */
+  scope?: SearchScope;
   /** The page /url has open, if any: a walk starts there. */
   openHref?: string | null;
   recents?: string[];
   handles?: SearchGraphHandles[];
+  /** The signed-in identity's own branches (Keys, Wallet, Profile…): places of its tree, listed with the pages. */
+  entries?: ReadonlyArray<{ id: string; label: string; to: string; icon?: string }>;
   document?: GuiDocument;
 };
 
@@ -229,7 +252,17 @@ export function querySearchGraph(
   max = SEARCH_GRAPH_MAX,
 ): SearchGraphItem[] {
   const recents = recentItems(sources.recents ?? []);
+  const scope = effectiveScope(query, sources.scope);
+  if (scope === 'users') return userItems(query, recents, sources.handles ?? [], max);
   const q = query.trim().toLowerCase();
+  const mine = entryItems(sources.entries ?? []);
+  // a branch of mine and the document's page for the same route are one place: the branch is kept
+  const mineRoutes = new Set(mine.map((item) => item.route));
+  const docs = documentSearchItems(sources.document).filter((item) => !mineRoutes.has(item.route));
+  if (scope === 'pages') {
+    const pages = [...mine, ...TOOL_ITEMS, ...docs];
+    return (q ? pages.filter((item) => matches(item, q)).sort((a, b) => score(a, q) - score(b, q)) : pages).slice(0, max);
+  }
   if (!q) return recents.slice(0, max);
   const direct = urlQueryItems(query, sources.openHref);
   if (direct.length || isPlaceQuery(query) || isWalkQuery(query)) return direct; // a place or a walk is not a word to match
@@ -242,8 +275,9 @@ export function querySearchGraph(
   );
   const hits = [
     ...recents,
+    ...mine,
     ...TOOL_ITEMS,
-    ...documentSearchItems(sources.document),
+    ...docs,
     ...handleItems(sources.handles ?? [], skipHandles),
   ].filter((item) => matches(item, q));
 
@@ -260,4 +294,34 @@ export function querySearchGraph(
     });
 
   return ranked.slice(0, max);
+}
+
+/**
+ * The users scope: the namespace's directory (who has a claim here), recents first. With nothing typed (or only `@`)
+ * it is the whole directory in its own order; typed, a case-insensitive match on the handle, starts-with first.
+ */
+function userItems(query: string, recents: SearchGraphItem[], handles: SearchGraphHandles[], max: number): SearchGraphItem[] {
+  const q = query.trim().replace(/^@+/, '').toLowerCase();
+  const directory = handleItems(handles, new Set());
+  const known = new Set(directory.map((item) => (item.handle || '').toLowerCase()));
+  // a recent is listed here only while it is still in the directory (users, not every handle ever typed)
+  const rows = [...recents.filter((item) => known.has((item.handle || '').toLowerCase())), ...directory];
+  const seen = new Set<string>();
+  const unique = rows.filter((item) => {
+    const key = (item.handle || '').toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (!q) return unique.slice(0, max);
+  return unique
+    .map((item, index) => ({ item, index, h: (item.handle || '').toLowerCase() }))
+    .filter((row) => row.h.includes(q))
+    .sort((a, b) => Number(!a.h.startsWith(q)) - Number(!b.h.startsWith(q)) || a.index - b.index)
+    .map((row) => row.item)
+    .slice(0, max);
+}
+
+function entryItems(entries: NonNullable<SearchGraphSources['entries']>): SearchGraphItem[] {
+  return entries.map((e) => ({ id: `entry:${e.id}`, label: e.label, path: e.id, kind: 'page' as const, icon: e.icon || 'chevron_right', route: e.to }));
 }

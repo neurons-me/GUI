@@ -40,6 +40,9 @@ export default function SearchField({
   fullWidth = false,
   maxResults = 6,
   resultsMode = 'dropdown',
+  scopes,
+  scope,
+  onScopeChange,
   className,
   sx,
   'data-gui-node-id': dataGuiNodeId = 'SearchField',
@@ -62,8 +65,11 @@ export default function SearchField({
   };
 
   const visibleResults = results.slice(0, maxResults);
+  const hasScopes = Boolean(scopes && scopes.length && onScopeChange);
   const resultsOpen = focused && (query.trim().length > 0 || results.length > 0);
-  const showDropdown = resultsMode === 'dropdown' && resultsOpen;
+  // the quick filters open with the field (they are the first thing to pick); the list follows the results
+  const showList = resultsMode === 'dropdown' && resultsOpen;
+  const showDropdown = showList || (focused && hasScopes);
 
   React.useEffect(() => {
     setActiveIndex(0);
@@ -243,7 +249,26 @@ export default function SearchField({
                 overflow: 'hidden',
               }}
             >
-              {visibleResults.length > 0 ? (
+              {hasScopes ? (
+                <Box role="tablist" aria-label="Search in" data-gui-node-id={`${dataGuiNodeId}.scopes`}
+                  sx={{ display: 'flex', gap: 0.5, px: 1, py: 0.75, borderBottom: showList ? '1px solid' : 'none', borderColor: 'divider', overflowX: 'auto' }}>
+                  {scopes!.map((s) => {
+                    const on = s.id === (scope ?? scopes![0].id);
+                    return (
+                      <Box key={s.id} component="button" type="button" role="tab" aria-selected={on} data-search-scope={s.id}
+                        onMouseDown={(e: React.MouseEvent) => { e.preventDefault(); onScopeChange!(s.id); inputRef.current?.focus(); }}
+                        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, px: 1.1, py: 0.35, borderRadius: '999px', cursor: 'pointer', flexShrink: 0,
+                          font: 'inherit', fontSize: '0.75rem', border: '1px solid', borderColor: on ? 'primary.main' : 'divider',
+                          bgcolor: on ? 'action.selected' : 'transparent', color: on ? 'primary.main' : 'text.secondary', '&:hover': { color: 'text.primary' } }}>
+                        {s.icon ? <Icon name={s.icon} fontSize="0.9rem" style={{ opacity: 0.8 }} /> : null}
+                        {s.label}
+                      </Box>
+                    );
+                  })}
+                </Box>
+              ) : null}
+              {!showList ? null : visibleResults.length > 0 ? (
+                <Box sx={{ maxHeight: 'min(360px, 60vh)', overflowY: 'auto' }}>{
                 visibleResults.map((result, index) => (
                   <Box
                     key={result.id}
@@ -302,7 +327,7 @@ export default function SearchField({
                       </Tooltip>
                     ) : null}
                   </Box>
-                ))
+                ))}</Box>
               ) : (
                 <Typography variant="body2" sx={{ px: 1.5, py: 1, color: 'text.secondary' }}>
                   {emptyLabel ?? `No match for "${query.trim()}"`}
