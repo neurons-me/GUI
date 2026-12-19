@@ -7,8 +7,10 @@
 //                    generic in form, specific in content: the adapter declares what it accepts at each level
 //                    (`accepts`: a secret, the next one, a name, an address), and the form is that child's own.
 //   the children     the same nodes everywhere: cards, grouped when the nodes carry a group (a derived view). Choosing
-//                    one walks the path (wallet → wallet.accounts → wallet.accounts.main); its siblings step back by
-//                    stages chosen from the pane's room (siblingStage.ts: dimmed / compact rows / icon chips).
+//                    one walks the path (wallet → wallet.accounts → wallet.accounts.main) and folds the level to its
+//                    path: only the chosen node(s) stay, the siblings wait behind the level's ▾ -- the Address's rule
+//                    (its parts, a ▾ per level). Opened on the ▾ they step back by stages chosen from the pane's room
+//                    (siblingStage.ts: dimmed / compact rows / icon chips) until the next choice folds them again.
 //                    A chosen branch unfolds its children under it on the accent line; a chosen leaf opens its content
 //                    in place; rows (data, not places) are listed.
 //   leaf-only        rail collapsed: only what the walk reached.
@@ -21,7 +23,7 @@ import LevelMenu, { addAnchor, moreAnchor } from './LevelMenu';
 import { branchAccent, NodeCard, NodeChip, NodeLeaf, NodeRow, NodeRows, StatusDot, nodeIcon } from './BranchNode';
 import type { SiblingStage } from './siblingStage';
 import { useSiblingStage } from './useSiblingStage';
-import { CHILD_KIND_LABEL, addTarget, branchExpression, groupNodes, normalizeWalks, resolveWalk, toggleWalk, type ChildKind, type NodeKind } from './branchPath';
+import { CHILD_KIND_LABEL, addTarget, foldLevel, branchExpression, groupNodes, normalizeWalks, resolveWalk, toggleWalk, type ChildKind, type NodeKind } from './branchPath';
 
 export interface LevelNode {
   id: string;
@@ -158,6 +160,11 @@ function Level({ adapter, at, walks, onToggle, stage }: { adapter: BranchAdapter
   const opened = kids.filter((k) => openIds.has(k.id));
   const nodeId = (k: LevelNode) => adapter.nodeIdPrefix + '.' + [...at, k.id].join('.');
   const choose = (k: LevelNode) => onToggle([...at, k.id]);
+  const [revealedFor, setRevealedFor] = React.useState<string | null>(null);
+  const fold = foldLevel(kids.map((k) => k.id), openIds, revealedFor);
+  // any change of choice (here, from the address, or back) folds the level again: a reveal is for the choice it was
+  // pressed on, never one the walk comes back to later
+  React.useEffect(() => { if (revealedFor !== null && revealedFor !== fold.choiceKey) setRevealedFor(null); }, [fold.choiceKey, revealedFor]);
 
   if (!kids.length) {
     return <Box data-level-empty={branchExpression({ id: adapter.branch, path: at })}>{adapter.empty?.(at) ?? (
@@ -166,7 +173,7 @@ function Level({ adapter, at, walks, onToggle, stage }: { adapter: BranchAdapter
   }
   if (kids.every((k) => k.kind === 'row')) return <NodeRows nodes={kids} />;
 
-  const openBlock = (sel: LevelNode) => (sel.kind === 'leaf' ? (
+  const openBlock = (sel: LevelNode, titled = true) => (sel.kind === 'leaf' ? (
     <NodeLeaf key={'open:' + sel.id} id={sel.id} sx={{ gridColumn: '1 / -1' }}>{adapter.leaf?.([...at, sel.id], () => onToggle([...at, sel.id])) ?? null}</NodeLeaf>
   ) : (
     // an open branch's children hang under its coloured title, indented — no line of their own: the branch's one line is
@@ -174,14 +181,43 @@ function Level({ adapter, at, walks, onToggle, stage }: { adapter: BranchAdapter
     <Box key={'open:' + sel.id} data-level-open={sel.id} sx={{ gridColumn: '1 / -1', position: 'relative', ml: 1.5, pt: 0.5,
       animation: 'levelIn 180ms ease-out', '@keyframes levelIn': { from: { opacity: 0, transform: 'translateY(-4px)' }, to: { opacity: 1, transform: 'none' } },
       '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }}>
-      <Typography variant="caption" sx={(t) => ({ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.75, color: branchAccent(t, 1), fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', fontSize: '0.66rem' })}>
-        {sel.label}
-      </Typography>
+      {titled ? (
+        <Typography variant="caption" sx={(t) => ({ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.75, color: branchAccent(t, 1), fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', fontSize: '0.66rem' })}>
+          {sel.label}
+        </Typography>
+      ) : null}
       <Level adapter={adapter} at={[...at, sel.id]} walks={walks.filter((w) => w[depth] === sel.id)} onToggle={onToggle} stage={stage} />
     </Box>
   ));
-  const openBranches = opened.filter((k) => k.kind === 'branch').map(openBlock);
+  const openBranches = opened.filter((k) => k.kind === 'branch').map((k) => openBlock(k));
   const anyOpen = opened.length > 0;
+  const expr = branchExpression({ id: adapter.branch, path: at });
+
+  if (fold.folded) {
+    // chosen: only the path stays -- the chosen node(s) and what they open -- the way the Address keeps only its parts.
+    // The siblings wait behind this level's ▾ (the Address's own ▾: the same level, the same list).
+    const others = fold.others;
+    return (
+      <Box data-level={depth} data-level-siblings="folded" sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+        <Box data-level-path={expr} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
+          {opened.map((k) => (
+            <NodeChip key={k.id} nodeId={nodeId(k)} selected icon={k.icon} label={k.label} on={k.on} title={'Close ' + branchExpression({ id: adapter.branch, path: [...at, k.id] })} onClick={() => choose(k)} />
+          ))}
+          {others > 0 ? (
+            <Box component="button" type="button" data-level-reveal={expr} aria-expanded={false} aria-label={'The others in ' + expr + ' (' + others + ')'} title={'The others in ' + expr}
+              onClick={() => setRevealedFor(fold.choiceKey)}
+              sx={(t) => ({ display: 'inline-flex', alignItems: 'center', gap: 0.25, px: 0.6, py: 0.4, borderRadius: 99, border: '1px solid ' + t.palette.divider, bgcolor: 'transparent',
+                color: t.palette.text.secondary, font: 'inherit', fontSize: '0.7rem', cursor: 'pointer', '&:hover': { color: t.palette.text.primary, borderColor: branchAccent(t, 0.6) } })}>
+              <Icon name="expand_more" fontSize="0.95rem" />{others}
+            </Box>
+          ) : null}
+        </Box>
+        {/* one chosen: the chip above is its name, no second title; several: each block keeps its own, or what opened
+            under Bitcoin would read as Ethereum's */}
+        {opened.map((k) => openBlock(k, opened.length > 1))}
+      </Box>
+    );
+  }
 
   if (anyOpen && stage === 2) {
     // very tight: every sibling an icon (its name in the tooltip), then what is open
@@ -193,7 +229,7 @@ function Level({ adapter, at, walks, onToggle, stage }: { adapter: BranchAdapter
               title={k.label + (k.status ? ' · ' + k.status : '')} onClick={() => choose(k)} />
           ))}
         </Box>
-        {opened.map(openBlock)}
+        {opened.map((k) => openBlock(k))}
       </Box>
     );
   }

@@ -10,7 +10,7 @@ import { trunkRoutes } from '../src/gui/Layout/BranchPanes/trunk';
 import { DEFAULT_STAGE_THRESHOLDS, nextSiblingStage } from '../src/gui/Layout/BranchPanes/siblingStage';
 import { SERVICE_DEFINITIONS } from '../src/gui/All.This/Cleaker/Keys/serviceKeyVault';
 import { DEMO_ACCOUNT, MINE, WATCHING, addNetwork, balanceKey, formatWei, isEvmAddress, rpcLabel, thisWalletTree } from '../src/gui/All.This/Cleaker/Wallet/thisWalletTree';
-import { addTarget, childId, groupNodes, resolveWalk, type LevelNodeBase } from '../src/gui/Layout/BranchPanes/branchPath';
+import { addTarget, childId, foldLevel, groupNodes, resolveWalk, type LevelNodeBase } from '../src/gui/Layout/BranchPanes/branchPath';
 import { branchPageHref, readStored, writeStored } from '../src/gui/Layout/BranchPanes/branchKept';
 import { compactExpression, compactWalks, focusBranchNode, focusWalk, isOpenNode, normalizeWalks, toggleBranchNode, toggleWalk, walksOf } from '../src/gui/Layout/BranchPanes/branchPath';
 
@@ -276,3 +276,15 @@ eq(focusBranchNode([{ id: 'keys', path: ['twitch'] }, { id: 'wallet', path: [] }
   eq(readStored('gui.branches:/old', () => []).view.open.map((b) => b.id + ':' + b.path.join('.')), ['wallet:ethereum'], 'the older top-level form still reads');
 }
 console.log('branchPanes: ' + n + ' checks passed');
+
+// v9: a chosen level folds to its path (the Address's rule); its ▾ brings the siblings back until the next choice
+{
+  const ids = ['balances', 'accounts', 'cards', 'requests'];
+  eq(foldLevel(ids, new Set(), null), { folded: false, others: 0, choiceKey: '' }, 'nothing chosen: every child shows');
+  eq(foldLevel(ids, new Set(['accounts']), null), { folded: true, others: 3, choiceKey: 'accounts' }, 'one chosen: only it stays, 3 behind the ▾');
+  eq(foldLevel(ids, new Set(['cards', 'accounts']), null).others, 2, 'two chosen (a free walk): both stay, 2 behind the ▾');
+  eq(foldLevel(ids, new Set(['accounts']), 'accounts').folded, false, 'the ▾ pressed for this choice: the siblings are back');
+  eq(foldLevel(ids, new Set(['cards']), 'accounts').folded, true, 'another choice folds the level again');
+  eq(foldLevel(['only'], new Set(['only']), null), { folded: true, others: 0, choiceKey: 'only' }, 'an only child: folded, no ▾ (nothing beside it)');
+}
+console.log('branchPanes v9 fold: ok');

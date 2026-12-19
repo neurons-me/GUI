@@ -291,3 +291,15 @@ export function childId(label: string, taken: readonly string[]): string {
  *    address  an address to watch                     (wallet.ethereum.<network>: a watched address) */
 export type ChildKind = 'secret' | 'next' | 'name' | 'address';
 export const CHILD_KIND_LABEL: Readonly<Record<ChildKind, string>> = { secret: 'a secret', next: 'the next one', name: 'a name', address: 'an address' };
+
+/**
+ * How a level draws once something in it is chosen (the Address's rule: the path, a ▾ per level). `folded`: only the
+ * chosen node(s), `others` siblings behind the ▾. Revealed (the ▾ pressed for THIS choice): every sibling, until the
+ * choice changes. Nothing chosen: every child, nothing to fold.
+ */
+export function foldLevel(kidIds: readonly string[], openIds: ReadonlySet<string>, revealedFor: string | null): { folded: boolean; others: number; choiceKey: string } {
+  const chosen = kidIds.filter((id) => openIds.has(id));
+  const choiceKey = [...chosen].sort().join(',');
+  if (!chosen.length) return { folded: false, others: 0, choiceKey };
+  return { folded: revealedFor !== choiceKey, others: kidIds.length - chosen.length, choiceKey };
+}
