@@ -155,15 +155,12 @@ assert.deepEqual(focusAreaPadding({ top: 76, right: 76, bottom: 76, left: 76 }).
   const sib = [{ text: 'Keys', href: '/keychain', route: '/keychain', current: false, icon: 'key' }, { text: 'Wallet', href: '/wallet', route: '/wallet', current: true, icon: 'wallet' }];
   const went: string[] = [];
   const root = rootLevelItems({ siblings: sib, up: '/x', idOf: (s) => s.text.toLowerCase(), iconOf: (s) => String(s.icon), go: (h) => went.push(h) }, { search: () => went.push('search'), settings: () => went.push('settings') });
-  assert.deepEqual(root.map((i) => i.id), ['search', 'settings', 'back', 'keys', 'wallet'], 'the QR tools first (positions 1 and 2), then the level');
-  assert.equal(root[2].bare, true);
-  root[2].onSelect(); root[4].onSelect(); root[1].onSelect();
-  assert.deepEqual(went, ['/x', '/wallet', 'settings']);
+  assert.deepEqual(root.map((i) => i.id), ['search', 'settings', 'keys', 'wallet'], 'the QR tools first (positions 1 and 2), then the level; no back arrow (the path is the way up)');
+  root[3].onSelect(); root[1].onSelect();
+  assert.deepEqual(went, ['/wallet', 'settings']);
   assert.deepEqual(QR_TOOLS.map((t) => t.label), ['Search', 'Settings'], 'one accessible name per tool in every state (the shortcut is not part of it)');
-  const gui = guiLevelItems({ siblings: sib, idOf: (s) => s.text, iconOf: () => 'i', go: () => {} }, () => went.push('climb'));
-  assert.deepEqual(gui.map((i) => i.component), ['action', 'settings', 'settings']);
-  gui[0].onSelect();
-  assert.equal(went.pop(), 'climb');
+  const gui = guiLevelItems({ siblings: sib, idOf: (s) => s.text, iconOf: () => 'i', go: () => {} });
+  assert.deepEqual(gui.map((i) => i.component), ['settings', 'settings'], 'the .GUI level: its nodes only, no back arrow');
 }
 
 // GRO-43 (t181u): signed in on the namespace's own page the tree opens (railview, its entries displayed); the identity's

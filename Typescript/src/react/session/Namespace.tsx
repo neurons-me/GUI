@@ -61,6 +61,7 @@ import { type PendingLocalRegistration } from '@/gui/All.This/Cleaker/Keys/Keys'
 import KeysBranch from '@/gui/All.This/Cleaker/Keys/KeysBranch';
 import { legacyKeysFragment, normalizeKeysPath } from '@/gui/All.This/Cleaker/Keys/keysPath';
 import WalletBranch from '@/gui/All.This/Cleaker/Wallet/WalletBranch';
+import MeBranch from '@/gui/Layout/BranchPanes/MeBranch';
 import BranchPanes, { FocusWideContext, RailBranchContext, RailCollapsedContext, type BranchPane, type RailBranchHost } from '@/gui/Layout/BranchPanes/BranchPanes';
 import { AddressBranchesContext, setBranchHover, useBranchHover, type AddressBranchesHost } from '@/gui/Layout/BranchPanes/branchHover';
 import { branchExpression, pathOf, walksOf } from '@/gui/Layout/BranchPanes/branchPath';
@@ -827,6 +828,12 @@ const CleakerKeysView: React.FC<DocumentPageProps> = ({ cleakerEndpoint, 'data-g
   const contentOf = (id: string): React.ReactNode => {
     if (id === 'keys') return keysPane;
     if (id === 'wallet') return <WalletBranch path={pathOf(branches, 'wallet')} onPath={(p) => tree.setPath('wallet', p)} walks={walksOf(branches.find((b) => b.id === 'wallet'))} onToggle={(node) => tree.toggleNode('wallet', node)} leafOnly={railCollapsed} />;
+    // Profile and Contacts are .me paths (Declarative-Branches.md §8): the tree is what the namespace holds there, a
+    // save is a signed me.<path>(value). A session without a confirmed read keeps the read-only profile line.
+    if ((id === 'profile' || id === 'contacts') && ctx?.session && typeof ctx.session.readConfirmed === 'function') {
+      return <MeBranch kind={id} session={ctx.session} namespace={String(ctx.session.semanticNamespace || '')} path={pathOf(branches, id)} onPath={(p) => tree.setPath(id, p)}
+        walks={walksOf(branches.find((b) => b.id === id))} onToggle={(node) => tree.toggleNode(id, node)} leafOnly={railCollapsed} />;
+    }
     if (id === 'profile' && ctx?.session && ownUsername) return <LiveOwnProfile session={ctx.session} username={ownUsername} />;
     if (id === 'chains' && cleakerEndpoint) return <CleakerChainsView cleakerEndpoint={cleakerEndpoint} data-gui-node-id={nodeId + '.chains'} />;
     return <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>Nothing under {id} yet.</Typography>;
@@ -2603,7 +2610,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // The open Settings level of the tree (GRO-38): the capsule beside the QR lists its nodes, ← first (nearest the QR).
   // GRO-39: its siblings are the table's (levelSiblings at /.gui/<node>), the same set GUI.Address's ▾ lists for that part.
   const guiLevel = guiPath ? (levelSiblings(shellRoutes, guiPath) ?? []) : [];
-  const guiCapsule: QrCapsuleItem[] = guiLevelItems({ siblings: guiLevel, idOf: siblingId, iconOf: siblingIcon, go: shellNavigate }, climbGuiTree);
+  const guiCapsule: QrCapsuleItem[] = guiLevelItems({ siblings: guiLevel, idOf: siblingId, iconOf: siblingIcon, go: shellNavigate });
   // GUI.Address on the tree path (`ns / .gui / themes ▾`): every part but the last climbs up (the root leaves Settings for
   // the namespace's own page, .gui leads to its first node), the last part's ▾ is the level beside it.
   const guiAddress = positionUnfolded ? (
@@ -2724,8 +2731,6 @@ const GUI: React.FC<NamespaceProps> = (props) => {
                   <CleakerTopSearch cleakerEndpoint={props.cleakerEndpoint} netgetMonadOrigin={props.netgetMonadOrigin} defaultExpanded fullWidth nodeId="GUI.window.layout.bars.left.search" />
                 </Box>
               ) } },
-              // a child of the identity root (Keys, Wallet, Profile, Contacts): ← climbs back to the root, as in the capsule
-              ...(qrLevel.up ? [{ type: 'action', props: { label: 'Back', icon: 'arrow_back', dense: true, onClick: () => shellNavigate(qrLevel.up!), 'data-gui-node-id': 'GUI.window.layout.bars.left.back', 'data-gui-component': 'action' } } as LeftBarElement] : []),
               // GRO-39: the same level the docked QR carries (levelSiblings, the active part's ▾), never a second list
               // on the namespace's own landing its children (Keys, Wallet…) are drawn in the centre in the other stages;
               // expanded shows every menu, so the bar lists them too

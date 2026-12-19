@@ -98,19 +98,18 @@ export function qrToolItems(on: Record<QrToolId, () => void>): QrCapsuleItem[] {
   return QR_TOOLS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, component: t.component, shortcut: t.shortcut, onSelect: on[t.id] } as QrCapsuleItem));
 }
 
-/** The root level's entries (signed in): 🔍 · ⚙ · ← · the active level's siblings. */
-export function rootLevelItems({ siblings, up, idOf, iconOf, go }: LevelItemsInput, tools: Record<QrToolId, () => void> | null): QrCapsuleItem[] {
+/** The root level's entries (signed in): 🔍 · ⚙ · the active level's siblings. No ← : the path above (the address, the
+ *  QR) is the way up, so a back arrow in the icons only repeats it. */
+export function rootLevelItems({ siblings, idOf, iconOf, go }: LevelItemsInput, tools: Record<QrToolId, () => void> | null): QrCapsuleItem[] {
   return [
     ...(tools ? qrToolItems(tools) : []),
-    ...(up ? [{ id: 'back', label: 'Back', icon: 'arrow_back', component: 'action', bare: true, onSelect: () => go(up) } as QrCapsuleItem] : []),
     ...siblings.map((s): QrCapsuleItem => ({ id: idOf(s), label: s.text, icon: iconOf(s), component: 'link', active: s.current, href: s.href, onSelect: () => go(s.href) })),
   ];
 }
 
-/** The .GUI level's entries: ← (climbs to the QR) · its nodes. */
-export function guiLevelItems({ siblings, idOf, iconOf, go }: Omit<LevelItemsInput, 'up'>, onClimb: () => void): QrCapsuleItem[] {
+/** The .GUI level's entries: its nodes. Climbing back to the QR is the path's root (the QR / `/`), not an arrow. */
+export function guiLevelItems({ siblings, idOf, iconOf, go }: Omit<LevelItemsInput, 'up'>): QrCapsuleItem[] {
   return [
-    { id: 'back', label: 'Back', icon: 'arrow_back', component: 'action', bare: true, onSelect: onClimb } as QrCapsuleItem,
     ...siblings.map((s): QrCapsuleItem => ({ id: idOf(s), label: s.text, icon: iconOf(s), component: 'settings', active: s.current, href: s.href, onSelect: () => go(s.href) })),
   ];
 }

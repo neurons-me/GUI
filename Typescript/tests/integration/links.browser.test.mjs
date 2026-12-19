@@ -376,7 +376,7 @@ async function main() {
           upTitle: back ? back.getAttribute('title') : null,
           upLabel: back ? back.getAttribute('aria-label') : null,
           items: items.map((b) => b.getAttribute('data-qr-capsule-item')),
-          backNearest: !!back && !!qrR && items.every((b) => dist(back) <= dist(b)),
+          firstNearest: items.length > 0 && !!qrR && items.every((b) => dist(items[0]) <= dist(b)),
           unnamed: items.filter((b) => !/^GUI\.window\.layout\.marks\.identity\.capsule\.gui\./.test(b.getAttribute('data-gui-node-id') || '')).length,
           node: document.querySelector('[data-namespace-unfolded]')?.getAttribute('data-gui-tree-node'),
           address: (document.querySelector('[data-qr-capsule-address]')?.textContent || '').replace(/\s+/g, ''),
@@ -386,12 +386,12 @@ async function main() {
         };
       });
       const settingsOpen = await unfoldedView();
-      check('6.3a Settings docks the ONE QR to its corner and unfolds the .GUI level from it: ← beside the QR, Position and Themes, no top bar, no second QR, no card, no navigation',
-        settingsOpen.stay === 42 && settingsOpen.path === atLanding.path && settingsOpen.topBar === 0 && settingsOpen.qrs === 1 && settingsOpen.dockedQr && settingsOpen.back
-          && JSON.stringify(settingsOpen.items) === JSON.stringify(['back', 'position', 'themes']) && settingsOpen.backNearest && settingsOpen.unnamed === 0
+      check('6.3a Settings docks the ONE QR to its corner and unfolds the .GUI level from it: Position and Themes beside the QR (no ← : the QR is the way up), no top bar, no second QR, no card, no navigation',
+        settingsOpen.stay === 42 && settingsOpen.path === atLanding.path && settingsOpen.topBar === 0 && settingsOpen.qrs === 1 && settingsOpen.dockedQr && !settingsOpen.back
+          && JSON.stringify(settingsOpen.items) === JSON.stringify(['position', 'themes']) && settingsOpen.firstNearest && settingsOpen.unnamed === 0
           && settingsOpen.node === 'position' && /\.gui\/position$/.test(settingsOpen.address) && settingsOpen.panels === 0 && settingsOpen.ownBack === 0 && settingsOpen.settings === 0,
         JSON.stringify(settingsOpen));
-      check('6.3a the way back up is the arrow alone: no word, no tooltip (aria-label only)', settingsOpen.upText === '' && !settingsOpen.upTitle && settingsOpen.upLabel === 'Back', JSON.stringify({ upText: settingsOpen.upText, upTitle: settingsOpen.upTitle, upLabel: settingsOpen.upLabel }));
+      check('6.3a no back arrow in the icons: the way up is the path (the address root, the QR)', !settingsOpen.back && settingsOpen.upLabel === null, JSON.stringify({ back: settingsOpen.back }));
       await page.click('[data-qr-capsule-item="themes"]');
       const themesIn = await until(page, () => document.querySelector('[data-namespace-unfolded]')?.getAttribute('data-gui-tree-node') === 'themes' && !!document.querySelector('[data-cleaker-unfolded] [data-theme-settings]') && !document.querySelector('[data-cleaker-unfolded] [data-corner-choice]'), null, 3000);
       // a press inside the node's own view never folds the tree
@@ -400,10 +400,6 @@ async function main() {
       const stillThemes = await page.evaluate(() => document.querySelector('[data-namespace-unfolded]')?.getAttribute('data-gui-tree-node') === 'themes' && document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule-level') === 'gui'
         && document.querySelector('[data-qr-capsule-item="themes"]')?.getAttribute('aria-current') === 'page');
       check('6.3a the capsule walks the level: Themes opens .themes alone (active in the capsule), and a press inside the view keeps the tree open', themesIn && stillThemes, 'in=' + themesIn + ' stays=' + stillThemes);
-      await page.hover('[data-qr-capsule-item="back"]');
-      await page.waitForTimeout(700);
-      const hoverTip = await page.evaluate(() => [...document.querySelectorAll('[role="tooltip"]')].map((e) => e.textContent).filter((t) => /back/i.test(t || '')).length);
-      check('6.3a pointing at the arrow shows no "Back" tooltip', hoverTip === 0, 'tooltips=' + hoverTip);
       const atRoot = () => page.evaluate(() => ({
         stay: window.__stayInSpa,
         path: window.location.pathname,
@@ -415,12 +411,12 @@ async function main() {
         cardQr: [...document.querySelectorAll('[data-qr-value]')].filter((el) => getComputedStyle(el).visibility !== 'hidden' && el.getBoundingClientRect().width > 1).length,
       }));
       const rootOk = (r) => r.stay === 42 && r.path === atLanding.path && r.unfolded === 0 && r.topBar === 0 && r.panels === 0 && r.capsule === 0 && r.settings === 1 && r.cardQr >= 1;
-      // ← climbs back to the root: the bare landing, the QR alone and centred again
-      await page.click('[data-qr-capsule-item="back"]');
+      // the address root climbs back to the root: the bare landing, the QR alone and centred again
+      await page.click('[data-gui-tree-path] [data-address-part="root"]');
       await until(page, () => !document.querySelector('[data-namespace-unfolded]'), null, 4000);
       await page.waitForTimeout(400);
       const afterBack = await atRoot();
-      check('6.3a ← returns to the bare landing root: the QR.me centred again, no capsule, no top bar, no card, no navigation, no reload', rootOk(afterBack), JSON.stringify(afterBack));
+      check('6.3a the address root returns to the bare landing root: the QR.me centred again, no capsule, no top bar, no card, no navigation, no reload', rootOk(afterBack), JSON.stringify(afterBack));
       // and Escape does the same
       await page.click('button[aria-label="Settings"]');
       await until(page, () => !!document.querySelector('[data-namespace-unfolded]'), null, 4000);
@@ -1278,7 +1274,7 @@ async function main() {
           addrSide: addr && addr.getAttribute('data-qr-capsule-address'), addr: R(addr),
           addrText: ((addr && addr.textContent) || '').replace(/\s+/g, ''),
           items: items.map((b) => b.getAttribute('data-qr-capsule-item')),
-          backNearest: items.length > 0 && items[0].getAttribute('data-qr-capsule-item') === 'back' && items.every((b) => d(items[0]) <= d(b)),
+          firstNearest: items.length > 0 && items.every((b) => d(items[0]) <= d(b)),
           view: R(view),
           qrs: [...document.querySelectorAll('[data-qr-value]')].filter(visible).length,
           topBar: document.querySelectorAll('[data-namespace-topbar], [data-gui-node-id="GUI.window.layout.bars.top"]').length,
@@ -1293,7 +1289,7 @@ async function main() {
           && (top ? s.qr.top < s.vh / 2 : s.qr.bottom > s.vh / 2) && (left ? s.qr.left < s.vw / 2 : s.qr.right > s.vw / 2)
           && s.side === (top ? 'down' : 'up') && s.addrSide === (left ? 'right' : 'left')
           && (top ? s.track.top >= s.qr.bottom : s.track.bottom <= s.qr.top) && (left ? s.addr.left >= s.qr.right : s.addr.right <= s.qr.left)
-          && JSON.stringify(s.items) === JSON.stringify(['back', 'position', 'themes']) && s.backNearest
+          && JSON.stringify(s.items) === JSON.stringify(['position', 'themes']) && s.firstNearest
           && [s.qr, s.track, s.addr, s.view].every((r) => insideR(s, r))
           && !touchR(s.qr, s.track) && !touchR(s.qr, s.addr) && !touchR(s.track, s.addr)
           && !touchR(s.view, s.qr) && !touchR(s.view, s.track) && !touchR(s.view, s.addr);
@@ -1405,9 +1401,9 @@ async function main() {
         await until(page, () => document.querySelector('[data-namespace-unfolded]')?.getAttribute('data-gui-tree-node') === 'themes', null, 3000);
         await page.waitForTimeout(400);
       }
-      await page.locator('[data-qr-capsule-item="back"]').first().click().catch(() => {});
+      await page.locator('[data-gui-tree-path] [data-address-part="root"]').first().click().catch(() => {});
       const unfoldedOut = await until(page, () => !document.querySelector('[data-namespace-unfolded]') && document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule-level') === 'root' && document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') === 'open', null, 3000);
-      check('15.9 ← climbs one level: back to the root capsule (railview) beside the QR, the view folded', unfoldedIn && unfoldedOut, 'in: ' + unfoldedIn + ', out: ' + unfoldedOut);
+      check('15.9 the address root climbs one level: back to the root capsule (railview) beside the QR, the view folded', unfoldedIn && unfoldedOut, 'in: ' + unfoldedIn + ', out: ' + unfoldedOut);
       await page.keyboard.press('Escape');
       await until(page, () => document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule') === 'closed', null, 2000);
       await trigger.click().catch(() => {});
