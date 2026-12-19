@@ -7,7 +7,7 @@ import Box from '@/gui/Atoms/Box/Box';
 import Typography from '@/gui/Atoms/Typography/Typography';
 import Icon from '@/gui/Atoms/Icon/Icon';
 import NetgetTreeView, { type NetgetTreeViewProps } from './NetgetTreeView';
-import { NAMESPACE_SOURCE_TEXT, describeNetgetMachine, type NetgetNamespaceRow } from './netgetTreePresentation';
+import { NAMESPACE_SOURCE_TEXT, EVIDENCE_STATE_TEXT, SOURCE_READ_TEXT, describeNetgetMachine, type NetgetNamespaceRow, type NetgetSourceRead } from './netgetTreePresentation';
 
 export type NetgetMachineViewProps = {
   /** netget.main.server.name (`netget.site`); none when the machine has not set one */
@@ -19,12 +19,22 @@ export type NetgetMachineViewProps = {
   branchOf?: (namespace: string) => Omit<NetgetTreeViewProps, 'root' | 'mainServer'> | undefined;
   /** the namespace open first; default the installation's root */
   initial?: string;
+  /** the main server name could not be read: say "not known", never "no main server name set" */
+  mainServerUnknown?: boolean;
+  /** the list could not be read (why): said instead of "None yet." */
+  namespacesUnknown?: string;
+  /** how much of the machine the list covers, when it is not all of it (`only this gateway's own root`) */
+  coverage?: string;
+  /** the reads this view was built from (its provenance), shown under it */
+  sources?: readonly NetgetSourceRead[];
   'data-gui-node-id'?: string;
 };
 
 const mono = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' };
 
-export function NetgetMachineView({ mainServer, address, namespaces, branchOf, initial, 'data-gui-node-id': nodeId = 'GUI.window.layout.content.netget' }: NetgetMachineViewProps) {
+const toneColor = { ok: 'success.main', warn: 'warning.main', muted: 'text.secondary' } as const;
+
+export function NetgetMachineView({ mainServer, address, namespaces, branchOf, initial, mainServerUnknown, namespacesUnknown, coverage, sources, 'data-gui-node-id': nodeId = 'GUI.window.layout.content.netget' }: NetgetMachineViewProps) {
   const view = describeNetgetMachine({ mainServer, namespaces });
   const [open, setOpen] = React.useState<string | undefined>(initial ?? view.namespaces[0]?.name);
   const branch = open ? branchOf?.(open) : undefined;
@@ -36,14 +46,19 @@ export function NetgetMachineView({ mainServer, address, namespaces, branchOf, i
           {view.mainServer ?? address ?? 'this machine'}
         </Typography>
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          {view.mainServer ? 'main server' : 'no main server name set'}
+          {view.mainServer ? 'main server' : mainServerUnknown ? 'main server name not known' : 'no main server name set'}
         </Typography>
       </Box>
 
       <Typography variant="overline" sx={{ display: 'block', color: 'text.secondary', letterSpacing: '0.12em', mt: 2.5, mb: 0.5 }}>
         Namespaces it serves · {view.namespaces.length}
       </Typography>
-      {view.namespaces.length === 0 && <Typography variant="body2" sx={{ color: 'text.secondary' }}>None yet.</Typography>}
+      {coverage && <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', mb: 0.5 }} data-gui-node-id={nodeId + '.coverage'}>{coverage}</Typography>}
+      {view.namespaces.length === 0 && (
+        <Typography variant="body2" sx={{ color: 'text.secondary' }} data-gui-node-id={nodeId + '.namespaces.state'}>
+          {namespacesUnknown ? 'Not known: ' + namespacesUnknown : 'None.'}
+        </Typography>
+      )}
       <Box component="ul" role="list" sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {view.namespaces.map((n) => {
           const selected = n.name === open;
@@ -64,7 +79,10 @@ export function NetgetMachineView({ mainServer, address, namespaces, branchOf, i
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>{NAMESPACE_SOURCE_TEXT[n.source]}</Typography>
               <Box sx={{ flex: 1 }} />
               {n.monad && <Typography variant="caption" sx={{ ...mono, color: 'text.secondary' }}>monad {n.monad}</Typography>}
-              {n.live !== undefined && (
+              {n.states && n.states.map((st) => (
+                <Typography key={st} variant="caption" data-evidence-state={st} sx={{ color: toneColor[EVIDENCE_STATE_TEXT[st].tone] }}>{EVIDENCE_STATE_TEXT[st].text}</Typography>
+              ))}
+              {!n.states && n.live !== undefined && (
                 <Typography variant="caption" sx={{ color: n.live ? 'success.main' : 'warning.main' }}>{n.live ? 'answering' : 'not answering'}</Typography>
               )}
             </Box>
@@ -75,6 +93,25 @@ export function NetgetMachineView({ mainServer, address, namespaces, branchOf, i
       {open && (
         <Box sx={{ mt: 1, mx: -2, pb: 3 }}>
           <NetgetTreeView root={open} mainServer={view.mainServer} {...(branch ?? {})} embedded data-gui-node-id={nodeId + '.tree'} />
+        </Box>
+      )}
+
+      {sources && sources.length > 0 && (
+        <Box data-gui-node-id={nodeId + '.sources'} sx={{ mt: 2, pt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
+          <Typography variant="overline" sx={{ display: 'block', color: 'text.secondary', letterSpacing: '0.12em', mb: 0.5 }}>Read from</Typography>
+          {sources.map((s) => (
+            <Box key={s.source} data-source-read={s.readState} sx={{ display: 'flex', alignItems: 'baseline', gap: 1, py: 0.25, minWidth: 0 }}>
+              <Typography variant="caption" sx={{ ...mono, whiteSpace: 'nowrap' }}>{s.source}</Typography>
+              <Typography variant="caption" sx={{ color: s.readState === 'ok' ? 'success.main' : 'warning.main', whiteSpace: 'nowrap' }}>
+                {SOURCE_READ_TEXT[s.readState]}{s.status && s.readState !== 'ok' ? ' ' + s.status : ''}
+              </Typography>
+              {s.established && <Typography variant="caption" sx={{ color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.established}</Typography>}
+              <Box sx={{ flex: 1 }} />
+              <Typography variant="caption" sx={{ ...mono, color: 'text.secondary', whiteSpace: 'nowrap' }}>
+                {s.authority ? s.authority + ' · ' : ''}{new Date(s.observedAt).toLocaleTimeString()}
+              </Typography>
+            </Box>
+          ))}
         </Box>
       )}
     </Box>

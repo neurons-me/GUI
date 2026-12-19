@@ -144,6 +144,50 @@ export type NetgetNamespaceRow = {
   monad?: string;
   /** is that monad answering now; undefined when not known */
   live?: boolean;
+  /**
+   * What the evidence shows about it, several at once (declared AND registered AND running…). When given it replaces
+   * `live`: the caller says only what a read established, never what it inferred from an unrelated answer.
+   */
+  states?: readonly NetgetEvidenceState[];
+};
+
+/**
+ * The evidence about a namespace, a monad or a list. They coexist: a monad can be registered and not running; a read that
+ * failed says `unreachable`, never `empty`.
+ */
+export type NetgetEvidenceState = 'declared' | 'registered' | 'running' | 'answering' | 'unreachable' | 'unknown' | 'empty';
+
+export const EVIDENCE_STATE_TEXT: Record<NetgetEvidenceState, { text: string; tone: 'ok' | 'warn' | 'muted' }> = {
+  declared: { text: 'declared', tone: 'muted' },
+  registered: { text: 'registered', tone: 'muted' },
+  running: { text: 'running', tone: 'ok' },
+  answering: { text: 'answering', tone: 'ok' },
+  unreachable: { text: 'unreachable', tone: 'warn' },
+  unknown: { text: 'not known', tone: 'muted' },
+  empty: { text: 'empty', tone: 'muted' },
+};
+
+/** One read a view was built from: where it came from, how it went, when. Shown with the view (its provenance). */
+export type NetgetSourceRead = {
+  /** what was read (`GET /apps-tree`) */
+  source: string;
+  /** who answered it (`this gateway`), when known */
+  authority?: string;
+  readState: 'ok' | 'unreachable' | 'http-error' | 'not-json' | 'invalid';
+  /** the HTTP status, when there was one */
+  status?: number;
+  /** ISO time of the read */
+  observedAt: string;
+  /** what it established, in a few words */
+  established?: string;
+};
+
+export const SOURCE_READ_TEXT: Record<NetgetSourceRead['readState'], string> = {
+  ok: 'answered',
+  unreachable: 'no answer',
+  'http-error': 'refused',
+  'not-json': 'not data (HTML or text)',
+  invalid: 'unexpected shape',
 };
 
 export type NetgetMachineView = {

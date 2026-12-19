@@ -25,6 +25,8 @@ export type NetgetTreeViewProps = {
   embedded?: boolean;
   /** a read failed (netget answers 502 TREE_UNREADABLE): said, never drawn as an empty tree */
   error?: string | null;
+  /** the domains could not be read (why): each app's domains are "not known", never "none" */
+  domainsUnknown?: string | null;
   'data-gui-node-id'?: string;
 };
 
@@ -38,7 +40,7 @@ function SectionTitle({ children, count }: { children: React.ReactNode; count?: 
   );
 }
 
-export function NetgetTreeView({ root, mainServer, apps, notServed, domains, embedded = false, error, 'data-gui-node-id': nodeId = 'GUI.window.layout.content.netget.tree' }: NetgetTreeViewProps) {
+export function NetgetTreeView({ root, mainServer, apps, notServed, domains, embedded = false, error, domainsUnknown, 'data-gui-node-id': nodeId = 'GUI.window.layout.content.netget.tree' }: NetgetTreeViewProps) {
   const view = describeNetgetTree({ root, mainServer, apps, notServed, domains });
   const base = nodeId;
   const empty = (what: string) => <Typography variant="body2" sx={{ color: 'text.secondary' }}>{what}</Typography>;
@@ -67,7 +69,9 @@ export function NetgetTreeView({ root, mainServer, apps, notServed, domains, emb
           w.files.state === 'served' ? { text: 'served', ok: true } : { text: 'release not on this machine', ok: false })}
         {w.process && part(id + '.process', 'memory', 'process', w.process.entry)}
         {w.doorConflict && part(id + '.door', 'warning', 'door', 'this installation answers the name first', { text: 'conflict', ok: false })}
-        {w.domains.length === 0
+        {w.domains.length === 0 && domainsUnknown
+          ? part(id + '.domains', 'language', 'domains', <Box component="span" sx={{ color: 'text.secondary' }}>not known</Box>)
+          : w.domains.length === 0
           ? part(id + '.domains', 'language', 'domains', <Box component="span" sx={{ color: 'text.secondary' }}>none: {root}/apps/{w.name}</Box>)
           : w.domains.map((d, i) => (
             <React.Fragment key={d}>{part(id + '.domains.' + d, 'language', i === 0 ? 'domains' : '', d)}</React.Fragment>
@@ -103,6 +107,11 @@ export function NetgetTreeView({ root, mainServer, apps, notServed, domains, emb
           {view.webApps.length === 0 && empty('No web apps under ' + root + '.')}
           <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>{view.webApps.map(webApp)}</Box>
 
+          {domainsUnknown && (
+            <Typography variant="body2" sx={{ mt: 1.5, color: 'warning.main' }} data-gui-node-id={base + '.domains.state'}>
+              Domains not known: {domainsUnknown}
+            </Typography>
+          )}
           {view.otherDomains.length > 0 && (
             <>
               <SectionTitle count={view.otherDomains.length}>Domains to no web app</SectionTitle>
