@@ -107,9 +107,15 @@ export function rootLevelItems({ siblings, idOf, iconOf, go }: LevelItemsInput, 
   ];
 }
 
-/** The .GUI level's entries: its nodes. Climbing back to the QR is the path's root (the QR / `/`), not an arrow. */
-export function guiLevelItems({ siblings, idOf, iconOf, go }: Omit<LevelItemsInput, 'up'>): QrCapsuleItem[] {
+/**
+ * The .GUI level's entries: the open node itself (⚙, lit), then its nodes. ⚙ stays on the path like any open branch (Keys
+ * stays lit while its branch is open): the tree is followed, not replaced. Pressing it folds Settings back (`close`), as
+ * pressing an open branch closes it. No ← arrow: the path's root (the QR / `/`) climbs.
+ */
+export function guiLevelItems({ siblings, idOf, iconOf, go, close }: Omit<LevelItemsInput, 'up'> & { close?: () => void }): QrCapsuleItem[] {
+  const settings = QR_TOOLS.find((t) => t.id === 'settings')!;
   return [
+    ...(close ? [{ id: settings.id, label: settings.label, icon: settings.icon, component: settings.component, active: true, onSelect: close } as QrCapsuleItem] : []),
     ...siblings.map((s): QrCapsuleItem => ({ id: idOf(s), label: s.text, icon: iconOf(s), component: 'settings', active: s.current, href: s.href, onSelect: () => go(s.href) })),
   ];
 }

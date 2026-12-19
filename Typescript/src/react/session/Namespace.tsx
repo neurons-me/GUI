@@ -2125,6 +2125,13 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   const shellExpanded = shellView.expanded;
   const searchOpen = qrShell.search;
   const guiNode = qrShell.node as GuiSettingsNode | null;
+  // The Settings level selects like the rail's branches (Keys, Wallet): each node opens or closes on its own, several can
+  // be open together, and every open one is drawn. `guiNode` is the last one opened (the address follows it).
+  const [guiOpen, setGuiOpen] = useState<GuiSettingsNode[]>([]);
+  useEffect(() => {
+    if (!guiNode) { setGuiOpen([]); return; }
+    setGuiOpen((open) => (open.includes(guiNode) ? open : [...open, guiNode]));
+  }, [guiNode]);
   const positionUnfolded = guiNode !== null;
   // Collapsed and railview draw no bars: the docked QR (floating at its corner) is the whole chrome.
   const barsHidden = entriesInRail && !shellExpanded;
@@ -2617,7 +2624,23 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // The open Settings level of the tree (GRO-38): the capsule beside the QR lists its nodes, ← first (nearest the QR).
   // GRO-39: its siblings are the table's (levelSiblings at /.gui/<node>), the same set GUI.Address's ▾ lists for that part.
   const guiLevel = guiPath ? (levelSiblings(shellRoutes, guiPath) ?? []) : [];
-  const guiCapsule: QrCapsuleItem[] = guiLevelItems({ siblings: guiLevel, idOf: siblingId, iconOf: siblingIcon, go: shellNavigate });
+  const toggleGuiNode = (id: GuiSettingsNode) => {
+    if (guiOpen.includes(id)) {
+      const rest = guiOpen.filter((n) => n !== id);
+      // the last one closed: Settings folds back, as pressing ⚙
+      if (rest.length === 0) { climbGuiTree(); return; }
+      setGuiOpen(rest);
+      if (guiNode === id) shellDispatch({ type: 'navigate', node: rest[rest.length - 1] });
+      return;
+    }
+    setGuiOpen([...guiOpen, id]);
+    shellDispatch({ type: 'navigate', node: id });
+  };
+  const isGuiNode = (id: string): id is GuiSettingsNode => GUI_SETTINGS_NODES.some((n) => n.id === id);
+  const guiCapsule: QrCapsuleItem[] = guiLevelItems({ siblings: guiLevel, idOf: siblingId, iconOf: siblingIcon, go: shellNavigate, close: climbGuiTree })
+    .map((item) => (isGuiNode(item.id) ? { ...item, active: guiOpen.includes(item.id), onSelect: () => toggleGuiNode(item.id as GuiSettingsNode) } : item));
+  // the open nodes in the tree's own order
+  const guiOpenNodes = GUI_SETTINGS_NODES.map((n) => n.id).filter((id) => guiOpen.includes(id) || id === guiNode);
   // GUI.Address on the tree path (`ns / .gui / themes ▾`): every part but the last climbs up (the root leaves Settings for
   // the namespace's own page, .gui leads to its first node), the last part's ▾ is the level beside it.
   const guiAddress = positionUnfolded ? (
@@ -2896,9 +2919,9 @@ const GUI: React.FC<NamespaceProps> = (props) => {
       {(bareLanding || entriesInRail) && !unfolded && !shellExpanded && (
         // The QR's tools (🔍 · ⚙, QR_TOOLS, the docked track's order), at the landing's corner.
         <QrToolColumn
-          // across the QR's row, as on the namespace's own page; on a site only if the brand is not there (the QR's own
-          // column holds its expand / sign out, so the tools never go there while that corner is free)
-          corner={siteBrand && siteBrandCorner === toolsCornerOf(treeCorner) ? toolsRowOf(treeCorner) : toolsCornerOf(treeCorner)}
+          // across the QR's row, as on the namespace's own page; on a site whose brand holds that corner, the diagonal one.
+          // Never the far end of the QR's own column: its expand / sign out are there.
+          corner={siteBrand && siteBrandCorner === toolsCornerOf(treeCorner) ? toolsDiagonalOf(treeCorner) : toolsCornerOf(treeCorner)}
           on={{ search: () => shellDispatch({ type: 'openSearch' }), settings: () => shellDispatch({ type: 'openSettings', node: 'position' }) }}
         />
       )}
@@ -2938,7 +2961,12 @@ const GUI: React.FC<NamespaceProps> = (props) => {
             // the node's own scroll: its box is the room the anchored tree leaves, so nothing scrolls under the QR's row
             sx={{ width: '100%', maxWidth: FOCUS_COLUMN, minWidth: 0, maxHeight: '100%', alignSelf: 'stretch', overflowY: 'auto', overscrollBehavior: 'contain', scrollbarWidth: 'thin' }}
           >
-            <CleakerQrMenu key={guiNode ?? 'position'} placement="unfolded" initialView="position" section={guiNode ?? 'position'} floatingMark {...qrMenuCommon} />
+            {/* every open node, one under the other (selected together, seen together) */}
+            {(guiOpenNodes.length ? guiOpenNodes : [guiNode ?? 'position']).map((node, i) => (
+              <Box key={node} data-gui-node-id={'GUI.window.layout.unfolded.' + node + '.view'} data-gui-open-node={node} sx={i > 0 ? { mt: 3 } : undefined}>
+                <CleakerQrMenu placement="unfolded" initialView="position" section={node} floatingMark {...qrMenuCommon} />
+              </Box>
+            ))}
           </Box>
         </Box>
       )}
@@ -3149,6 +3177,11 @@ function keepAddressEnd(el: HTMLElement | null) {
 /** With a site's brand at the other end of the QR's row, the QR's tools take the other row of the QR's own side. */
 export function toolsRowOf(qr: MarkCorner): MarkCorner {
   return (qr.startsWith('top') ? 'bottom-' : 'top-') + (qr.endsWith('left') ? 'left' : 'right') as MarkCorner;
+}
+
+/** The corner diagonal to the QR's: where its tools go when the site's brand holds the corner across its row. */
+export function toolsDiagonalOf(qr: MarkCorner): MarkCorner {
+  return (qr.startsWith('top') ? 'bottom-' : 'top-') + (qr.endsWith('left') ? 'right' : 'left') as MarkCorner;
 }
 
 export function toolsCornerOf(qr: MarkCorner): MarkCorner {

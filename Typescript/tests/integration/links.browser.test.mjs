@@ -383,23 +383,31 @@ async function main() {
           panels: document.querySelectorAll('[data-cleaker-panel]').length,
           ownBack: document.querySelectorAll('[data-cleaker-back]').length,
           settings: document.querySelectorAll('button[aria-label="Settings"]').length,
+          settingsLit: document.querySelector('[data-qr-capsule-level="gui"] [data-qr-capsule-item="settings"]')?.getAttribute('aria-current') === 'page',
         };
       });
       const settingsOpen = await unfoldedView();
-      check('6.3a Settings docks the ONE QR to its corner and unfolds the .GUI level from it: Position and Themes beside the QR (no ← : the QR is the way up), no top bar, no second QR, no card, no navigation',
+      check('6.3a Settings docks the ONE QR to its corner and unfolds the .GUI level from it: ⚙ lit (the open node stays on the path, as an open branch does), then Position and Themes (no ← : the QR is the way up), no top bar, no second QR, no card, no navigation',
         settingsOpen.stay === 42 && settingsOpen.path === atLanding.path && settingsOpen.topBar === 0 && settingsOpen.qrs === 1 && settingsOpen.dockedQr && !settingsOpen.back
-          && JSON.stringify(settingsOpen.items) === JSON.stringify(['position', 'themes']) && settingsOpen.firstNearest && settingsOpen.unnamed === 0
-          && settingsOpen.node === 'position' && /\.gui\/position$/.test(settingsOpen.address) && settingsOpen.panels === 0 && settingsOpen.ownBack === 0 && settingsOpen.settings === 0,
+          && JSON.stringify(settingsOpen.items) === JSON.stringify(['settings', 'position', 'themes']) && settingsOpen.settingsLit && settingsOpen.firstNearest && settingsOpen.unnamed === 0
+          && settingsOpen.node === 'position' && /\.gui\/position$/.test(settingsOpen.address) && settingsOpen.panels === 0 && settingsOpen.ownBack === 0 && settingsOpen.settings === 1,
         JSON.stringify(settingsOpen));
       check('6.3a no back arrow in the icons: the way up is the path (the address root, the QR)', !settingsOpen.back && settingsOpen.upLabel === null, JSON.stringify({ back: settingsOpen.back }));
       await page.click('[data-qr-capsule-item="themes"]');
+      // Themes is selected WITH Position (the level selects like the rail's branches): both views are drawn
+      const bothOpen = await until(page, () => document.querySelector('[data-namespace-unfolded]')?.getAttribute('data-gui-tree-node') === 'themes'
+        && !!document.querySelector('[data-cleaker-unfolded] [data-theme-settings]') && !!document.querySelector('[data-cleaker-unfolded] [data-corner-choice]')
+        && document.querySelector('[data-qr-capsule-item="position"]')?.getAttribute('aria-current') === 'page', null, 3000);
+      check('6.3a the level selects like the rail\'s branches: Themes opens WITH Position, both lit and both drawn', bothOpen, 'both=' + bothOpen);
+      // pressing the lit Position deselects it: Themes alone stays
+      await page.click('[data-qr-capsule-item="position"]');
       const themesIn = await until(page, () => document.querySelector('[data-namespace-unfolded]')?.getAttribute('data-gui-tree-node') === 'themes' && !!document.querySelector('[data-cleaker-unfolded] [data-theme-settings]') && !document.querySelector('[data-cleaker-unfolded] [data-corner-choice]'), null, 3000);
       // a press inside the node's own view never folds the tree
       await page.locator('[data-cleaker-unfolded] [data-theme-settings]').first().click({ position: { x: 4, y: 4 } }).catch(() => {});
       await page.waitForTimeout(300);
       const stillThemes = await page.evaluate(() => document.querySelector('[data-namespace-unfolded]')?.getAttribute('data-gui-tree-node') === 'themes' && document.querySelector('[data-qr-capsule]')?.getAttribute('data-qr-capsule-level') === 'gui'
         && document.querySelector('[data-qr-capsule-item="themes"]')?.getAttribute('aria-current') === 'page');
-      check('6.3a the capsule walks the level: Themes opens .themes alone (active in the capsule), and a press inside the view keeps the tree open', themesIn && stillThemes, 'in=' + themesIn + ' stays=' + stillThemes);
+      check('6.3a deselecting Position leaves .themes alone (active in the capsule), and a press inside the view keeps the tree open', themesIn && stillThemes, 'in=' + themesIn + ' stays=' + stillThemes);
       const atRoot = () => page.evaluate(() => ({
         stay: window.__stayInSpa,
         path: window.location.pathname,

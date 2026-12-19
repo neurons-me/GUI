@@ -161,6 +161,13 @@ assert.deepEqual(focusAreaPadding({ top: 76, right: 76, bottom: 76, left: 76 }).
   assert.deepEqual(QR_TOOLS.map((t) => t.label), ['Search', 'Settings'], 'one accessible name per tool in every state (the shortcut is not part of it)');
   const gui = guiLevelItems({ siblings: sib, idOf: (s) => s.text, iconOf: () => 'i', go: () => {} });
   assert.deepEqual(gui.map((i) => i.component), ['settings', 'settings'], 'the .GUI level: its nodes only, no back arrow');
+  let closed = 0;
+  const guiOpen = guiLevelItems({ siblings: sib, idOf: (s) => s.text, iconOf: () => 'i', go: () => {}, close: () => { closed += 1; } });
+  assert.deepEqual(guiOpen.map((i) => i.id).slice(0, 1), ['settings'], 'the open node (⚙) stays first on the path, as an open branch does');
+  assert.equal(guiOpen[0].active, true, '⚙ is lit while Settings is open');
+  assert.equal(guiOpen.length, sib.length + 1, '⚙, then its nodes');
+  guiOpen[0].onSelect();
+  assert.equal(closed, 1, 'pressing ⚙ folds Settings back');
 }
 
 // GRO-43 (t181u): signed in on the namespace's own page the tree opens (railview, its entries displayed); the identity's
