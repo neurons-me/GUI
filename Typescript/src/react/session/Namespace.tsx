@@ -88,6 +88,7 @@ import QRConnect from '@/gui/All.This/Cleaker/QRConnect';
 import CleakerQrMenu, { panelPositionFor } from '@/gui/All.This/Cleaker/Corner/CleakerQrMenu';
 import QrCapsule, { type QrCapsuleItem } from '@/gui/All.This/Cleaker/Corner/QrCapsule';
 import { PERSONAL_ENTRIES } from '@/gui/All.This/Cleaker/IdentityIconRow';
+import { AskLine, SiteAskContext, SiteGivenContext, SiteIntersectionPanes, useSiteIntersection } from '@/react/session/SiteIntersectionPanes';
 import { LiveOwnProfile } from '@/gui/All.This/Cleaker/QRConnect';
 import { isMenuBoundsChrome } from '@/gui/All.This/Cleaker/Corner/menuSize';
 import { readBrandPosition, readQrMePosition, writeBrandPosition, writeQrMePosition } from '@/gui/Layout/Position/qrMePosition';
@@ -2275,16 +2276,23 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // The two marks (Roles-and-Territories.md §3). With an app's brand, the QR is the person's mark at their corner and
   // the brand takes the other end; without one, placeMarks() puts the QR where it always was (the left bar's head).
   const narrowBars = useNarrowBars();
+  // Signed in on a site with a branding, the QR at a bottom corner: the namespace's bars give way to the QR's rail, but
+  // the SITE's top bar stays (its brand, its address, the window's tools) -- two trees, one window: the site on top,
+  // the person below. (With the QR at a top corner the two would share the top edge: the brand floats, as before.)
+  const siteKeepsTop = Boolean(siteBrand) && barsHidden && identityCorner.startsWith('bottom') && barModes.top !== 'off';
   const marksPlacementRaw = placeMarks({
     identity: identityCorner,
-    bars: { top: barModes.top !== 'off' && !barsHidden, left: barModes.left !== 'off' && !barsHidden },
+    bars: { top: (barModes.top !== 'off' && !barsHidden) || siteKeepsTop, left: barModes.left !== 'off' && !barsHidden },
     narrow: narrowBars,
     brand: Boolean(siteBrand),
     brandCorner: brandAt,
   });
   // No bars (the QR.me folded in its corner): the QR floats at its corner and a site's brand at the other end (it is
   // never dropped: it is the way to the site's pages, the brand's capsule).
-  const marksPlacement = marksPlacementRaw.identity === 'corner'
+  const marksPlacement = siteKeepsTop
+    // the QR keeps its corner (its rail); the brand takes the top bar placeMarks gave it
+    ? { identity: `float:${identityCorner}` as const, brand: marksPlacementRaw.brand }
+    : marksPlacementRaw.identity === 'corner'
     ? {
         identity: `float:${identityCorner}` as const,
         brand: siteBrand
@@ -2500,7 +2508,30 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     signout: () => { shellDispatch({ type: 'collapse' }); ctx?.logout(); },
     collapse: () => shellDispatch({ type: 'collapse' }),
   };
-  const capsuleEntries: QrCapsuleItem[] = (entriesInRail
+  // On a site with a branding, signed in: the QR unfolds the INTERSECTION of you and the site (Site-Intersection.md),
+  // never the home (Keys, Wallet, Profile, Contacts live in the namespace's own place).
+  // one stable reader per session (the ask card reads once, not on every render)
+  const readOwnNamespace = useMemo(
+    () => (session && typeof (session as any).readConfirmed === 'function' ? (path: string) => (session as any).readConfirmed(path) as Promise<unknown> : null),
+    [session],
+  );
+  const siteIntersection = useSiteIntersection({
+    enabled: Boolean(siteBrand) && entriesInRail,
+    ownNamespace: String(session?.semanticNamespace || ''),
+    siteLabel: siteBrand?.label || 'this site',
+    sitePlace: pagePlace?.host || '',
+    homeHref: identityTabHref,
+    readOwn: readOwnNamespace,
+  });
+  // two trees side by side need the room; narrower, the site's tree folds while your intersection is open
+  const [roomForTwoTrees, setRoomForTwoTrees] = useState(() => typeof window === 'undefined' || window.innerWidth >= TWO_TREES_MIN_WIDTH);
+  useEffect(() => {
+    const on = () => setRoomForTwoTrees(window.innerWidth >= TWO_TREES_MIN_WIDTH);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  const intersectionOpen = siteIntersection.panes.length > 0;
+  const capsuleEntries: QrCapsuleItem[] = siteIntersection.entries.length ? siteIntersection.entries : (entriesInRail
     ? rootLevelItems({ siblings: qrLevel.siblings, up: qrLevel.up, idOf: siblingId, iconOf: siblingIcon, go: shellNavigate }, null)
     : []
   // a page that draws rail branches (the keychain: Keys, Wallet) answers for those rail items: each one opens or
@@ -2566,7 +2597,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   const qrCornerNow: MarkCorner = entriesInRail ? cornerOfSlot(marksPlacement.identity, identityCorner) : identityCorner;
   const brandSlot = typeof marksPlacement.brand === 'string' ? marksPlacement.brand : '';
   const toolsInTopBar = Boolean(siteBrand && siteWhere) && qrCornerNow.startsWith('bottom')
-    && (brandSlot.startsWith('top.') || brandSlot === 'right.brand') && !barsHidden && barModes.top !== 'off';
+    && (brandSlot.startsWith('top.') || brandSlot === 'right.brand') && (!barsHidden || siteKeepsTop) && barModes.top !== 'off';
   const qrToolsOn: Record<QrToolId, () => void> = {
     search: () => shellDispatch({ type: 'openSearch' }),
     settings: () => shellDispatch({ type: 'openSettings', node: 'position' }),
@@ -2629,7 +2660,8 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         root={resolvingNamespace
           ? { kind: 'host', text: placeRest && positionUnresolved.endsWith(placeRest) ? positionUnresolved.slice(0, -placeRest.length) : positionUnresolved, href: addressParts.length ? '/' : null }
           : { kind: 'namespace', text: addressRootText, href: addressParts.length ? '/' : null }}
-        parts={onSitePage ? [] : addressParts}
+        // on a site with a branding the page's place is the brand's address; the QR's is the namespace's own
+        parts={onSitePage || (siteBrand && namespacePlace === null) ? [] : addressParts}
         after={siteAfter}
         muted={qrAddressMuted}
         levelOf={(i) => (resolvingNamespace && i < 0 ? null : addressLevelOf(i))}
@@ -2777,7 +2809,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
       <Layout
         // `elementsLeftSx.pl`: the left bar's expand tab hangs ~5px outside the bar (EDGE_OVERHANG in LeftSidebarToggleButton), over
         // the top bar's first pixels; the location label starts past it, with a gap, instead of under it.
-        TopBar={bareLanding || barModes.top === 'off' || barsHidden ? false : { elementsLeft: [...marks.topStart, ...topBarLeftElements], elementsRight: topBarRightElements, noBorder: true, hideBrand: true, toolbarSx: { pl: `${TOP_BAR_TOOLBAR_PL_PX}px` }, elementsLeftSx: { pl: `${axis.addressPl}px` } }}
+        TopBar={bareLanding || barModes.top === 'off' || (barsHidden && !siteKeepsTop) ? false : { elementsLeft: [...marks.topStart, ...topBarLeftElements], elementsRight: topBarRightElements, noBorder: true, hideBrand: true, toolbarSx: { pl: `${TOP_BAR_TOOLBAR_PL_PX}px` }, elementsLeftSx: { pl: `${axis.addressPl}px` } }}
         LeftBar={bareLanding || (barModes.left === 'off' && !(entriesInRail && shellExpanded)) || barsHidden ? false : {
           // the signed-in shell's expanded stage is the bar open, with its labels
           initialView: entriesInRail || barModes.left === 'expanded' ? 'expanded' : 'rail',
@@ -2920,14 +2952,19 @@ const GUI: React.FC<NamespaceProps> = (props) => {
             data-gui-component={barsHidden ? 'focus' : undefined}
             data-gui-focus-node={barsHidden ? (focusTree.leaf ?? '.me') : undefined}
             data-gui-focus-depth={barsHidden ? focusTree.depth : undefined}
-            sx={barsHidden ? focusColumnSx : { display: 'contents' }}
+            sx={barsHidden
+              // your intersection open on a site: the site's tree keeps to the other half (the trees never overlap)
+              ? { ...focusColumnSx, ...(intersectionOpen && roomForTwoTrees ? { boxSizing: 'border-box', maxWidth: 'none', [treeCorner.endsWith('right') ? 'paddingRight' : 'paddingLeft']: INTERSECTION_RESERVE } : null) }
+              : { display: 'contents' }}
           >
         <FocusWideContext.Provider value={setFocusWide}>
         <RailBranchContext.Provider value={setRailBranches}>
         <BrandBranchContext.Provider value={setBrandBranches}>
         <BrandAddressBranchesContext.Provider value={setBrandAddressBranches}>
         <BrandCollapsedContext.Provider value={!brandOpen}>
-        <BrandFoldedContext.Provider value={namespacePlace !== null}>
+        <BrandFoldedContext.Provider value={namespacePlace !== null || (intersectionOpen && !roomForTwoTrees)}>
+        <SiteAskContext.Provider value={siteIntersection.ask}>
+        <SiteGivenContext.Provider value={siteIntersection.given}>
         <AddressBranchesContext.Provider value={setAddressBranches}>
         {/* the QR railview folded away (stage 'collapsed'): branch pages show only their walked leaves */}
         <RailCollapsedContext.Provider value={entriesInRail && !qrCapsuleOpen && !shellExpanded}>
@@ -2946,6 +2983,8 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         </Routes>
         </RailCollapsedContext.Provider>
         </AddressBranchesContext.Provider>
+        </SiteGivenContext.Provider>
+        </SiteAskContext.Provider>
         </BrandFoldedContext.Provider>
         </BrandCollapsedContext.Provider>
         </BrandAddressBranchesContext.Provider>
@@ -3092,6 +3131,10 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           // no frame on a site either: the same capsule as the namespace's own page (no pill, no background)
         />
       )}
+      {siteIntersection.entries.length > 0 && (
+        <SiteIntersectionPanes panes={siteIntersection.panes} corner={treeCorner} onClose={siteIntersection.close} />
+      )}
+      <AskLine from={brandCellRef} active={siteIntersection.pending > 0} />
       {namespaceOverAddress && (
         <QrCapsule
           key="over"
@@ -3120,6 +3163,8 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           address={railAddress}
           // the root's tools sit between the QR and its address
           addressInset={shellExpanded || toolsInTopBar ? 0 : QR_TOOLS_BESIDE}
+          // the column's far end is the site's (its brand and its tree): the QR's actions stay past its own entries
+          footAt={siteKeepsTop ? 'near' : 'far'}
           // no frame on a site either: the same capsule as the namespace's own page (no pill, no background)
         />
       )}
@@ -3411,6 +3456,10 @@ function QrToolButtons({ on, nodeId }: { on: Record<QrToolId, () => void>; nodeI
   );
 }
 const BAR_TOOLS_GAP = 12;
+/** Under this window width the site's tree and your intersection take turns instead of sharing the screen. */
+const TWO_TREES_MIN_WIDTH = 1100;
+/** The room the intersection's panes keep on the QR's side (their width + the QR's column). */
+const INTERSECTION_RESERVE = 'calc(min(420px, 40vw) + 104px)';
 
 // Components the GUI document may name
 const DOCUMENT_PAGES: Record<string, React.ComponentType<any>> = {

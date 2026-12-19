@@ -9,6 +9,30 @@ import { toggleWalk } from '@/gui/Layout/BranchPanes/branchPath';
 import { netgetTreeChildren, netgetTreeEmpty, netgetTreeLeaf, previewNamespace, previewWebApp, type NetgetCreatePreview, type NetgetMachineInput } from './netgetMachineTree';
 import { describeNetgetTree } from './netgetTreePresentation';
 import MonadOrbIcon from '@/gui/Atoms/Icon/MonadOrbIcon';
+import { useAskMe, useGiven, type AskAnswer } from '@/react/session/SiteIntersectionPanes';
+
+/**
+ * The site asks the visitor's namespace for one path (Site-Intersection.md): here netget asks for your name to show it
+ * beside your standing. You allow or deny it at your end (the QR's Asks); netget only ever gets that one value.
+ */
+function AskYourName() {
+  const ask = useAskMe();
+  // what you gave lives with you (your intersection), not in this row: folding the tree forgets nothing
+  const given = useGiven('profile.name');
+  const [answer, setAnswer] = React.useState<AskAnswer | 'waiting' | null>(null);
+  if (given) return <Typography variant="caption" sx={{ ...mono, display: 'block' }} data-netget-ask="granted">name: {String(given.value)} · given by you</Typography>;
+  if (answer === 'waiting') return <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }} data-netget-ask="waiting">asked your namespace for profile.name — answer it at your QR (Asks)</Typography>;
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
+      <Box component="button" type="button" data-netget-ask="ask"
+        onClick={() => { setAnswer('waiting'); void ask('profile.name', 'to show your name beside your standing on this gateway').then(setAnswer); }}
+        sx={{ border: 0, p: 0, bgcolor: 'transparent', color: 'primary.main', cursor: 'pointer', font: 'inherit', fontSize: '0.75rem', textDecoration: 'underline' }}>
+        ask for my name
+      </Box>
+      {answer ? <Typography variant="caption" sx={{ color: 'text.secondary' }} data-netget-ask="refused">{answer.refused ?? 'denied'}</Typography> : null}
+    </Box>
+  );
+}
 
 const mono = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' };
 const toneColor = { ok: 'success.main', muted: 'text.secondary', in: 'info.main', out: 'warning.main' } as const;
@@ -80,6 +104,7 @@ export default function NetgetBranch({ machine, path, onPath, walks, onToggle, o
               <Box sx={{ minWidth: 0 }}>
                 <Typography variant="body2" sx={{ ...mono, fontSize: '0.8rem', color: l.tone ? toneColor[l.tone] : 'text.primary', overflowWrap: 'anywhere' }}>{l.value}</Typography>
                 {l.source ? <Typography variant="caption" sx={{ ...mono, color: 'text.disabled', fontSize: '0.66rem' }}>{l.source}</Typography> : null}
+                {l.label === 'you' && machine.you?.namespace ? <AskYourName /> : null}
               </Box>
             </Box>
           ))}

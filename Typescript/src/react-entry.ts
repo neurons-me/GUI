@@ -88,3 +88,6 @@ export type {
   SeedSessionProviderProps,
   SeedSessionStatus,
 } from '@/react/session/SeedSessionProvider';
+// Site ∩ Namespace (Site-Intersection.md): a site asks the visitor's namespace for one path; the visitor answers.
+export { useAskMe, useGiven } from './react/session/SiteIntersectionPanes';
+export type { AskMe, AskAnswer } from './react/session/SiteIntersectionPanes';

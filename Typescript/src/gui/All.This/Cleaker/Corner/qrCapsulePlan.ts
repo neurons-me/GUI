@@ -83,6 +83,11 @@ export type QrCapsuleInput = {
   actions: number;
   /** The address strip's natural width (px); 0 or absent: no strip. Capped by its room. */
   address?: number;
+  /**
+   * Where the QR's own actions go along the line: 'far' (default) against the far edge; 'near' right past the entries
+   * -- when the far end is someone else's (a site's brand and its tree share the column), the actions stay in the QR's.
+   */
+  footAt?: 'far' | 'near';
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, Math.max(lo, hi)));
@@ -119,7 +124,7 @@ function horizontal(side: HorizontalSide, anchor: CapsuleRect, vw: number, vh: n
 }
 
 /** Where the docked QR unfolds in railview, for the corner it is docked in and the room around it. */
-export function planQrCapsule({ corner, anchor, viewport, entries, actions, address = 0 }: QrCapsuleInput): QrCapsulePlan {
+export function planQrCapsule({ corner, anchor, viewport, entries, actions, address = 0, footAt = 'far' }: QrCapsuleInput): QrCapsulePlan {
   const sides = capsuleSides(corner);
   const { width: vw, height: vh } = viewport;
   const footLen = capsuleLength(actions);
@@ -132,13 +137,13 @@ export function planQrCapsule({ corner, anchor, viewport, entries, actions, addr
     // is left and scrolls inside, like the entries do
     if (sides.vertical === 'down') {
       const from = v.rect.bottom + CAPSULE_OFFSET;
-      const top = Math.max(from, vh - CAPSULE_INSET - footLen);
+      const top = footAt === 'near' ? from : Math.max(from, vh - CAPSULE_INSET - footLen);
       const room = Math.max(0, vh - CAPSULE_INSET - top);
       const length = Math.min(footLen, room);
       foot = { side: 'down', top, left, length, room, rect: { left, top, right: left + capsuleThickness, bottom: top + length } };
     } else {
       const to = v.rect.top - CAPSULE_OFFSET;
-      const bottomEdge = Math.min(to, CAPSULE_INSET + footLen);
+      const bottomEdge = footAt === 'near' ? to : Math.min(to, CAPSULE_INSET + footLen);
       const room = Math.max(0, bottomEdge - CAPSULE_INSET);
       const length = Math.min(footLen, room);
       foot = { side: 'up', bottom: vh - bottomEdge, left, length, room, rect: { left, top: bottomEdge - length, right: left + capsuleThickness, bottom: bottomEdge } };

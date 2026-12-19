@@ -72,6 +72,8 @@ export interface QrCapsuleProps {
   entries: QrCapsuleItem[];
   /** The QR's own actions (the horizontal capsule, or the end of the vertical one when there is no room). */
   actions: QrCapsuleItem[];
+  /** Where the actions sit along the line: the far edge (default) or right past the entries (qrCapsulePlan footAt). */
+  footAt?: 'far' | 'near';
   /** GUI.Address (the me:// URI), unfolded along the QR's horizontal side. */
   address?: React.ReactNode;
   /** Room left between the QR and its address, for what sits beside the QR in its row (its root tools: 🔍 ⚙). */
@@ -366,7 +368,7 @@ function AddressStrip({ placement, open, nodeId, reduced, children, tailFirst = 
 /** The docked QR's capsules. Mounted while the QR is docked, so they can fold away with the same motion they unfold with. */
 export default function QrCapsule({
   open, onClose, anchorRef, corner, entries, actions, address, addressInset = 0, nodeId = 'GUI.window.layout.marks.identity.capsule',
-  level = 'root', dismissOnOutside = true, framed = false, label,
+  level = 'root', dismissOnOutside = true, framed = false, label, footAt = 'far',
 }: QrCapsuleProps) {
   const reduced = useReducedMotion();
   const { setHoveredRoute } = useHoverRoute();
@@ -387,9 +389,10 @@ export default function QrCapsule({
       actions: actions.length,
       // the strip sizes itself to its text (max-content); the plan only bounds it by its room
       address: address ? 100000 : 0,
+      footAt,
     });
     setPlan((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-  }, [anchorRef, corner, Boolean(address), entries.length, actions.length]);
+  }, [anchorRef, corner, Boolean(address), entries.length, actions.length, footAt]);
 
   React.useLayoutEffect(() => { if (open) measure(); }, [open, measure]);
   // The QR hops (QR.Position) or settles (its FloatingMark places itself after this commit): follow it for a few frames,
