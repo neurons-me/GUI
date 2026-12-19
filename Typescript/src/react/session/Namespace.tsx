@@ -184,6 +184,13 @@ export interface NamespaceProps {
    */
   site?: boolean;
   /**
+   * The namespace's branches this site uses (ids: `keys`, `wallet`, `profile`, `contacts`, `chains`). On a site the QR
+   * unfolds only these: the intersection of the person's namespace and what the site asks of it. Omitted: all of them.
+   * A declaration grants nothing: the branch still reads and writes as the namespace decides. Declared or not, a personal
+   * branch is never drawn over the site: pressing it opens the namespace's own tab (its door), decided 2026-12-18.
+   */
+  branches?: string[];
+  /**
    * A namespace the shell should start by showing (the card's typed root, a story control). Naming it is not a
    * confirmation: until this page answers for it, the position stays `namespace @ surface`.
    */
@@ -2046,6 +2053,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // Netget). The document decides which of them exist; the session only decides whether a `requires: session`
   // element is shown.
   const barSlots = leftBarSlots(doc, { authenticated, capabilities: capabilityResolution.states });
+  const siteBranches = useMemo(() => (props.branches ? new Set(props.branches.map(String)) : null), [props.branches]);
   const hiddenBarItems = useMemo(() => new Set((props.hideBarItems ?? []).map(String)), [props.hideBarItems]);
   const layoutLeftIcons = useMemo(() => (
     [...barSlots.start, ...resolved.map((r) => r.element), ...barSlots.end]
@@ -2454,7 +2462,10 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     : []
   // a page that draws rail branches (the keychain: Keys, Wallet) answers for those rail items: each one opens or
   // closes its branch beside the others, lit while open, instead of leaving the page
-  ).map((item) => (railBranches && railBranches.ids.includes(item.id)
+  )
+  // on a site, only the branches it declares it uses (the namespace ∩ the site)
+  .filter((item) => !siteBranches || !PERSONAL_ENTRIES.some((e) => e.id === item.id) || siteBranches.has(item.id))
+  .map((item) => (railBranches && railBranches.ids.includes(item.id)
     ? { ...item, active: railBranches.open.includes(item.id), onSelect: () => railBranches.toggle(item.id) }
     : item));
   const capsuleActions: QrCapsuleItem[] = entriesInRail ? capsuleActionItems(shellActionHandlers) : [];
@@ -2867,7 +2878,8 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         // site's own place. Sticky like the QR's tree: the brand's press (or Escape) folds it.
         <QrCapsule
           nodeId="GUI.window.layout.marks.brand.capsule"
-          open={brandOpen && !qrMenuOpen}
+          // independent of the QR: opening one never closes the other
+          open={brandOpen}
           dismissOnOutside={false}
           onClose={() => setBrandOpen(false)}
           anchorRef={brandCellRef}
@@ -2878,13 +2890,15 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           // floating, the brand carries the site's place along its other side (as the QR its namespace); in a bar the
           // bar already writes it beside the brand
           address={sitePlace && typeof marksPlacement.brand === 'string' && marksPlacement.brand.startsWith('float:') ? <Box component="span" data-gui-node-id="GUI.window.layout.marks.brand.capsule.address">{sitePlace}</Box> : undefined}
-          framed
+          // no frame on a site either: the same capsule as the namespace's own page (no pill, no background)
         />
       )}
       {(bareLanding || entriesInRail) && !unfolded && !shellExpanded && (
         // The QR's tools (🔍 · ⚙, QR_TOOLS, the docked track's order), at the landing's corner.
         <QrToolColumn
-          corner={siteBrand ? toolsRowOf(treeCorner) : toolsCornerOf(treeCorner)}
+          // across the QR's row, as on the namespace's own page; on a site only if the brand is not there (the QR's own
+          // column holds its expand / sign out, so the tools never go there while that corner is free)
+          corner={siteBrand && siteBrandCorner === toolsCornerOf(treeCorner) ? toolsRowOf(treeCorner) : toolsCornerOf(treeCorner)}
           on={{ search: () => shellDispatch({ type: 'openSearch' }), settings: () => shellDispatch({ type: 'openSettings', node: 'position' }) }}
         />
       )}
@@ -2944,7 +2958,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           entries={guiCapsule}
           actions={[]}
           address={guiAddress}
-          framed={Boolean(siteBrand)}
+          // no frame on a site either: the same capsule as the namespace's own page (no pill, no background)
         />
       )}
       {entriesInRail && !unfolded && (
@@ -2958,7 +2972,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           entries={capsuleEntries}
           actions={capsuleActions}
           address={railAddress}
-          framed={Boolean(siteBrand)}
+          // no frame on a site either: the same capsule as the namespace's own page (no pill, no background)
         />
       )}
       </LeftBarProvider>
