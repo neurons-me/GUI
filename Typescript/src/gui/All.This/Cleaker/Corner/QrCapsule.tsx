@@ -74,6 +74,8 @@ export interface QrCapsuleProps {
   actions: QrCapsuleItem[];
   /** GUI.Address (the me:// URI), unfolded along the QR's horizontal side. */
   address?: React.ReactNode;
+  /** Room left between the QR and its address, for what sits beside the QR in its row (its root tools: 🔍 ⚙). */
+  addressInset?: number;
   nodeId?: string;
   /** The tree level the capsule shows (GRO-38): 'root' (the identity's) or a deeper one such as 'gui' (Settings). */
   level?: string;
@@ -294,7 +296,7 @@ function Track({
   );
 }
 
-function AddressStrip({ placement, open, nodeId, reduced, children, tailFirst = false, framed = false }: { placement: CapsulePlacement; open: boolean; nodeId: string; reduced: boolean; children: React.ReactNode; tailFirst?: boolean; framed?: boolean }) {
+function AddressStrip({ placement, open, nodeId, reduced, children, tailFirst = false, framed = false, inset = 0 }: { placement: CapsulePlacement; open: boolean; nodeId: string; reduced: boolean; children: React.ReactNode; tailFirst?: boolean; framed?: boolean; inset?: number }) {
   useRegisterGuiNode(nodeId, 'address');
   // Inside a deeper level the path's tail (the open node) is what matters: a strip shorter than its path shows its end.
   const uriRef = React.useRef<HTMLDivElement | null>(null);
@@ -318,10 +320,10 @@ function AddressStrip({ placement, open, nodeId, reduced, children, tailFirst = 
           position: 'fixed',
           zIndex: (t.zIndex?.modal ?? 1300) + 1,
           top: placement.top,
-          ...(placement.left !== undefined ? { left: placement.left } : null),
-          ...(placement.right !== undefined ? { right: placement.right } : null),
+          ...(placement.left !== undefined ? { left: placement.left + inset } : null),
+          ...(placement.right !== undefined ? { right: placement.right + inset } : null),
           height: capsuleThickness,
-          maxWidth: placement.room,
+          maxWidth: Math.max(0, placement.room - inset),
           display: 'grid',
           gridTemplateRows: '1fr',
           gridTemplateColumns: open ? '1fr' : '0fr',
@@ -350,7 +352,7 @@ function AddressStrip({ placement, open, nodeId, reduced, children, tailFirst = 
             display: 'flex', alignItems: 'center', height: '100%', boxSizing: 'border-box',
             // bare (inside .GUI) the text sits right beside the QR; framed it keeps the pill's inner padding
             px: framed ? 2 : 1, whiteSpace: 'nowrap', overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none',
-            maxWidth: Math.max(0, placement.room - 2),
+            maxWidth: Math.max(0, placement.room - inset - 2),
             fontFamily: 'monospace', fontSize: '0.8125rem',
           }}
         >
@@ -363,7 +365,7 @@ function AddressStrip({ placement, open, nodeId, reduced, children, tailFirst = 
 
 /** The docked QR's capsules. Mounted while the QR is docked, so they can fold away with the same motion they unfold with. */
 export default function QrCapsule({
-  open, onClose, anchorRef, corner, entries, actions, address, nodeId = 'GUI.window.layout.marks.identity.capsule',
+  open, onClose, anchorRef, corner, entries, actions, address, addressInset = 0, nodeId = 'GUI.window.layout.marks.identity.capsule',
   level = 'root', dismissOnOutside = true, framed = false, label,
 }: QrCapsuleProps) {
   const reduced = useReducedMotion();
@@ -460,7 +462,7 @@ export default function QrCapsule({
         framed={framed}
       />
       {plan.horizontal && address ? (
-        <AddressStrip placement={plan.horizontal} open={open} nodeId={nodeId + '.address'} reduced={reduced} tailFirst={level !== 'root'} framed={framed}>
+        <AddressStrip placement={plan.horizontal} open={open} nodeId={nodeId + '.address'} reduced={reduced} tailFirst={level !== 'root'} framed={framed} inset={addressInset}>
           {address}
         </AddressStrip>
       ) : null}

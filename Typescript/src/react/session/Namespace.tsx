@@ -2917,11 +2917,14 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         />
       )}
       {(bareLanding || entriesInRail) && !unfolded && !shellExpanded && (
-        // The QR's tools (🔍 · ⚙, QR_TOOLS, the docked track's order), at the landing's corner.
+        // The QR's tools (🔍 · ⚙, QR_TOOLS): the root's own, so they sit WITH the QR, in its row, on the screen's inner side,
+        // wherever the QR is and whatever else is on the page (decided 2026-12-19: they never change side nor go to another
+        // corner). Their trees start there: ⚙ opens Settings in the QR's capsule, 🔍 the search.
         <QrToolColumn
-          // across the QR's row, as on the namespace's own page; on a site whose brand holds that corner, the diagonal one.
-          // Never the far end of the QR's own column: its expand / sign out are there.
-          corner={siteBrand && siteBrandCorner === toolsCornerOf(treeCorner) ? toolsDiagonalOf(treeCorner) : toolsCornerOf(treeCorner)}
+          beside={qrCellRef}
+          // when the corner's QR is not on screen (the landing draws its own, centred: QRConnect), the tools follow THAT one
+          besideSelector={'[data-gui-node-id^="GUI.window.layout.content."][data-gui-node-id$=".qr.code"]'}
+          corner={treeCorner}
           on={{ search: () => shellDispatch({ type: 'openSearch' }), settings: () => shellDispatch({ type: 'openSettings', node: 'position' }) }}
         />
       )}
@@ -3000,6 +3003,8 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           entries={capsuleEntries}
           actions={capsuleActions}
           address={railAddress}
+          // the root's tools sit between the QR and its address
+          addressInset={shellExpanded ? 0 : QR_TOOLS_BESIDE}
           // no frame on a site either: the same capsule as the namespace's own page (no pill, no background)
         />
       )}
@@ -3174,20 +3179,6 @@ function keepAddressEnd(el: HTMLElement | null) {
   if (el.scrollLeft > 0) el.setAttribute('data-scrolled', ''); else el.removeAttribute('data-scrolled');
 }
 
-/** With a site's brand at the other end of the QR's row, the QR's tools take the other row of the QR's own side. */
-export function toolsRowOf(qr: MarkCorner): MarkCorner {
-  return (qr.startsWith('top') ? 'bottom-' : 'top-') + (qr.endsWith('left') ? 'left' : 'right') as MarkCorner;
-}
-
-/** The corner diagonal to the QR's: where its tools go when the site's brand holds the corner across its row. */
-export function toolsDiagonalOf(qr: MarkCorner): MarkCorner {
-  return (qr.startsWith('top') ? 'bottom-' : 'top-') + (qr.endsWith('left') ? 'right' : 'left') as MarkCorner;
-}
-
-export function toolsCornerOf(qr: MarkCorner): MarkCorner {
-  return (qr.startsWith('top') ? 'top-' : 'bottom-') + (qr.endsWith('left') ? 'right' : 'left') as MarkCorner;
-}
-
 /**
  * Case 2: what the pages open over the site navigate with. A page of the namespace (its `<Link>`, `<Navigate>`,
  * `useNavigate`) moves the place open over the page, never the browser's URL; a route of the site still goes to the
@@ -3221,42 +3212,61 @@ function PlaceNavigation({ siteRoutes, privateRoutes, onPlace, onPrivate, rootCl
   return <UNSAFE_NavigationContext.Provider value={value}>{children}</UNSAFE_NavigationContext.Provider>;
 }
 
-function QrToolColumn({ anchor = null, on, corner = 'top-right' }: { anchor?: string | null; on: Record<QrToolId, () => void>; corner?: MarkCorner }) {
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+// 🔍 ⚙ in a row beside the QR: two 40px buttons, 8px apart, 8px from the QR and from the address after them.
+const QR_TOOL_SIZE = 40;
+const QR_TOOL_GAP = 8;
+const QR_TOOLS_BESIDE = QR_TOOLS.length * QR_TOOL_SIZE + (QR_TOOLS.length - 1) * QR_TOOL_GAP + QR_TOOL_GAP;
+
+function QrToolColumn({ beside, besideSelector, on, corner = 'top-left' }: { beside: React.RefObject<HTMLElement | null>; besideSelector?: string; on: Record<QrToolId, () => void>; corner?: MarkCorner }) {
+  // the QR on screen: the corner's (docked), else the landing's own (centred) when the page draws it
+  const qrOnScreen = React.useCallback((): { el: Element | null; centred: boolean } => {
+    const own = beside.current;
+    if (own && own.getBoundingClientRect().width > 0) return { el: own, centred: false };
+    const landing = besideSelector ? document.querySelector(besideSelector) : null;
+    return { el: landing, centred: Boolean(landing) };
+  }, [beside, besideSelector]);
+  // beside the QR, toward the inside of the screen: after it when the QR is on the left, before it when on the right;
+  // after the centred one
+  const [centred, setCentred] = useState(false);
+  const toLeft = !centred && corner.endsWith('right');
+  const [at, setAt] = useState<{ left?: number; right?: number; top: number } | null>(null);
   React.useEffect(() => {
-    if (!anchor) return;
     let raf = 0;
     const place = () => {
       raf = 0;
-      const el = document.querySelector(anchor);
+      const found = qrOnScreen();
+      const el = found.el;
+      setCentred((c) => (c === found.centred ? c : found.centred));
       const r = el?.getBoundingClientRect();
-      const next = r && r.width ? { left: Math.round(r.right + 12), top: Math.round(r.top) } : null;
-      setAt((prev) => (prev && next && prev.left === next.left && prev.top === next.top ? prev : next));
+      const top = r ? Math.round(r.top + r.height / 2 - QR_TOOL_SIZE / 2) : 0;
+      const next = r && r.width
+        ? (!found.centred && corner.endsWith('right') ? { right: Math.round(window.innerWidth - r.left + QR_TOOL_GAP), top } : { left: Math.round(r.right + QR_TOOL_GAP), top })
+        : null;
+      setAt((prev) => (prev && next && prev.left === next.left && prev.right === next.right && prev.top === next.top ? prev : next));
     };
     const ask = () => { if (!raf) raf = window.requestAnimationFrame(place); };
     place();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(ask) : null;
-    const el = document.querySelector(anchor);
+    const el = qrOnScreen().el;
     if (ro && el) ro.observe(el);
     const mo = new MutationObserver(ask);
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
     window.addEventListener('resize', ask);
     return () => { ro?.disconnect(); mo.disconnect(); window.removeEventListener('resize', ask); if (raf) window.cancelAnimationFrame(raf); };
-  }, [anchor]);
+  }, [qrOnScreen, corner]);
   return (
-    <Box role="toolbar" aria-label=".me tools" aria-orientation="vertical" data-gui-node-id="GUI.window.layout.landing.tools"
-      sx={{ position: 'fixed', zIndex: (theme: any) => theme.zIndex?.appBar ?? 1100, display: 'flex', flexDirection: 'column', gap: '8px',
-        // at the bottom the column grows upward: 🔍 stays nearest the edge, as at the top
-        ...(corner.startsWith('bottom') ? { flexDirection: 'column-reverse' } : null),
-        ...(at ? { left: at.left, top: at.top } : {
-          [corner.startsWith('top') ? 'top' : 'bottom']: `max(21px, calc(env(safe-area-inset-${corner.startsWith('top') ? 'top' : 'bottom'}) + 8px))`,
-          [corner.endsWith('right') ? 'right' : 'left']: `max(21px, calc(env(safe-area-inset-${corner.endsWith('right') ? 'right' : 'left'}) + 8px))`,
-        }) }}>
+    <Box role="toolbar" aria-label=".me tools" aria-orientation="horizontal" data-gui-node-id="GUI.window.layout.landing.tools"
+      data-qr-tools-side={toLeft ? 'left' : 'right'}
+      sx={{ position: 'fixed', zIndex: (theme: any) => theme.zIndex?.appBar ?? 1100, display: 'flex', gap: QR_TOOL_GAP + 'px',
+        // 🔍 nearest the QR on either side
+        flexDirection: toLeft ? 'row-reverse' : 'row',
+        visibility: at ? 'visible' : 'hidden',
+        ...(at ? { top: at.top, ...(at.left !== undefined ? { left: at.left } : { right: at.right }) } : { top: 0, left: 0 }) }}>
       {QR_TOOLS.map((t) => (
         <IconButton key={t.id} type="button" aria-label={t.label} title={t.label + (t.shortcut ? ' (' + t.shortcut + ')' : '')}
           aria-keyshortcuts={t.shortcut ? t.shortcut.replace('⌘', 'Meta+') : undefined}
           data-gui-node-id={'GUI.window.layout.landing.' + t.id} data-gui-component={t.component} onClick={on[t.id]}
-          sx={{ width: 40, height: 40, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', color: 'text.secondary',
+          sx={{ width: QR_TOOL_SIZE, height: QR_TOOL_SIZE, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', color: 'text.secondary',
             '&:hover': { bgcolor: 'action.hover', color: 'text.primary' } }}>
           <Icon name={t.icon} fontSize="1.25rem" />
         </IconButton>

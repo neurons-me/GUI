@@ -351,6 +351,21 @@ async function main() {
       // Settings ENTERS a node of the namespace (QR.Position, with the themes): the page IS the namespace (Case 1), so the
       // node unfolds into the viewport -- a top bar with the bare arrow up the tree and the QR docked at its start, and
       // the node's view straight on the page below it. No floating card (that is Case 2, a namespace inside a site).
+      // 2026-12-19: 🔍 and ⚙ are the root's own: they sit WITH the QR, in its row (touching its vertical band, beside it, 🔍
+      // nearest), never in another corner
+      const toolsBeside = await page.evaluate(() => {
+        const box = (el) => el && el.getBoundingClientRect();
+        const tools = box(document.querySelector('[data-gui-node-id="GUI.window.layout.landing.tools"]'));
+        const qr = [...document.querySelectorAll('[data-qr-value]')].map(box).find((r) => r && r.width > 1);
+        const search = box(document.querySelector('[data-gui-node-id="GUI.window.layout.landing.search"]'));
+        const settings = box(document.querySelector('[data-gui-node-id="GUI.window.layout.landing.settings"]'));
+        if (!tools || !qr || !search || !settings) return { missing: true };
+        const sameRow = tools.top < qr.bottom && tools.bottom > qr.top;
+        const gap = Math.min(Math.abs(tools.left - qr.right), Math.abs(qr.left - tools.right));
+        const searchNearest = Math.abs((search.left + search.right) / 2 - (qr.left + qr.right) / 2) < Math.abs((settings.left + settings.right) / 2 - (qr.left + qr.right) / 2);
+        return { sameRow, gap: Math.round(gap), searchNearest };
+      });
+      check('6.3 🔍 ⚙ sit with the QR, in its row, beside it, 🔍 nearest', toolsBeside.sameRow === true && toolsBeside.gap <= 24 && toolsBeside.searchNearest === true, JSON.stringify(toolsBeside));
       await page.evaluate(() => { window.__stayInSpa = 42; });
       // GRO-38: Settings is a LEVEL of the tree walked from the QR: the centred QR.me docks into its corner (the same anchor,
       // the one QR on screen), its capsule advances to the .GUI level (← beside the QR, then Position and Themes) and the
