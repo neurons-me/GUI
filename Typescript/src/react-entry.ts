@@ -55,6 +55,11 @@ export { default as HostSurface } from '@/gui/All.This/Host/HostSurface';
 export { default as MonadNamespaceCard } from '@/gui/All.This/monad.ai/Surface/MonadNamespaceCard';
 export type { MonadNamespaceCardProps } from '@/gui/All.This/monad.ai/Surface/MonadNamespaceCard';
 export type { HostSurfaceProps } from '@/gui/All.This/Host/HostSurface';
+// netget's machine view (its main server, the namespaces it resolves, each one's apps and domains): read-only, fed by
+// what netget answers (/main-server-namespace, /apps-tree, /domains). netget draws it as a page of its site.
+export { default as NetgetMachineView } from '@/gui/All.This/netget/Tree/NetgetMachineView';
+export type { NetgetMachineViewProps } from '@/gui/All.This/netget/Tree/NetgetMachineView';
+export type { NetgetAppRow, NetgetDomainRow, NetgetNamespaceRow, NetgetNotServed } from '@/gui/All.This/netget/Tree/netgetTreePresentation';
 export { useMe, useOptionalMe } from '@/react/useMe';
 export { readMeUsername } from '@/react/meIdentity';
 export { useMeValue } from '@/react/useMeValue';
