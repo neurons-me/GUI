@@ -2150,7 +2150,11 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // The Settings level selects like the rail's branches (Keys, Wallet): each node opens or closes on its own, several can
   // be open together, and every open one is drawn. `guiNode` is the last one opened (the address follows it).
   const [guiOpen, setGuiOpen] = useState<GuiSettingsNode[]>([]);
+  // Settings open at its own level with nothing selected (every node closed): its nodes stay beside the QR and the address
+  // reads `ns / .gui`, as Keys' level does. Only ← / ⚙ / the QR / Escape climb out of Settings.
+  const [guiNoneOpen, setGuiNoneOpen] = useState(false);
   useEffect(() => {
+    setGuiNoneOpen(false);
     if (!guiNode) { setGuiOpen([]); return; }
     setGuiOpen((open) => (open.includes(guiNode) ? open : [...open, guiNode]));
   }, [guiNode]);
@@ -2616,7 +2620,8 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     && (brandSlot.startsWith('top.') || brandSlot === 'right.brand') && (!barsHidden || siteKeepsTop) && barModes.top !== 'off';
   const qrToolsOn: Record<QrToolId, () => void> = {
     search: () => shellDispatch({ type: 'openSearch' }),
-    settings: () => shellDispatch({ type: 'openSettings', node: 'position' }),
+    // ⚙ toggles Settings: open (at any of its levels, a node or none selected) it climbs out; closed it opens Position
+    settings: () => (positionUnfolded ? climbGuiTree() : shellDispatch({ type: 'openSettings', node: 'position' })),
   };
   const splitWho = whoLines(splitParts.who, authenticated && session?.semanticNamespace ? String(session.semanticNamespace).split('.')[0] : null);
   // The corner QR is its own control (the menu, off the landing). The text beside it, shown while the bar is
@@ -2744,20 +2749,21 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   const toggleGuiNode = (id: GuiSettingsNode) => {
     if (guiOpen.includes(id)) {
       const rest = guiOpen.filter((n) => n !== id);
-      // the last one closed: Settings folds back, as pressing ⚙
-      if (rest.length === 0) { climbGuiTree(); return; }
+      // the last one closed: Settings stays open at its level, nothing selected (climbing out is ← / ⚙ / the QR)
+      if (rest.length === 0) { setGuiOpen([]); setGuiNoneOpen(true); return; }
       setGuiOpen(rest);
       if (guiNode === id) shellDispatch({ type: 'navigate', node: rest[rest.length - 1] });
       return;
     }
     setGuiOpen([...guiOpen, id]);
+    setGuiNoneOpen(false);
     shellDispatch({ type: 'navigate', node: id });
   };
   const isGuiNode = (id: string): id is GuiSettingsNode => GUI_SETTINGS_NODES.some((n) => n.id === id);
   const guiCapsule: QrCapsuleItem[] = guiLevelItems({ siblings: guiLevel, idOf: siblingId, iconOf: siblingIcon, go: shellNavigate, close: climbGuiTree })
     .map((item) => (isGuiNode(item.id) ? { ...item, active: guiOpen.includes(item.id), onSelect: () => toggleGuiNode(item.id as GuiSettingsNode) } : item));
   // the open nodes in the tree's own order
-  const guiOpenNodes = GUI_SETTINGS_NODES.map((n) => n.id).filter((id) => guiOpen.includes(id) || id === guiNode);
+  const guiOpenNodes = GUI_SETTINGS_NODES.map((n) => n.id).filter((id) => guiOpen.includes(id) || (!guiNoneOpen && id === guiNode));
   // GUI.Address on the tree path (`ns / .gui / themes ▾`): every part but the last climbs up (the root leaves Settings for
   // the namespace's own page, .gui leads to its first node), the last part's ▾ is the level beside it.
   // the namespace open over a site page (signed out): its address beside the corner QR, as in Settings
@@ -2773,11 +2779,12 @@ const GUI: React.FC<NamespaceProps> = (props) => {
     />
   ) : null;
   const guiAddress = positionUnfolded ? (
-    <Box component="span" data-gui-tree-path={'.gui/' + guiNode} sx={{ display: 'inline-flex', alignItems: 'center', minWidth: 0 }}>
+    <Box component="span" data-gui-tree-path={guiNoneOpen ? '.gui' : '.gui/' + guiNode} sx={{ display: 'inline-flex', alignItems: 'center', minWidth: 0 }}>
       <Address
         data-gui-node-id="GUI.window.layout.marks.identity.capsule.address.path"
         root={{ kind: 'namespace', text: addressRootText || namespaceRootLabel || '.me', href: '/' }}
-        parts={addressParts}
+        // nothing selected at the Settings level: the path ends at `.gui`
+        parts={guiNoneOpen ? addressParts.slice(0, -1) : addressParts}
         after={siteAfter}
         muted={qrAddressMuted}
         levelOf={(i) => (i < 0 ? (entriesInRail ? addressLevelOf(i) : null) : routeLevel(shellRoutes, addressPathname, i))}
@@ -3120,7 +3127,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
             sx={{ width: '100%', maxWidth: FOCUS_COLUMN, minWidth: 0, maxHeight: '100%', alignSelf: 'stretch', overflowY: 'auto', overscrollBehavior: 'contain', scrollbarWidth: 'thin' }}
           >
             {/* every open node, one under the other (selected together, seen together) */}
-            {(guiOpenNodes.length ? guiOpenNodes : [guiNode ?? 'position']).map((node, i) => (
+            {(guiOpenNodes.length ? guiOpenNodes : guiNoneOpen ? [] : [guiNode ?? 'position']).map((node, i) => (
               <Box key={node} data-gui-node-id={'GUI.window.layout.unfolded.' + node + '.view'} data-gui-open-node={node} sx={i > 0 ? { mt: 3 } : undefined}>
                 <CleakerQrMenu placement="unfolded" initialView="position" section={node} floatingMark {...qrMenuCommon} />
               </Box>
