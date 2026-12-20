@@ -8,7 +8,7 @@ import BranchPanes, { type BranchPane } from '@/gui/Layout/BranchPanes/BranchPan
 import type { QrCapsuleItem } from '@/gui/All.This/Cleaker/Corner/QrCapsule';
 import type { MarkCorner } from '@/gui/Layout/Position/placeMarks';
 import {
-  INTERSECTION_ENTRIES, INTERSECTION_INITIAL, chosenValue, givenAsks, intersectionNext, neverAskable, pendingAsks, readForShare,
+  INTERSECTION_ENTRIES, INTERSECTION_INITIAL, chosenValue, givenAsks, intersectionNext, isGrantableValue, neverAskable, pendingAsks, readForShare,
   type IntersectionEntryId, type OwnRead, type ShareChoice, type SiteAsk,
 } from './siteIntersection';
 
@@ -61,6 +61,8 @@ export function useSiteIntersection({ enabled, ownNamespace, siteLabel, sitePlac
   };
   // the person shares the value they chose (never a value nobody chose: a failed read is not a grant)
   const share = (a: SiteAsk, value: string) => {
+    // the same test the reducer applies: a blank value is not a grant, and the site hears nothing while the ask waits
+    if (!isGrantableValue(value)) return;
     dispatch({ type: 'grant', id: a.id, value });
     answer(a, { granted: true, value });
   };
@@ -140,28 +142,37 @@ export function useSiteIntersection({ enabled, ownNamespace, siteLabel, sitePlac
   return { ask, given: givenByPath, entries, panes, pending: pending.length, close: (id: string) => setOpen((o) => o.filter((x) => x !== id)) };
 }
 
-/** "Do you allow it? Which one?" — the value your namespace holds there, or another one you type. */
-function ShareChooser({ path, readOwn, onShare, onDeny }: {
+/**
+ * "Do you allow it? Which one?" — the value your namespace holds there, or another one you type.
+ * Nothing is read from your namespace until you choose "My namespace": typing an alias never reads your name.
+ */
+export function ShareChooser({ path, readOwn, onShare, onDeny }: {
   path: string; readOwn: ((path: string) => Promise<unknown>) | null; onShare: (value: string) => void; onDeny: () => void;
 }) {
   const [read, setRead] = React.useState<OwnRead | null>(null);
+  const [reading, setReading] = React.useState(false);
   const [choice, setChoice] = React.useState<ShareChoice | null>(null);
   const [typed, setTyped] = React.useState('');
-  React.useEffect(() => {
-    let live = true;
-    void readForShare(readOwn, path).then((r) => { if (!live) return; setRead(r); setChoice((c) => c ?? (r.kind === 'value' ? 'own' : 'other')); });
-    return () => { live = false; };
-  }, [path, readOwn]);
+  const live = React.useRef(true);
+  // set on every mount: React's dev double-mount runs the cleanup once and mounts again
+  React.useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  const chooseOwn = () => {
+    setChoice('own');
+    if (read || reading) return;
+    setReading(true);
+    void readForShare(readOwn, path).then((r) => { if (live.current) { setRead(r); setReading(false); } });
+  };
   const own = chosenValue('own', read, '');
   const out = chosenValue(choice, read, typed);
+  const ownLabel = !read ? (reading ? ' — reading…' : ' — read it from your namespace') : own.ok ? null : ' — ' + own.reason;
   const line = { display: 'flex', alignItems: 'center', gap: 0.5, fontSize: '0.85rem' } as const;
   const mono = { fontFamily: 'ui-monospace, Menlo, monospace' } as const;
   return (
     <Box data-share-chooser={path} sx={{ mt: 1, display: 'grid', gap: 0.5 }}>
       <Box sx={line}>
-        <Radio size="small" checked={choice === 'own'} disabled={!own.ok} onChange={() => setChoice('own')} inputProps={{ 'aria-label': 'The value in my namespace' }} sx={{ p: 0.5 }} />
-        <Box sx={{ color: own.ok ? 'text.primary' : 'text.secondary' }}>
-          My namespace{own.ok ? <>: <Box component="span" sx={mono}>{own.value}</Box></> : ' — ' + own.reason}
+        <Radio size="small" checked={choice === 'own'} disabled={Boolean(read) && !own.ok} onChange={chooseOwn} inputProps={{ 'aria-label': 'The value in my namespace' }} sx={{ p: 0.5 }} />
+        <Box sx={{ color: !read || own.ok ? 'text.primary' : 'text.secondary' }}>
+          My namespace{own.ok ? <>: <Box component="span" sx={mono}>{own.value}</Box></> : ownLabel}
         </Box>
       </Box>
       <Box sx={line}>
@@ -173,7 +184,7 @@ function ShareChooser({ path, readOwn, onShare, onDeny }: {
       <Box sx={{ display: 'flex', gap: 1, mt: 0.5, alignItems: 'center' }}>
         <Button size="small" variant="contained" disabled={!out.ok} onClick={() => { if (out.ok) onShare(out.value); }}>Share</Button>
         <Button size="small" onClick={onDeny}>Deny</Button>
-        {!out.ok && read ? <Typography variant="caption" sx={{ color: 'text.secondary' }}>{out.reason}</Typography> : null}
+        {!out.ok && choice ? <Typography variant="caption" sx={{ color: 'text.secondary' }}>{out.reason}</Typography> : null}
       </Box>
     </Box>
   );

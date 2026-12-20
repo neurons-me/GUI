@@ -216,6 +216,11 @@ export type SeedSessionWriteOptions<TValue = unknown> = Omit<
   'semanticNamespace' | 'identityHash' | 'transportOrigin' | 'fetchImpl' | 'headers' | 'expression' | 'value'
 >;
 
+/** One confirmed read with its disclosure kept (SeedSession.readDisclosed). */
+export type DisclosedRead =
+  | { found: false }
+  | { found: true; disclosure: 'public' | 'closed' | null; value: unknown };
+
 export interface SeedSession {
   readonly me: MeLike;
   readonly runtime: RuntimeAdapter;
@@ -267,6 +272,12 @@ export interface SeedSession {
    * a path that genuinely doesn't exist yet, rather than throwing.
    */
   readConfirmed?<TValue = unknown>(expression: string): Promise<TValue | undefined>;
+  /**
+   * readConfirmed with the ledger's answer kept whole: `found: false` for a path that does not exist (404), otherwise
+   * the value WITH its disclosure (`public`, `closed`, or null when the answer said none), so a closed path is never
+   * mistaken for an absent or empty one. Throws on a transport failure like readConfirmed.
+   */
+  readDisclosed?(expression: string): Promise<DisclosedRead>;
   /**
    * Seal a value to this identity alone (AES-GCM, key derived from its own seed): what it writes where only it may read
    * (the .GUI state, guiState.ts). The monad refuses secret-scope writes, so privacy on the ledger is ciphertext.
@@ -516,6 +527,19 @@ export function createSeedSession(options: SeedSessionOptions): SeedSession {
         if (cause instanceof MonadClientError && (cause.code === 'NOT_FOUND' || cause.code === 'PATH_NOT_FOUND')) {
           return undefined;
         }
+        throw cause;
+      }
+    },
+    async readDisclosed(expression: string): Promise<DisclosedRead> {
+      const semanticNamespace = normalizeRequiredNamespace(activeNamespace);
+      if (!semanticNamespace) {
+        throw new SeedSessionError('NAMESPACE_REQUIRED', 'An active namespace is required for readDisclosed.');
+      }
+      try {
+        const result = await monad.readNamespacePath({ semanticNamespace, transportOrigin, path: expression });
+        return { found: true, disclosure: result.disclosure, value: result.value };
+      } catch (cause) {
+        if (cause instanceof MonadClientError && (cause.code === 'NOT_FOUND' || cause.code === 'PATH_NOT_FOUND')) return { found: false };
         throw cause;
       }
     },

@@ -30,6 +30,12 @@ export type IntersectionEvent =
   /** signed out, or another namespace signed in: nothing of the last one stays */
   | { type: 'reset' };
 
+/** A value that can be shared: something, not blank. The reducer and the answer to the site use this one test. */
+export function isGrantableValue(v: unknown): v is string | number | boolean {
+  if (typeof v === 'string') return v.trim().length > 0;
+  return typeof v === 'number' || typeof v === 'boolean';
+}
+
 const SECRET_WORDS = /(^|[._-])(secret|seed|password|passphrase|private|privatekey|mnemonic|token)([._-]|$)/i;
 
 /** Why a path can never be asked by a site (null: it can be asked). Secrets never leave the namespace. */
@@ -54,7 +60,7 @@ export function intersectionNext(s: IntersectionState, e: IntersectionEvent): In
     }
     case 'grant':
       // a grant always carries the value the person chose; nothing is granted "empty"
-      if (e.value === undefined || e.value === null || (typeof e.value === 'string' && !e.value.trim())) return s;
+      if (!isGrantableValue(e.value)) return s;
       return update(s, e.id, (a) => (a.status === 'pending' ? { ...a, status: 'granted', value: e.value } : a));
     case 'deny':
       return update(s, e.id, (a) => (a.status === 'pending' ? { ...a, status: 'denied' } : a));
@@ -91,22 +97,28 @@ export type OwnRead =
   | { kind: 'closed' }
   | { kind: 'failed'; reason: string };
 
-/** Read one path of your own namespace for sharing. Never throws: a failure is said as one. */
+/**
+ * Read one path of your own namespace for sharing. Never throws: a failure is said as one.
+ * The reader answers like the session's reads: `undefined` = the path does not exist (404); `null` = the ledger did not
+ * disclose it (readConfirmed's convention); or a `{ disclosure, value }` answer (readDisclosed) whose disclosure is kept,
+ * so a closed path is never reported as absent.
+ */
 export async function readForShare(readOwn: ((path: string) => Promise<unknown>) | null, path: string): Promise<OwnRead> {
   if (!readOwn) return { kind: 'failed', reason: 'this page cannot read your namespace' };
   let raw: unknown;
   try { raw = await readOwn(path); } catch (err) { return { kind: 'failed', reason: err instanceof Error && err.message ? err.message : 'the read failed' }; }
-  if (raw === undefined || raw === null || raw === '') return { kind: 'missing' };
-  if (typeof raw === 'object') {
+  if (raw === undefined) return { kind: 'missing' };
+  if (raw === null) return { kind: 'closed' };
+  if (typeof raw === 'object' && 'disclosure' in (raw as object)) {
     const env = raw as { disclosure?: unknown; value?: unknown };
     if (env.disclosure === 'closed') return { kind: 'closed' };
-    if ('value' in env) return readValue(env.value);
-    return { kind: 'failed', reason: 'not a single value' };
+    if (env.disclosure !== 'public') return { kind: 'failed', reason: 'the answer did not say whether it is disclosed' };
+    return readValue(env.value);
   }
   return readValue(raw);
 }
 function readValue(v: unknown): OwnRead {
-  if (v === undefined || v === null || v === '') return { kind: 'missing' };
+  if (v === undefined || v === null || (typeof v === 'string' && !v.trim())) return { kind: 'missing' };
   if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return { kind: 'value', value: String(v) };
   return { kind: 'failed', reason: 'not a single value' };
 }

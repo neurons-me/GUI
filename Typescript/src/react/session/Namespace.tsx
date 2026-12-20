@@ -2512,7 +2512,17 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   // never the home (Keys, Wallet, Profile, Contacts live in the namespace's own place).
   // one stable reader per session (the ask card reads once, not on every render)
   const readOwnNamespace = useMemo(
-    () => (session && typeof (session as any).readConfirmed === 'function' ? (path: string) => (session as any).readConfirmed(path) as Promise<unknown> : null),
+    () => {
+      const s = session as any;
+      // with its disclosure when the session can say it (closed is not absent), else readConfirmed (null = closed)
+      if (s && typeof s.readDisclosed === 'function') {
+        return async (path: string): Promise<unknown> => {
+          const r = await s.readDisclosed(path);
+          return r.found ? { disclosure: r.disclosure, value: r.value } : undefined;
+        };
+      }
+      return s && typeof s.readConfirmed === 'function' ? (path: string) => s.readConfirmed(path) as Promise<unknown> : null;
+    },
     [session],
   );
   const siteIntersection = useSiteIntersection({

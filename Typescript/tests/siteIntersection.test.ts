@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { INTERSECTION_ENTRIES, INTERSECTION_INITIAL, chosenValue, givenAsks, intersectionNext, neverAskable, pendingAsks, readForShare } from '../src/react/session/siteIntersection';
+import { INTERSECTION_ENTRIES, INTERSECTION_INITIAL, chosenValue, givenAsks, intersectionNext, isGrantableValue, neverAskable, pendingAsks, readForShare } from '../src/react/session/siteIntersection';
 
 // the intersection never carries the home's entries
 const ids = INTERSECTION_ENTRIES.map((e) => e.id as string);
@@ -51,7 +51,15 @@ const run = async () => {
   assert.deepEqual(await readForShare(null, 'profile.name'), { kind: 'failed', reason: 'this page cannot read your namespace' });
   assert.equal((await readForShare(async () => { throw new Error('network down'); }, 'profile.name')).kind, 'failed');
   assert.deepEqual(await readForShare(async () => undefined, 'profile.name'), { kind: 'missing' });
-  assert.deepEqual(await readForShare(async () => null, 'profile.name'), { kind: 'missing' });
+  // readConfirmed's convention: null = not disclosed (closed), never "absent"
+  assert.deepEqual(await readForShare(async () => null, 'profile.name'), { kind: 'closed' });
+  // readDisclosed's answer keeps the disclosure
+  assert.deepEqual(await readForShare(async () => ({ disclosure: 'closed', value: 'leak?' }), 'profile.name'), { kind: 'closed' });
+  assert.equal((await readForShare(async () => ({ disclosure: null, value: null }), 'profile.name')).kind, 'failed', 'no disclosure said: not knowing');
+  assert.deepEqual(await readForShare(async () => ({ disclosure: 'public', value: null }), 'profile.name'), { kind: 'missing' });
+  // blank is nothing, on every way in
+  assert.deepEqual(await readForShare(async () => '   ', 'profile.name'), { kind: 'missing' });
+  assert.deepEqual(await readForShare(async () => ({ disclosure: 'public', value: ' \t ' }), 'profile.name'), { kind: 'missing' });
   assert.deepEqual(await readForShare(async () => ({ disclosure: 'closed', value: null }), 'profile.name'), { kind: 'closed' });
   assert.deepEqual(await readForShare(async () => ({ disclosure: 'public', value: 'Ana' }), 'profile.name'), { kind: 'value', value: 'Ana' });
   assert.deepEqual(await readForShare(async () => 'Ana', 'profile.name'), { kind: 'value', value: 'Ana' });
@@ -65,6 +73,20 @@ const run = async () => {
   assert.deepEqual(chosenValue('other', { kind: 'failed', reason: 'x' }, '  Anita  '), { ok: true, value: 'Anita' });
   assert.equal(chosenValue('other', null, '   ').ok, false);
   assert.equal(chosenValue(null, { kind: 'value', value: 'Ana' }, 'x').ok, false, 'nothing chosen, nothing shared');
+  // one grant test for the reducer and the answer to the site
+  for (const v of ['', '   ', '\n', null, undefined, {}, []]) assert.equal(isGrantableValue(v), false, JSON.stringify(v));
+  for (const v of ['Ana', ' Ana ', 0, false]) assert.equal(isGrantableValue(v), true, JSON.stringify(v));
+
+  // the chooser's first render reads nothing and shows no name (server render: effects do not run here, so the
+  // "no read until you choose" guarantee itself is checked in the browser, by watching the network)
+  const React = await import('react');
+  const { renderToString } = await import('react-dom/server');
+  const { ShareChooser } = await import('../src/react/session/SiteIntersectionPanes');
+  let reads = 0;
+  const html = renderToString(React.createElement(ShareChooser, { path: 'profile.name', readOwn: async () => { reads += 1; return 'Ana'; }, onShare: () => {}, onDeny: () => {} }));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(reads, 0, 'no read before the person chooses');
+  assert.ok(!html.includes('Ana'), 'the name is not on the page');
   console.log('siteIntersection: ok');
 };
 void run();

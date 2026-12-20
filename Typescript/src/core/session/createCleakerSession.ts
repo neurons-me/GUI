@@ -589,6 +589,19 @@ export function createCleakerSession(options: CleakerSessionOptions): SeedSessio
         throw cause;
       }
     },
+    async readDisclosed(expression: string) {
+      const semanticNamespace = normalizeMonadSemanticNamespace(String(activeNamespace || '').trim());
+      if (!semanticNamespace) {
+        throw new SeedSessionError('NAMESPACE_REQUIRED', 'An active namespace is required for readDisclosed.');
+      }
+      try {
+        const result = await monad.readNamespacePath({ semanticNamespace, transportOrigin, path: expression });
+        return { found: true as const, disclosure: result.disclosure, value: result.value };
+      } catch (cause) {
+        if (cause instanceof MonadClientError && (cause.code === 'NOT_FOUND' || cause.code === 'PATH_NOT_FOUND')) return { found: false as const };
+        throw cause;
+      }
+    },
     // Live remote read via cleaker's own <owner>.cleaker.<path> convention
     // (modules/cleaker's binder.ts) -- walks the node's own path-DSL proxy
     // programmatically since `owner`/`path` are dynamic here, then awaits
