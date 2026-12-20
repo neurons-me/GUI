@@ -2425,6 +2425,12 @@ const GUI: React.FC<NamespaceProps> = (props) => {
   const qrInFocus = positionUnfolded || namespacePlace !== null || qrShell.search;
   const qrAddressMuted = Boolean(siteBrand) && !qrInFocus;
   const brandAddressMuted = qrInFocus;
+  // The site's address beside its brand repeats the browser's own address bar: at rest it is not drawn. It comes back
+  // while you walk the site (its tree open, where its ▾ per level is how you move) and whenever the page has no browser
+  // bar to say it (an installed app, full screen, inside a frame).
+  const noBrowserBar = useNoBrowserBar();
+  const walkingSite = brandOpen || Boolean(brandAddressBranches && brandAddressBranches.branches.length);
+  const showSiteAddress = noBrowserBar || walkingSite;
   const addressRootText = siteAfter || (siteBrand && positionIdentity && !resolvingNamespace)
     ? positionIdentity
     : positionExpression && placeRest && positionExpression.endsWith(placeRest)
@@ -2636,7 +2642,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
         // Case 2 (a site with .GUI): the site's own address beside its brand, from its host (Address-Design.md). With
         // the QR at a bottom corner the window's tools sit between it and the brand (toolsInTopBar).
         <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: BAR_TOOLS_GAP + 'px', minWidth: 0 }}>
-        <Box component="span" sx={{ display: 'flex', minWidth: 0, overflow: 'hidden' }}>
+        {showSiteAddress ? <Box component="span" sx={{ display: 'flex', minWidth: 0, overflow: 'hidden' }}>
         <Address
           data-gui-node-id="GUI.window.layout.marks.brand.where"
           root={{ kind: 'host', text: pagePlace?.host || siteWhere, href: location.pathname !== '/' ? '/' : null }}
@@ -2654,7 +2660,7 @@ const GUI: React.FC<NamespaceProps> = (props) => {
           muted={brandAddressMuted}
           {...brandAddressBranchProps}
         />
-        </Box>
+        </Box> : null}
         {toolsInTopBar ? <QrToolButtons on={qrToolsOn} nodeId="GUI.window.layout.bars.top.tools" /> : null}
         </Box>
       ) : undefined,
@@ -3466,6 +3472,26 @@ function QrToolButtons({ on, nodeId }: { on: Record<QrToolId, () => void>; nodeI
   );
 }
 const BAR_TOOLS_GAP = 12;
+
+/** True when the page has no browser address bar of its own to say where it is (installed app, full screen, a frame). */
+function useNoBrowserBar(): boolean {
+  const query = '(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui), (display-mode: window-controls-overlay)';
+  const read = () => {
+    if (typeof window === 'undefined') return false;
+    let framed = false;
+    try { framed = window.self !== window.top; } catch { framed = true; }
+    return framed || (typeof window.matchMedia === 'function' && window.matchMedia(query).matches);
+  };
+  const [none, setNone] = useState(read);
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const mq = window.matchMedia(query);
+    const on = () => setNone(read());
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+  return none;
+}
 /** Under this window width the site's tree and your intersection take turns instead of sharing the screen. */
 const TWO_TREES_MIN_WIDTH = 1100;
 /** The room the intersection's panes keep on the QR's side (their width + the QR's column). */
